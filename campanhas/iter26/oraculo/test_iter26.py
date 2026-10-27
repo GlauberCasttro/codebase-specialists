@@ -608,6 +608,13 @@ def _shown(r):
     return code, out
 
 
+def _shown_kind_en(r):
+    """mudança oficial 01 (D-53, iter27): a 0.15.0 normaliza `kind: "epico"` → `"epic"` (memória e disco); a linha
+    `- tipo:` do show passa a dizer `epic`. Só essa troca vale; o resto da saída segue igual."""
+    code, out = _shown(r)
+    return code, re.sub(r"(?m)^(- tipo: )epico$", r"\1epic", out)
+
+
 class TestCA02(unittest.TestCase):
     def test_ca02_new_epic_grava_kind_epic(self):
         root, _ = fresh("ca02a")
@@ -630,7 +637,8 @@ class TestCA02(unittest.TestCase):
         self.assertEqual(r["items0"][ids["epc"]][2].get("kind"), "epico", "pré-condição: arquivo antigo")
         self.assertIn(item(root, ids["epc"])[2].get("kind"), ("epico", "epic"))
         self.assertEqual(_shown(st(root, "board")), _shown(r["board0"]), "board mudou depois do upgrade")
-        self.assertEqual(_shown(st(root, "show", ids["epc"])), _shown(r["show0"]["epc"]), "show do épico mudou")
+        self.assertEqual(_shown_kind_en(st(root, "show", ids["epc"])), _shown_kind_en(r["show0"]["epc"]),
+                         "show do épico mudou")
         code, out, err = st(root, "validate", "--strict")
         self.assertEqual(code, 0, out + err)
 
