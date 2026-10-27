@@ -600,6 +600,14 @@ def _sem_status(d):
     return d
 
 
+def _sem_status_kind_en(d):
+    """mudança oficial 02 (D-53, iter27): além do status, a 0.15.0 normaliza `kind: "epico"` → `"epic"`; só essa troca vale."""
+    d = _sem_status(d)
+    if d.get("kind") == "epico":
+        d["kind"] = "epic"
+    return d
+
+
 class TestCA05(unittest.TestCase):
     def test_ca05_version_e_catalogo_0131(self):
         v = read_text(os.path.join(SKILL, "VERSION")).strip()
@@ -631,7 +639,7 @@ class TestCA05(unittest.TestCase):
             z1, p1, d1 = r["items1"][iid]
             if (z1, os.path.relpath(p1, r["root"])) != (z, os.path.relpath(p, r["root"])):
                 bad.append("%s mudou de lugar: %s → %s" % (iid, p, p1))
-            if _sem_status(d1) != _sem_status(d):
+            if _sem_status_kind_en(d1) != _sem_status_kind_en(d):
                 ks = sorted(k for k in set(d) | set(d1) if k != "status" and d.get(k) != d1.get(k))
                 bad.append("%s mudou campos além de status: %s" % (iid, ks))
         self.assertEqual(bad, [], "\n  ".join(bad))
