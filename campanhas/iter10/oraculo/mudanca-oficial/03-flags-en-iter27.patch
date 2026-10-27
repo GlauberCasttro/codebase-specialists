@@ -1,0 +1,21 @@
+diff -ru a/campanhas/iter10/oraculo/test_estado_arvore.py b/campanhas/iter10/oraculo/test_estado_arvore.py
+--- a/campanhas/iter10/oraculo/test_estado_arvore.py	2026-10-20 22:17:48
++++ b/campanhas/iter10/oraculo/test_estado_arvore.py	2026-10-20 22:17:48
+@@ -57,10 +57,15 @@
+ REPRO_RED = "repro.test_repro"          # falha até existir src/billing/fixed.py
+ REPRO_GREEN = "tests.test_billing"      # passa hoje
+ HINT = "cs-state new task --tipo FIX --avulsa"
+-HINTS = (HINT, "cs-state new task --type FIX --avulsa")   # 0.14.0 (iter26, CA-04): flags en canônicas
++HINTS = (HINT, "cs-state new task --type FIX --avulsa",   # 0.14.0 (iter26, CA-04): flags en canônicas
++         "cs-state new task --type FIX --standalone")   # 0.15.0 (iter27, CA-05): --avulsa → --standalone
+ # 0.14.0 (iter26, CA-04): a flag en equivalente vale pela pt (a pt segue aceita como alias depreciado)
+ FLAG_EN = {"--como": "--as-a", "--quero": "--i-want", "--para": "--so-that", "--motivo": "--reason",
+-           "--reproducao": "--failing-test"}
++           "--reproducao": "--failing-test",
++           # 0.15.0 (iter27, CA-01/CA-05): os nomes en da árvore (a pt segue aceita como alias depreciado)
++           "--objetivo": "--objective", "--metrica": "--metric", "--meta": "--goal", "--epico": "--epic",
++           "--aceite": "--accept-cmd", "--teste": "--proving-test", "--criterio": "--criterion",
++           "--avulsa": "--standalone", "--devolver": "--return"}
+ CREATED_RE = re.compile(r"^criad[oa] (\S+) em (\S+)\s*$", re.M)
+ HEADINGS = ["Fechado nesta sessão", "Frente atual", "Tasks da frente atual", "Em andamento", "Próximos passos",
+             "Backlog imediato", "Decisões e pendências humanas", "Integridade"]
