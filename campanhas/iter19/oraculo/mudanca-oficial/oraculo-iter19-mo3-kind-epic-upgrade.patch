@@ -1,0 +1,24 @@
+--- campanhas/iter19/oraculo/test_iter19.py
++++ campanhas/iter19/oraculo/test_iter19.py
+@@ -70,6 +70,11 @@
+ READ_ORDER = ["id", "kind", "type", "title", "agent", "allowed_paths", "protected_paths", "as_a", "i_want", "so_that",
+               "acceptance_criteria"]
+ ENTITY_KINDS = ("epico", "sprint", "feature", "story", "task")
++
++
++def _kind_en(k):
++    """mudança oficial 3 (D-53, iter27): o upgrade 0.15.0 normaliza `kind: "epico"` → `"epic"`; só essa troca vale."""
++    return "epic" if k == "epico" else k
+ 
+ _TMP = {}
+ 
+@@ -892,7 +897,8 @@
+             o = self.r["data_before"][old]
+             if o.get("kind") in ENTITY_KINDS:
+                 self.assert_order(new, d)
+-                self.assertEqual((d.get("id"), d.get("title"), d.get("kind")), (o.get("id"), o.get("title"), o.get("kind")))
++                self.assertEqual((d.get("id"), d.get("title"), _kind_en(d.get("kind"))),
++                                 (o.get("id"), o.get("title"), _kind_en(o.get("kind"))))
+                 self.assertEqual(crit_ids(d), crit_ids(o), "%s: critérios preservados" % new)
+                 self.assertEqual(d.get("so_that"), o.get("para"), "%s: para → so_that" % new)
+                 self.assertGreaterEqual(len(d.get("history") or []), len(o.get("historico") or []), new)
