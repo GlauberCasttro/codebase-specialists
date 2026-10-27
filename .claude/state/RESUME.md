@@ -1,10 +1,10 @@
 <!-- resume-stamp
-FEATURES: iter27
+FEATURES: —
 BRANCH: release/desenv-mac
-HEAD: d8f1dec
-PRODUTO: 6da785c653a66f951dbbeb4d0d3ff81225315133
-ESTADO: cc406a9b68a83f760d2abad9fd2d734fe42a57bc
-GATE: PENDENTE
+HEAD: 65a4598
+PRODUTO: 143d37cd45f7595f206bec482ec377f6981ab8e6
+ESTADO: ec1a83f3bc58dfcbb527fb9b2351db851c758d8a
+GATE: —
 -->
 
 <!-- carimbo:inicio (gerado por tools/carimbo.sh --write; não edite à mão) -->
@@ -20,54 +20,39 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado: iter27 (CLI e motor inteiros em inglês — B-72 + B-68 + B-71), aberta em 2026-10-19 (D-47), em execução
-  pelo `/tech-lead` no modo **autônomo** (escolha do founder em 2026-10-19: "autonomo"). Founder aprovou (gates
-  `stop` e `oracle:requisito` por GlauberCasttro); campanha em `correcao`. Feito: 01, 02, 04 (DONE/PASS).
-- NÃO autorizado: rodar o script de aprovação ou pedir a senha; mudar o oráculo congelado (só mudança oficial); push; publicar o pacote (B-08); `claude
-  -p` sem confirmar custo (D-09); editar a v8 daqui; rodar o portão dentro de subagente (B-70); os subcomandos pt
-  `senha/conferir/anular` (B-73); implementar B-79..B-82 (são BACKLOG; viram feature só por decisão do founder);
-  editar `.claude/CLAUDE.md` direto (guard-entrega; a linha do autor muda pelo B-82); amend/reescrita de commit já
-  publicado.
-- Aguardando decisão: (1) — (aprovação feita em 2026-10-20); (2) a frente "lixo de criação e retenção no alvo" (B-80) vira feature (iter28 alternativa ou junto do B-76)
-  ou fica no BACKLOG; (3) ordem da iter28 (B-76 recomendada; B-79 é entrada dela, D-48); (4) como alinhar o branch
-  com o remoto antes do próximo push (ver Estado do ambiente).
+- Autorizado: nada em execução. A iter27 foi aceita pelo founder ("sim", 2026-10-27), fechada e instalada (0.15.0).
+  A próxima feature (iter28: B-79 + B-83, D-48) só abre por `/criar-feature`, com as aprovações E1–E5 do founder.
+- NÃO autorizado: abrir a iter28 ou qualquer feature sem o founder; implementar B-79..B-86 fora de feature; push;
+  publicar o pacote (B-08); rodar o script de aprovação ou pedir a senha; mudar oráculo congelado fora de mudança
+  oficial; `claude -p` sem confirmar custo (D-09); rodar o portão dentro de subagente (B-70); editar
+  `.claude/CLAUDE.md` direto (o autor muda pelo B-82); amend de commit publicado.
+- Aguardando decisão: (1) abrir a iter28 (B-79 P0 + B-83); (2) destino do B-80 (lixo/retenção no alvo) e do B-76;
+  (3) quando corrigir as ressalvas MENOR da iter27 (B-85) e o harness do fechamento (B-86).
 
 ## Onde paramos
-- iter27 3/8 (sessão de 2026-10-20, não salva no log): founder aprovou; motor em `correcao` (intake..plano ✓).
-  04-TASK-INCLUDE-EMITTED DONE/PASS (2 revisões APPROVED) e 02-TASK-FLAGS-EN DONE/PASS (BLOQUEANTE da revisão
-  resolvido pela D-52, mudança oficial 03 do oráculo iter10; ressalva: abreviações pt). Mudanças oficiais do oráculo
-  iter27: 01 (D-50, controle CA-07 sintético) e 02 (D-51, DoR só no `new task`) registradas no motor. B-83, B-84 novos.
-- Em curso: 05-TASK-TEXTOS-EN — executor (sonnet) terminou na cópia (`local/tech-lead/iter27/05-.../pre-revisor.json`);
-  falta a revisão isolada e o Handoff. 03-TASK-MEMORIA-EN — IN_PROGRESS só com snapshot (`antes.json`), sem executor
-  registrado no custo. Produto alterado só em `local/work/iter27/` (PRODUTO do HEAD intacto).
-- Sujo e sem commit: estado da iter27, D-50..D-52, B-83/B-84, mudanças oficiais (iter10 03; iter27 01–02).
-- Na sessão de 2026-10-19 também: análise arquivo a arquivo do `.swarm/` da cobaia .NET (B-80, B-81; relatório em
-  `local/frente-lixo-alvo/RELATORIO.md`) e o B-79 (status de story/feature/épico pela pasta × rollup da v8, com prova
-  em `local/b79-prova/`).
+- iter27 ENTREGUE em 2026-10-27: `362f3c7` (0.15.0, 63 arquivos) + mudanças oficiais dos oráculos em commits à
+  parte (`eb78812` iter10 D-52, `92bf0fc` iter19, `f54dcc9` iter25, `f5b2e51` iter26 — D-53). Portão VERDE nos 2
+  Pythons (12 oráculos; iter27 84/84, base 22/84); D-35 NOVAS 0; QA ACCEPT; REVIEW opus APPROVED (3 MENOR → B-85).
+  Campanha iter27 fechada com GO, depois da conferência do founder. Archive em `archive/iter27/iter27.md`. Instalado.
+- No fechamento: `test_iter19_estado.py` saiu dos Arquivos permitidos da 03 (permitido e não alterado; o
+  conferir-commit recusava); o `campanha.py fechar` apagava a nota de qualidade, e a remedição/decisão foram feitas
+  direto no motor (B-86).
+- Estado IDLE, 0 features ativas.
 
 ## Próximos passos
-1. `/tech-lead` (modo autônomo): revisão isolada da 05 (`/revisor`) → registrar gate/Handoff; despachar o executor
-   da 03 na cópia `local/work/iter27/` (snapshot já tirado) → revisão.
-2. Depois: 06 (0.15.0; pendências encaminhadas nos itens 4–5 da task) → QA (portão sob o tech-lead com caffeinate;
-   decide a isenção de `docs/09-upgrade.md` e o aperto de `test_iter4_stages.py:33`) → REVIEW → aceite do founder.
-   `/salvar-sessao` antes, para gravar a sessão de 2026-10-20 no log.
-3. Decidir o destino do B-80 (frente da cobaia) e a ordem da iter28 (B-76 + B-77(a), entrada B-79).
+1. Perguntar ao founder se abre a iter28 (`/criar-feature`, B-79 + B-83; prova antiga em `local/b79-prova/`).
+2. Alternativas no BACKLOG: B-86 (harness do fechamento), B-85 (MENOR da iter27), B-80/B-76 (cobaia .NET).
+3. Avisar a cobaia .NET da 0.15.0 (upgrade com `--include-emitted`) quando o founder quiser medir uso real.
 
 ## Estado do ambiente
-- **Git divergente do remoto (decisão do founder: "deixa como está")**: local `release/desenv-mac` está ahead 1 /
-  behind 1 do `origin`. O commit do oráculo (`campanhas/iter27/oraculo/` + linha do `campanhas/README.md`) existe em
-  duas versões de árvore IDÊNTICA: `c393c17` no remoto (autor noreply) e `291635c` local (autor gmail, por amend feito
-  sem conferir que já estava publicado). Push normal será recusado: o founder publica com `git push
-  --force-with-lease`, ou alinha com `git reset --soft c393c17` (o auto mode nega à IA). NÃO rodar `git pull`.
-- Autor dos commits = o `user.email` global do founder (D-49; corrigido nesta sessão); nunca forçar `--author`.
-- local/: `local/tech-lead/iter27/` (ficha, snapshot, verificações), `local/aprovar-iter27.sh`,
-  `local/frente-lixo-alvo/` (RELATORIO.md + cópia de 34 MB da cobaia que pode ser apagada), `local/b79-prova/`
-  (scripts da prova; `tmp/` vazio). Antigas: local/work/iter19..iter26, local/portao-iter26, local/mo*, local/d35*
-  podem ser apagadas.
-- Sessões da cobaia .NET mandam achados por SendMessage para esta sessão (nomes em local/).
+- Git: `release/desenv-mac` ahead 5 do `origin` e não está mais atrás (a divergência da sessão de 2026-10-19 não
+  aparece mais no `git status`). Push é do founder. Autor = `user.email` global (D-49).
+- Fora do commit do estado: `.vscode/` (não é do harness; intacto); `campanhas/README.md` (linha da iter27 → GO
+  `362f3c7`) em commit à parte.
+- local/: `local/work/iter27/` e `local/portao-iter27/` (cópia e portão da 0.15.0), `local/tech-lead/iter27/`
+  (evidências), `local/fechar-iter27/` (notas, relatório, gradings, mensagens), o script local de aprovação da iter27,
+  `local/frente-lixo-alvo/`, `local/b79-prova/`. Os da iter27 podem ser apagados quando o founder quiser.
 
 ## Ponteiros
-- features/iter27/ · archive/iter26/iter26.md · LAST_DELIVERY.md · BACKLOG B-68..B-82 (B-76 state/ do alvo; B-79 ciclo
-  de vida; B-80 lixo/retenção no alvo; B-81 consolidate em árvore e bin/ ignorado; B-82 autor no CLAUDE.md) ·
-  DECISIONS D-40..D-49 ·
-  PORTE-WINDOWS.md (0.13.1, 0.14.0)
+- archive/iter27/iter27.md · LAST_DELIVERY.md · BACKLOG B-76..B-86 (B-79 P0) · DECISIONS D-50..D-54 ·
+  PORTE-WINDOWS.md (0.15.0) · campanhas/README.md

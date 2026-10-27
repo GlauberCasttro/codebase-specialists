@@ -20,3 +20,4 @@
 {"evento": "sessao-salva", "data": "2026-10-19T22:19:46-0300", "resumo": "iter27 1/8: oráculo congelado, aguarda o founder; B-79..B-81 e D-48", "branch": "release/desenv-mac", "head": "cfb2587", "features": ["iter27"], "feature": "iter27"}
 {"evento": "sessao-salva", "data": "2026-10-19T22:34:08-0300", "resumo": "D-49 (autor gmail) e B-82; branch divergente do remoto registrado no RESUME", "branch": "release/desenv-mac", "head": "291635c", "features": ["iter27"]}
 {"evento": "sessao-salva", "data": "2026-10-19T22:34:38-0300", "resumo": "D-49 (autor = user.email do founder) e B-82; branch divergente do remoto registrado no RESUME", "branch": "release/desenv-mac", "head": "291635c", "features": ["iter27"]}
+{"evento": "sessao-salva", "data": "2026-10-27T20:21:37-0300", "resumo": "iter27 entregue (0.15.0, 362f3c7): QA ACCEPT, REVIEW APPROVED, campanha GO, archive, IDLE, commits do oráculo e instalação", "branch": "release/desenv-mac", "head": "65a4598", "features": []}

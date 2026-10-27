@@ -8,7 +8,7 @@
 
 Feature = campanha no motor embutido, em `campanhas/<feature>/` (oráculo versionado; `.auto-correcao/` local).
 O estado mecânico é do `feature.py status` e do `ac.py status`; aqui fica o porquê e a ordem.
-Atualizado em 2026-10-19.
+Atualizado em 2026-10-27.
 
 ## Sequência de features
 
@@ -19,15 +19,18 @@ Atualizado em 2026-10-19.
 - [x] iter25 — 0.13.1: status canônico no arquivo do item (B-64) · `633a307` (+ `bac0e0f` oráculo iter23)
 - [x] iter26 — 0.14.0: modelo de itens canônico, telemetria por tentativa, tokens no guard, B-49, B-67 · `8401adc`
   (+ oráculos `244006a`, `d12e026`, `58ebdc9`, `e920288`)
-- [ ] 1. iter27 — CLI e motor inteiros em inglês (B-72 + B-68 + B-71) · ABERTA 2026-10-19 · 0/8 tasks · alvo 0.15.0
-  porquê agora: o uso real mostrou o inglês pela metade; a task melhor precisa de vocabulário fechado.
-- [ ] 2. iter28 — task melhor (brief com contexto/DoD, matriz de casos, vermelho por caso, checks do revisor por script)
-- [ ] 3. iter29 — métricas (`cs-state metrics`); depois B-61, B-50, B-48, B-70.
+- [x] iter27 — 0.15.0: CLI e motor inteiros em inglês (B-72 + B-68 + B-71) · `362f3c7` (+ oráculos `eb78812`,
+  `92bf0fc`, `f54dcc9`, `f5b2e51`) · instalado nesta máquina
+- [ ] 1. iter28 — ciclo de vida de story/feature/épico no modo árvore (B-79, P0) + DoR na criação da story (B-83)
+  porquê agora: decisão do founder (D-48): a máquina de estado entra logo depois da iter27; abrir por `/criar-feature`.
+- [ ] 2. task melhor (brief com contexto/DoD, matriz de casos, vermelho por caso, checks do revisor por script)
+- [ ] 3. métricas (`cs-state metrics`); depois B-61, B-50, B-48, B-70.
 
 ## Últimas entregas
 
 | commit | data | o quê |
 |---|---|---|
+| `362f3c7` | 2026-10-27 20:18 | 0.15.0: CLI e motor inteiros em inglês (iter27); oráculos iter10/19/25/26 em commits à parte |
 | `8401adc` | 2026-10-19 | 0.14.0: modelo de itens canônico (iter26); oráculos iter10/13/19/23 em commits à parte |
 | `633a307` | 2026-10-17 | 0.13.1: status canônico no arquivo do item (iter25); `bac0e0f` oráculo iter23 |
 | `933012d` | 2026-10-14 20:02 | 0.13.0: fluxo da árvore sem beco sem saída (iter23); `1d3d78d` oráculo iter10 |

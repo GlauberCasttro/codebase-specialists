@@ -148,6 +148,19 @@ Riscos Windows: o guard lê o transcript do subagente inteiro linha a linha (cam
 o verify compara a área livre do caderno com `git show HEAD:<caminho>` (separador `/` no pathspec do git);
 `git add -A .swarm` no texto emitido vale igual no Windows.
 
+## 0.15.0 — iter27 · commit `362f3c7` (+ oráculos `eb78812`, `92bf0fc`, `f54dcc9`, `f5b2e51`) (2026-10-27) · B-68, B-71, B-72
+
+Flags en em todos os subcomandos de `cs-state`, `cs-auto` e `cs-route` (pt como alias, um aviso por chamada; en vence);
+`--include-emitted` no lugar de `--allow-outside` (alias escondido); textos emitidos/docs sem flag pt; doctest cobre o
+`cs-auto`; `--dry-run` do `new` mostra o item; memória interna do item e da sessão em en (entrada única
+`hcore.item_in`/`session_in`; disco byte a byte igual ao da 0.14.0); migração 0.15.0 (harness, item-status, emit)
+normaliza `kind: "epico"` → `"epic"`.
+Arquivos para cherry-pick (63): lista em `.claude/state/archive/iter27/iter27.md` (seção Arquivos da feature).
+Riscos Windows: o invariante "bytes iguais" do arquivo do item depende de gravar com `\n` (conferir `newline` nas
+escritas e `core.autocrlf` no alvo, senão a `item-status` regrava todos os itens); o aviso de depreciação sai num único
+`stderr.write` com acentos (console cp1252 — conferir `PYTHONIOENCODING`); o plano do upgrade cita
+`.swarm/events.jsonl` com `/`; os testes novos extraem o id com `criado (\S+) em` da saída do `new`.
+
 ## Pendentes no BACKLOG que também afetarão o Windows
 
 B-19 (descarte de task não iniciada), B-21 (chaves do mandato em inglês), B-25, B-26, B-27, B-28 (`cs-state add` →
