@@ -13,6 +13,22 @@ for _p in (os.path.join(HERE, "engine"), os.path.join(os.path.dirname(HERE), "me
         sys.path.insert(0, _p)
 
 
+class DeprecatedAllowOutside(argparse.Action):
+    """`--allow-outside`: alias depreciado de `--include-emitted` (mesmo dest). Seta o dest e avisa no stderr UMA vez
+    por chamada, qualquer que seja a grafia aceita pelo argparse (inclusive abreviada) e mesmo repetido."""
+
+    def __init__(self, option_strings, dest, **kw):
+        kw.pop("nargs", None)
+        kw.setdefault("default", False)
+        super().__init__(option_strings, dest, nargs=0, **kw)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        setattr(namespace, self.dest, True)
+        if not getattr(namespace, "_allow_outside_warned", False):
+            setattr(namespace, "_allow_outside_warned", True)
+            sys.stderr.write("aviso: --allow-outside está depreciado (alias); use --include-emitted\n")
+
+
 def _target(args):
     t = getattr(args, "target", None) or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     return os.path.realpath(t)
@@ -28,7 +44,7 @@ def cmd_install(args):
                               allow_outside=args.allow_outside)
     except install.OutsideRefused as e:
         sys.stderr.write(install.render_outside(e.steps) + "\n")
-        sys.stderr.write("nada foi instalado: %d escrita(s) FORA de .swarm/ exigem --allow-outside "
+        sys.stderr.write("nada foi instalado: %d escrita(s) FORA de .swarm/ exigem --include-emitted "
                          "(mostre a lista ao usuário antes; `--dry-run` só lista)\n" % len(e.steps))
         return 3
     except hcore.StateError as e:
@@ -95,7 +111,8 @@ def register(subparsers):
     i.add_argument("--git-hook", action="store_true", help="liga .git/hooks/pre-commit → cs-precommit")
     i.add_argument("--dry-run", action="store_true",
                    help="só lista o que seria escrito, com o bloco `outside` (escritas fora de .swarm/)")
-    i.add_argument("--allow-outside", action="store_true",
+    i.add_argument("--allow-outside", action=DeprecatedAllowOutside, dest="allow_outside", help=argparse.SUPPRESS)  # alias depreciado
+    i.add_argument("--include-emitted", action="store_true", dest="allow_outside",
                    help="permite escrever fora de .swarm/ (.claude/, Makefile, specialists.mk, .git/hooks); "
                         "mostre a lista do --dry-run ao usuário antes")
     i.set_defaults(func=cmd_install)

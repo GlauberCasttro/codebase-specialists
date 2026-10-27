@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 import tempfile
 from datetime import datetime, timezone
 
@@ -252,9 +253,10 @@ def read_any(path):
 
 # ---------------------------------------------------------------- estado em JSON padrão (B-14)
 # Estado de entidade e projeção: `.json` (json.dumps indent=2, um item de lista por linha), chaves em inglês na
-# ordem de leitura, `_generated_by` como campo, bytes determinísticos. Em memória o motor segue com as chaves
-# históricas (pt) — o mapa abaixo é POR CAMINHO (`para` da story = so_that; `para` do history = to) e traduz só nas
-# bordas (gravar/ler). A leitura aceita os dois idiomas e os dois formatos (.json5 antigo).
+# ordem de leitura, `_generated_by` como campo, bytes determinísticos. Em memória o motor guarda as MESMAS chaves
+# en do arquivo (e `kind: "epic"`); o mapa abaixo é POR CAMINHO (`para` da story = so_that; `para` do history = to) e
+# traduz pt → en só na ENTRADA (disco legado .json5/pt e replay dos `tput` antigos). A leitura aceita os dois idiomas
+# e os dois formatos (.json5 antigo).
 GENERATED_BY = "_generated_by"
 
 
@@ -306,8 +308,8 @@ def _translate(obj, node, to):
     return out
 
 
-KIND_EN = {"epico": "epic"}          # valor de `kind` no disco (en); em memória segue o histórico
-KIND_PT = {"epic": "epico"}          # arquivo antigo (`kind: "epico"`) e novo (`epic`) são lidos igual
+KIND_EN = {"epico": "epic"}          # `kind: "epico"` (disco legado, tput antigo) → `epic`, a forma interna e a do disco
+KIND_PT = {"epic": "epico"}          # só para item_to_pt (compatibilidade)
 
 
 def item_to_en(item):
@@ -317,8 +319,19 @@ def item_to_en(item):
     return it
 
 
+def item_in(item):
+    """ENTRADA do motor: item lido (pt ou en, disco legado ou tput antigo) → forma interna (chaves en, `kind: "epic"`);
+    `_generated_by` sai e o caminho de estado vira `.json`. Sobre item en é a identidade."""
+    it = item_to_en(item)
+    if isinstance(it, dict):
+        it.pop(GENERATED_BY, None)
+        if isinstance(it.get("path"), str) and it["path"].endswith(".json5"):
+            it["path"] = it["path"][:-1]
+    return it
+
+
 def item_to_pt(item):
-    """Normaliza um item lido (pt ou en) para a forma interna do motor; o caminho de estado vira `.json`."""
+    """Compatibilidade (RNF-03): o item na forma histórica (chaves pt, `kind: "epico"`); o motor não a usa mais."""
     it = _translate(item, ITEM_SCHEMA, "pt")
     if isinstance(it, dict):
         it.pop(GENERATED_BY, None)
@@ -333,7 +346,16 @@ def session_to_en(rec):
     return _translate(rec, SESSION_SCHEMA, "en")
 
 
+def session_in(rec):
+    """ENTRADA do motor: carimbo de sessão (pt ou en) → forma interna (chaves en)."""
+    r = session_to_en(rec)
+    if isinstance(r, dict):
+        r.pop(GENERATED_BY, None)
+    return r
+
+
 def session_to_pt(rec):
+    """Compatibilidade (RNF-03): carimbo na forma histórica (chaves pt)."""
     r = _translate(rec, SESSION_SCHEMA, "pt")
     if isinstance(r, dict):
         r.pop(GENERATED_BY, None)
@@ -747,7 +769,7 @@ def load_board(root):
     if not isinstance(b, dict) or b.get("schema_version") != SCHEMA_VERSION:
         raise StateError("board com schema inválido (schema_version != %d)" % SCHEMA_VERSION)
     if isinstance(b.get("tree"), dict):
-        b["tree"] = dict((k, item_to_pt(v)) for k, v in b["tree"].items())
+        b["tree"] = dict((k, item_in(v)) for k, v in b["tree"].items())
     for lst in OPTIONAL_LISTS:
         if lst not in b:
             b[lst] = []
@@ -814,7 +836,7 @@ def apply_ops(board, ops, check_legal=True, legacy=None, on_illegal=None):
         if kind in ("tput", "tdel", "tmeta"):
             # modo árvore: itens (épico/sprint/feature/story/task) por id; tmeta = contadores (ids nunca reaproveitados)
             if kind == "tput":
-                board.setdefault("tree", {})[op[1]] = item_to_pt(json.loads(json.dumps(op[3])))
+                board.setdefault("tree", {})[op[1]] = item_in(json.loads(json.dumps(op[3])))
             elif kind == "tdel":
                 if op[1] not in board.setdefault("tree", {}):
                     raise StateError("tdel: item inexistente %s" % op[1])
@@ -1012,3 +1034,52 @@ def fact_scope(f):
         if isinstance(v, list):
             return [x for x in v if isinstance(x, str)]
     return [e["file"] for e in f.get("evidence") or [] if isinstance(e, dict) and isinstance(e.get("file"), str)]
+
+
+def rewrite_pt_flags(argv, table, prog, bools=(), extra=None):
+    """Reescreve as flags pt (depreciadas) de `argv` para o nome en e avisa UMA vez no stderr, listando todas
+    (`--pt -> --en`). Se o nome en também veio na linha, o en vale e o pt (com o valor) é descartado e o aviso diz que
+    foi ignorado. `table`: {pt: en}; `bools`: pt sem valor (store_true); `extra`: pares já reescritos pelo chamador
+    (ex.: `epico → epic`) para a mesma linha. Só casa o nome inteiro (`--no` não pega `--no-settings`)."""
+    argv = list(argv)
+    present = set(t.split("=", 1)[0] for t in argv if t.startswith("--"))
+    out, pairs, ignored = [], list(extra or []), []
+    i = 0
+    while i < len(argv):
+        tok = argv[i]
+        name, eq, val = tok.partition("=")
+        en = table.get(name) if tok.startswith("--") else None
+        if en is None:
+            out.append(tok)
+            i += 1
+            continue
+        pair = "%s -> %s" % (name, en)
+        if en in present:
+            if pair not in ignored:
+                ignored.append(pair)
+            i += 1 if (eq or name in bools or i + 1 >= len(argv)) else 2
+            continue
+        if pair not in pairs:
+            pairs.append(pair)
+        out.append(en + eq + val)
+        i += 1
+    if pairs or ignored:
+        msg = "%s: aviso: uso depreciado (obsoleto): flags pt depreciadas, use o nome en" % prog
+        if pairs:
+            msg += ": " + ", ".join(pairs)
+        if ignored:
+            msg += "%s o nome en também foi dado e vale; pt ignorada (ignored): %s" % (";" if pairs else ":", ", ".join(ignored))
+        sys.stderr.write(msg + "\n")
+    return out
+
+
+def en_metavars(parser):
+    """O metavar de cada opção que recebe valor segue o nome en da flag (e não o `dest` interno, que ainda é pt)."""
+    import argparse
+    for act in parser._actions:
+        if isinstance(act, argparse._SubParsersAction):
+            for sp in act.choices.values():
+                en_metavars(sp)
+        elif act.option_strings and act.nargs != 0 and act.metavar is None and not act.choices:
+            act.metavar = act.option_strings[0].lstrip("-").upper().replace("-", "_")
+    return parser

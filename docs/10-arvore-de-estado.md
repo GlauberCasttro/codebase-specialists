@@ -7,7 +7,7 @@ Resumo para humanos do que a campanha iter10 entregou; o passo a passo de uso es
   escreve nas zonas; o guard bloqueia o modelo e `cs-state validate` pega edição à mão e órfãos.
 - **Stories**: 1 agente = task tipada; 2 ou mais = story composta (pasta + uma task por agente); `promote` converte.
 - **Tipos e DoR** (`cs-state check <id>`): US (como/quero/para + critério), BUG (teste de reprodução que falha),
-  FIX (`--fixes` + `--teste`), CHORE (`--reason` + `--verify-cmd`).
+  FIX (`--fixes` + `--proving-test`), CHORE (`--reason` + `--verify-cmd`).
 - **Regras**: uma feature ativa por vez; tasks que colidem em arquivo ficam em ondas (`wave`) diferentes.
 - **Subcomandos**: new, start, plan, move, park, promote, close, reopen, feature drop, find, tree, board, validate,
   check, migrate state-tree. `--dry-run` nos que mudam estado; `--json` em `tree` e `board`.

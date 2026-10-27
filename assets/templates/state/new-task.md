@@ -2,12 +2,12 @@ Cria uma task pelo motor. Você não monta caminho nem id e não cria arquivo à
 
 DoR por tipo (o texto orienta; a DECISÃO é do `cs-state check`):
 - US: `--as-a --i-want --so-that` (as a / I want / so that) e ao menos um critério:
-  `--criterio 'AC-1|Dado…Quando…Então…|<test-id>'`.
+  `--criterion 'AC-1|Dado…Quando…Então…|<test-id>'`.
 - BUG: `--repro <steps>` e `--failing-test <test-id>`: o teste de reprodução precisa FALHAR hoje.
-- FIX: `--fixes <id do BUG>` (fixes) e `--teste <test-id>`; o close exige o teste do BUG verde.
+- FIX: `--fixes <id do BUG>` (fixes) e `--proving-test <test-id>`; o close exige o teste do BUG verde.
 - CHORE: manutenção sem valor de usuário: `--reason "<why>"` e `--verify-cmd "<cmd>"`; sem as-a/i-want/so-that.
 Todos: `--agent <agente> --title "<título>" --allowed-path <glob>... --verify-cmd "<cmd>"` e UM pai:
-`--feature <FEA>` | `--sprint <SPR>` | `--story <US>` | `--avulsa` | `--backlog`.
+`--feature <FEA>` | `--sprint <SPR>` | `--story <US>` | `--standalone` | `--backlog`.
 
 1. Contexto: `.swarm/bin/cs-state board --json` (pais e agentes com ids reais).
 2. Extraia tipo, pai e dados do DoR de: $$ARGUMENTS. Faltou dado → pergunte ao usuário; não invente.

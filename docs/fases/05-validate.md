@@ -13,7 +13,7 @@ acesso ao gabarito, e o `verify` decide GO/NO-GO pelo estado, não pela opinião
  │ mostra `outside`  │ ───▶ │ exam-pack <a> --out  │ ────▶ │ GUIADO (lê só <out>/repo)      │ ──▶ │ probes generate --rotate │
  │ OK do usuário     │      │ baseline SEM cartão  │       │ probes check <a> --answers …   │     │   --agent <a>            │
  │ emit              │      │ e SEM repo           │       │ juízes POR-QUÊ (3, maioria)    │     │ reexame (≤2 ciclos)      │
- │  --allow-outside  │      │ baseline-filter <a>  │       │   panel why … → probes check   │     │ sem aprovar: --allow-    │
+ │  --include-emitted  │      │ baseline-filter <a>  │       │   panel why … → probes check   │     │ sem aprovar: --allow-    │
  └───────────────────┘      └──────────────────────┘       │ FECHADO (só cartão) --closed   │     │  non-specialist → NO-GO  │
   check: emit validate       check: baseline-filter        └────────────────────────────────┘     └──────────────────────────┘
                                     --check                  check: probes check --all --examined  check: probes check --all --final
@@ -23,7 +23,7 @@ acesso ao gabarito, e o `verify` decide GO/NO-GO pelo estado, não pela opinião
  ┌──────────────────────────────────────────────┐      ┌───────────────────────────────────────────┐
  │ harness install --platforms … --git-hook     │ ───▶ │ cs.py verify  → G1..G16 + enforcement     │
  │   --dry-run  → mostra `outside` → OK         │      │ → .swarm/acceptance.json5 GO|NO-GO  │
- │ harness install … --allow-outside            │      └───────────────────────────────────────────┘
+ │ harness install … --include-emitted            │      └───────────────────────────────────────────┘
  │ harness selftest                             │        check: verify --recorded
  └──────────────────────────────────────────────┘
   check: harness selftest
@@ -36,14 +36,14 @@ acesso ao gabarito, e o `verify` decide GO/NO-GO pelo estado, não pela opinião
 | | |
 |---|---|
 | Quem | main (com toque humano para autorizar escrita fora de `.swarm/`) |
-| Comandos | `cs.py emit --dry-run` → mostrar o bloco `outside` ao usuário → `cs.py emit --allow-outside` |
+| Comandos | `cs.py emit --dry-run` → mostrar o bloco `outside` ao usuário → `cs.py emit --include-emitted` |
 | Check | `cs.py emit validate` (gate G7) |
 | Lê | `team.json5`, fatos |
 | Grava | artefatos nativos (tabela abaixo); `.swarm/emit/manifest.json5`; backups em `.swarm/emit/backups/`; conflitos em `.swarm/emit/conflicts/`; `.swarm/knowledge/tree.json5` e `stack.json5`; `.swarm/playbooks/`, `.swarm/territories/` |
 
-Sem `--allow-outside`, um emit que escreveria fora de `.swarm/` sai com **exit 3** e a lista (nada é escrito
+Sem `--include-emitted`, um emit que escreveria fora de `.swarm/` sai com **exit 3** e a lista (nada é escrito
 fora). Exit codes do emit: 0 ok · 1 validação falhou · 2 entrada inválida/orçamento estourado · 3 conflito com
-conteúdo humano ou escrita fora sem `--allow-outside`. Antes de renderizar, o emit (re)gera `deps.json5` e
+conteúdo humano ou escrita fora sem `--include-emitted`. Antes de renderizar, o emit (re)gera `deps.json5` e
 `collision.json5` (`team maps`), porque o caminho rápido e os ajustes de roster os deixavam ausentes.
 
 Garantias de escrita (`references/platforms.md` §4): idempotente (sem timestamp); arquivo inteiro gerado leva o
@@ -60,7 +60,7 @@ inserção; destino symlink ou fora da raiz é recusado.
 | Codex | `AGENTS.md` raiz (bloco), `<dir>/AGENTS.md` aninhado, `.codex/agents/<n>.toml` |
 
 Trecho real do dry-run (py-billing, iteração 4): `outside: 78 escrita(s) FORA de .swarm/ (exigem
---allow-outside)`, incluindo `append-block CLAUDE.md (arquivo humano sem marcadores; bloco acrescentado ao fim
+--include-emitted)`, incluindo `append-block CLAUDE.md (arquivo humano sem marcadores; bloco acrescentado ao fim
 (backup))`. Depois: `validação G7: ok (100 artefatos)`.
 
 ### validate.2 — gerar sondas e filtrar pelo baseline
@@ -152,7 +152,7 @@ ou, para todos, `cs.py probes check --all --final --allow-non-specialist --reaso
 | | |
 |---|---|
 | Quem | main (com toque humano para escrita fora) |
-| Comandos | `cs.py harness install --platforms claude-code,cursor,copilot,codex --git-hook --dry-run` → mostrar `outside` → `cs.py harness install --platforms claude-code,cursor,copilot,codex --git-hook --allow-outside` |
+| Comandos | `cs.py harness install --platforms claude-code,cursor,copilot,codex --git-hook --dry-run` → mostrar `outside` → `cs.py harness install --platforms claude-code,cursor,copilot,codex --git-hook --include-emitted` |
 | Check | `cs.py harness selftest` (gate G6: sondas negativas contra os guards **instalados**, integridade do motor por sha256 × `MANIFEST.json5`) |
 | Grava | `.swarm/harness/`, `.swarm/bin/`, `.swarm/state/`, `.swarm/memory/`; fora: `.claude/settings.json` (merge; backup em `.swarm/backups/settings/settings.json.bak-<ts>`), `.claude/hooks/cs-guard.sh`, `specialists.mk` + bloco `include specialists.mk` no `Makefile`, `.git/hooks/pre-commit` (com `--git-hook`) |
 

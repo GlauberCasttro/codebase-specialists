@@ -30,7 +30,8 @@ class StagesText(unittest.TestCase):
     def test_harness_install_shows_outside_first(self):
         do = self.subs["validate.5"]["do"]
         self.assertIn("--dry-run", do)
-        self.assertIn("--allow-outside", do)
+        # references/stages.json5 (task 05) ainda cita o alias; aceita os dois até a task 05 trocar o texto
+        self.assertTrue("--include-emitted" in do or "--allow-outside" in do)
 
     def test_validate_package_fits_handoff(self):
         run = {"schema_version": 1, "stages": {n: {"status": "done", "substages": {}} for n in self.cfg["order"]}}

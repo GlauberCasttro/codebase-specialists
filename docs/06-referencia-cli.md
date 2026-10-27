@@ -17,7 +17,7 @@ documentos de harness, memória, roteador e sessão.
 - Erros da CLI saem como `erro: <mensagem>` + `como resolver: <dica>` e exit ≠ 0 (default 2). Erro de uso do
   argparse também sai com exit 2.
 - `emit`: exit 0 ok · 1 validação falhou · 2 entrada inválida/orçamento estourado · 3 conflito com conteúdo humano
-  ou escrita fora de `.swarm/` sem `--allow-outside`.
+  ou escrita fora de `.swarm/` sem `--include-emitted`.
 - `probes …`: exit ≠ 0 quando o gate reprova.
 - Os bins do harness no alvo (`.swarm/bin/cs-state|cs-mem|cs-session|cs-route`) são wrappers `sh` que
   chamam `python3 .swarm/harness/<motor>.py --root <raiz>`; a raiz é `$CLAUDE_PROJECT_DIR`, senão o projeto
@@ -41,10 +41,10 @@ documentos de harness, memória, roteador e sessão.
 | aprovar roster | `cs.py team approve --by <quem>` |
 | registrar cartão | `cs.py team card set <agente> --file <abs>` |
 | medir orçamento | `cs.py emit budget` |
-| emitir | `cs.py emit --dry-run` → `cs.py emit --allow-outside` |
+| emitir | `cs.py emit --dry-run` → `cs.py emit --include-emitted` |
 | montar exame | `cs.py probes exam-pack <agente> --out <dir>` |
 | pontuar exame | `cs.py probes check <agente> --answers <arq>` |
-| instalar harness | `cs.py harness install --platforms … --git-hook --dry-run` → `… --allow-outside` |
+| instalar harness | `cs.py harness install --platforms … --git-hook --dry-run` → `… --include-emitted` |
 | rodar gates | `cs.py verify` |
 | decidir | `cs.py approve --by <quem> --decision GO\|NO-GO` |
 | próximo passo no dia a dia | `.swarm/bin/cs-state next` |
@@ -101,7 +101,7 @@ options:
 
 ```text
 usage: cs.py init [-h] [--platforms PLATFORMS] [--force] [--check]
-                  [--check-repo] [--replace-harness] [--allow-outside]
+                  [--check-repo] [--replace-harness] [--include-emitted]
 
 options:
   --platforms PLATFORMS
@@ -111,9 +111,9 @@ options:
                         `cs.py init` explícito
   --check-repo          check de init.1: o alvo é a RAIZ de um repo git
   --replace-harness     substitui OUTRO harness detectado no alvo (backup fiel
-                        em .swarm/backups/harness-anterior/; exige --allow-
-                        outside)
-  --allow-outside       autoriza escrita fora de .swarm/ (exigido por
+                        em .swarm/backups/harness-anterior/; exige --include-
+                        emitted)
+  --include-emitted     autoriza escrita fora de .swarm/ (exigido por
                         --replace-harness)
 ```
 
@@ -624,18 +624,18 @@ options:
 
 ```text
 usage: cs.py emit [-h] [--platforms PLATFORMS] [--dry-run] [--diff] [--force]
-                  [--json] [--allow-outside] [--require-core]
+                  [--json] [--include-emitted] [--require-core]
                   [{run,validate,budget}]
 
 cs.py emit — gera os artefatos nativos por plataforma a partir de .swarm/team.json5.
 
-    cs.py emit [--platforms claude-code,cursor,copilot,codex] [--dry-run] [--diff] [--force] [--allow-outside]
+    cs.py emit [--platforms claude-code,cursor,copilot,codex] [--dry-run] [--diff] [--force] [--include-emitted]
     cs.py emit validate [--platforms ...] [--json]        # gate G7
     cs.py emit budget [--platforms ...] [--json]          # orçamento por camada (specialize.4); não escreve
 
 Executável direto: python3 scripts/emit/cli.py [validate] --target <repo> ...
 Exit: 0 ok · 1 validação falhou · 2 entrada inválida/orçamento estourado · 3 conflito com conteúdo humano
-      ou escrita fora de .swarm/ sem --allow-outside (o plano lista o bloco `outside`).
+      ou escrita fora de .swarm/ sem --include-emitted (o plano lista o bloco `outside`).
 
 positional arguments:
   {run,validate,budget}
@@ -651,8 +651,8 @@ options:
   --force               sobrescreve arquivo humano no caminho de um artefato
                         (com backup + diff)
   --json                saída JSON (validate)
-  --allow-outside       autoriza escrever FORA de .swarm/ (.claude/,
-                        .cursor/, .github/, AGENTS.md, CLAUDE.md…)
+  --include-emitted     autoriza escrever FORA de .swarm/ (.claude/, .cursor/,
+                        .github/, AGENTS.md, CLAUDE.md…)
   --require-core        budget: falha se core.lines está vazio (specialize.4)
 ```
 
@@ -675,7 +675,7 @@ positional arguments:
 ```text
 usage: cs.py harness install [-h] [--platforms PLATFORMS] [--no-settings]
                              [--no-makefile] [--path-env] [--git-hook]
-                             [--dry-run] [--allow-outside] [--target TARGET]
+                             [--dry-run] [--include-emitted] [--target TARGET]
                              [--replace-harness]
 
 options:
@@ -688,13 +688,13 @@ options:
   --git-hook            liga .git/hooks/pre-commit → cs-precommit
   --dry-run             só lista o que seria escrito, com o bloco `outside`
                         (escritas fora de .swarm/)
-  --allow-outside       permite escrever fora de .swarm/ (.claude/, Makefile,
+  --include-emitted     permite escrever fora de .swarm/ (.claude/, Makefile,
                         specialists.mk, .git/hooks); mostre a lista do --dry-
                         run ao usuário antes
   --target TARGET
   --replace-harness     substitui OUTRO harness detectado no alvo (backup fiel
-                        em .swarm/backups/harness-anterior/; exige --allow-
-                        outside)
+                        em .swarm/backups/harness-anterior/; exige --include-
+                        emitted)
 ```
 
 #### `cs.py harness selftest`
@@ -1049,49 +1049,45 @@ options:
 Épico com objetivo e métrica opcional.
 
 ```text
-usage: cs-state new epic [-h] --title TITLE --objetivo OBJETIVO
-                         [--metrica METRICA] [--dry-run]
+usage: cs-state new epic [-h] --title TITLE --objective OBJECTIVE
+                         [--metric METRIC] [--dry-run]
 
 options:
-  -h, --help           show this help message and exit
   --title TITLE
-  --objetivo OBJETIVO
-  --metrica METRICA
-  --dry-run            mostra {ids, criar, mover, eventos} em JSON e não
-                       escreve nada
+  --objective OBJECTIVE
+  --metric METRIC
+  --dry-run             mostra {ids, criar, mover, eventos} em JSON e não
+                        escreve nada
 ```
 
 #### `cs-state new sprint`
 
-Sprint com meta; `--epico` liga a um épico.
+Sprint com meta; `--epic` liga a um épico.
 
 ```text
-usage: cs-state new sprint [-h] --meta META [--epico EPICO] [--dry-run]
+usage: cs-state new sprint [-h] --goal GOAL [--epic EPIC] [--dry-run]
 
 options:
-  -h, --help     show this help message and exit
-  --meta META
-  --epico EPICO
-  --dry-run      mostra {ids, criar, mover, eventos} em JSON e não escreve
-                 nada
+  --goal GOAL
+  --epic EPIC
+  --dry-run    mostra {ids, criar, mover, eventos} em JSON e não escreve nada
 ```
 
 #### `cs-state new feature`
 
-Feature na sprint (`--sprint`) ou no backlog (`--backlog`); `--aceite` é o comando de aceite.
+Feature na sprint (`--sprint`) ou no backlog (`--backlog`); `--accept-cmd` é o comando de aceite.
 
 ```text
 usage: cs-state new feature [-h] --title TITLE [--sprint SPRINT] [--backlog]
-                            --aceite ACEITE [--dry-run]
+                            --accept-cmd ACCEPT_CMD [--dry-run]
 
 options:
-  -h, --help       show this help message and exit
   --title TITLE
   --sprint SPRINT
   --backlog
-  --aceite ACEITE
-  --dry-run        mostra {ids, criar, mover, eventos} em JSON e não escreve
-                   nada
+  --accept-cmd ACCEPT_CMD
+  --dry-run             mostra {ids, criar, mover, eventos} em JSON e não
+                        escreve nada
 ```
 
 #### `cs-state new story`
@@ -1104,12 +1100,12 @@ usage: cs-state new story [-h] --type {US,BUG,FIX,CHORE} --title TITLE
                           [--verify-cmd VERIFY_CMD] [--as-a AS_A]
                           [--i-want I_WANT] [--so-that SO_THAT]
                           [--repro REPRO] [--failing-test FAILING_TEST]
-                          [--reason REASON] [--fixes FIXES] [--teste TESTE]
-                          [--criterio CRITERIO] --feature FEATURE --agents
-                          AGENTS [--dry-run]
+                          [--reason REASON] [--fixes FIXES]
+                          [--proving-test PROVING_TEST]
+                          [--criterion CRITERION] --feature FEATURE
+                          --agents AGENTS [--dry-run]
 
 options:
-  -h, --help            show this help message and exit
   --type {US,BUG,FIX,CHORE}
   --title TITLE
   --allowed-path ALLOWED_PATH
@@ -1121,8 +1117,8 @@ options:
   --failing-test FAILING_TEST
   --reason REASON
   --fixes FIXES
-  --teste TESTE
-  --criterio CRITERIO
+  --proving-test PROVING_TEST
+  --criterion CRITERION
   --feature FEATURE
   --agents AGENTS
   --dry-run             mostra {ids, criar, mover, eventos} em JSON e não
@@ -1131,7 +1127,7 @@ options:
 
 #### `cs-state new task`
 
-Task numa story, avulsa (`--avulsa`) ou no backlog (`--backlog`).
+Task numa story, avulsa (`--standalone`) ou no backlog (`--backlog`).
 
 ```text
 usage: cs-state new task [-h] --type {US,BUG,FIX,CHORE} --title TITLE
@@ -1139,12 +1135,12 @@ usage: cs-state new task [-h] --type {US,BUG,FIX,CHORE} --title TITLE
                          [--verify-cmd VERIFY_CMD] [--as-a AS_A]
                          [--i-want I_WANT] [--so-that SO_THAT] [--repro REPRO]
                          [--failing-test FAILING_TEST] [--reason REASON]
-                         [--fixes FIXES] [--teste TESTE] [--criterio CRITERIO]
-                         --agent AGENT [--feature FEATURE] [--sprint SPRINT]
-                         [--story STORY] [--avulsa] [--backlog] [--dry-run]
+                         [--fixes FIXES] [--proving-test PROVING_TEST]
+                         [--criterion CRITERION] --agent AGENT
+                         [--feature FEATURE] [--sprint SPRINT] [--story STORY]
+                         [--standalone] [--backlog] [--dry-run]
 
 options:
-  -h, --help            show this help message and exit
   --type {US,BUG,FIX,CHORE}
   --title TITLE
   --allowed-path ALLOWED_PATH
@@ -1156,13 +1152,13 @@ options:
   --failing-test FAILING_TEST
   --reason REASON
   --fixes FIXES
-  --teste TESTE
-  --criterio CRITERIO
+  --proving-test PROVING_TEST
+  --criterion CRITERION
   --agent AGENT
   --feature FEATURE
   --sprint SPRINT
   --story STORY
-  --avulsa
+  --standalone
   --backlog
   --dry-run             mostra {ids, criar, mover, eventos} em JSON e não
                         escreve nada
@@ -2028,24 +2024,24 @@ options:
 #### `cs-route outcome`
 
 ```text
-usage: cs-route outcome [-h] [--success] [--procedencia PROCEDENCIA] id
+usage: cs-route outcome [-h] [--success] [--provenance PROCEDENCIA] id
 
 positional arguments:
   id
 
 options:
   --success
-  --procedencia PROCEDENCIA
+  --provenance PROCEDENCIA
 ```
 
 #### `cs-route anular`
 
 ```text
-usage: cs-route anular [-h] --at AT --motivo MOTIVO
+usage: cs-route anular [-h] --at AT --reason MOTIVO
 
 options:
   --at AT
-  --motivo MOTIVO
+  --reason MOTIVO
 ```
 
 #### `cs-route stats`

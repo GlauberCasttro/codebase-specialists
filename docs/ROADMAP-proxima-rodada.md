@@ -120,7 +120,7 @@ Contrato:
   repositórios reais ANTES desta rodada — esses são os primeiros alvos legados.
 - `cs.py upgrade` (sem flags) = PLANO: lê a versão do alvo e a da skill, junta só as migrações no intervalo, lista o
   que muda, o que é preservado e o que fica fora de `.specialists/`. Não escreve nada.
-- `cs.py upgrade --apply [--allow-outside]` = backup em `.specialists/backups/upgrade-<de>-<para>/`, roda só as
+- `cs.py upgrade --apply [--include-emitted]` = backup em `.specialists/backups/upgrade-<de>-<para>/`, roda só as
   ações necessárias, verifica (`harness selftest`, `harness validate --strict --allow-empty`, `emit validate`) e,
   se algo falhar, restaura o backup e sai com exit 1. Sucesso grava a nova versão e uma entrada em `upgrade_history`.
 - NUNCA refeito num upgrade (salvo migração explícita): entrevista, roster aprovado, cartões aprovados, memória de

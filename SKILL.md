@@ -30,7 +30,7 @@ laço** e **verificação que o agente não consegue burlar**. Evidência de cad
 | `status` | só `cs.py stage status` + `cs.py team card-status`; resuma em 5 linhas; não altere nada |
 | `retomar` | `stage status` → `stage load <etapa atual>` e siga dali, sem refazer o que fechou |
 | `uso` | mostre o conteúdo de `$CS/MODO-DE-USO.md` resumido e pare |
-| `upgrade` | alvo já gerado: `cs.py upgrade` (plano; não escreve) → mostre-o; com o OK, `cs.py upgrade --apply --allow-outside` (backup; falhou → restaura). Inclui a migração do legado (seção abaixo) |
+| `upgrade` | alvo já gerado: `cs.py upgrade` (plano; não escreve) → mostre-o; com o OK, `cs.py upgrade --apply --include-emitted` (backup; falhou → restaura). Inclui a migração do legado (seção abaixo) |
 Modo padrão = **`--fast`** (sem mesa redonda e sem refino). Plataformas default: as 4.
 
 `$CS` = diretório desta skill. Toda operação mecânica passa pela CLI: `python3 $CS/scripts/cs.py --target <repo> <subcomando>` (`--help` mostra as flags).
@@ -104,7 +104,7 @@ Ciclo de toda etapa:
   Grave com `cs.py panel record <agente> --reviewer <r> --file <abs>`; depois `cs.py probes existence`,
   `cs.py panel consolidate`, `cs.py team core from-panel`; cada autor revisa **uma vez** (`team card revise`).
 - **validate** — `cs.py emit --dry-run` primeiro: mostre ao usuário o bloco `outside` (escritas fora de
-  `.swarm/`) e só com o OK dele rode `cs.py emit --allow-outside`. Sondas a partir dos fatos (gabarito
+  `.swarm/`) e só com o OK dele rode `cs.py emit --include-emitted`. Sondas a partir dos fatos (gabarito
   nunca vem de LLM), baseline sem cartão, exame fechado e guiado — o guiado só no pacote de
   `cs.py probes exam-pack <agente> --out <alvo>/.swarm/tmp/exam/<agente>` (clone local com histórico, sem
   `.swarm/`: `git log` funciona e o gabarito fica inalcançável). G4: território ≥0,85 · cross ≥0,70 · zero
@@ -113,7 +113,7 @@ Ciclo de toda etapa:
   errado não se "corrige" no cartão — reporte. Sem aprovar (2 ciclos no `--full`; já no exame no `--fast`):
   `cs.py probes check <agente> --allow-non-specialist --reason "…"` → `nao-especialista`, dito ao usuário. Harness:
   `cs.py harness install --platforms <as do init> --git-hook --dry-run` mostra o bloco `outside` (settings,
-  hook, Makefile, `.git/hooks`); com o OK, `cs.py harness install --platforms <as do init> --git-hook --allow-outside`.
+  hook, Makefile, `.git/hooks`); com o OK, `cs.py harness install --platforms <as do init> --git-hook --include-emitted`.
   Depois `cs.py harness selftest` e `cs.py verify` (G1–G16 + `enforcement`).
 - **approve** — **GO exige todo agente `especialista` e todo gate verde**: qualquer `nao-especialista` (aceito
   ou não) ⇒ `verify` decide NO-GO, sempre, em qualquer alvo. Relatório, nesta ordem: modo (`--fast`|`--full`) e
@@ -132,7 +132,7 @@ Ciclo de toda etapa:
 
 | Tema | Regra | Detalhe |
 |---|---|---|
-| Escrita fora de `.swarm/` | `emit --dry-run` → mostre `outside` → `--allow-outside` (sem ele: exit 3 + lista) | platforms.md §4 |
+| Escrita fora de `.swarm/` | `emit --dry-run` → mostre `outside` → `--include-emitted` (sem ele: exit 3 + lista) | platforms.md §4 |
 | Garantia por plataforma | Claude Code = hook (bloqueia antes); Cursor/Copilot/Codex = instrução + verify/pre-commit | harness.md §5 |
 | Globs | certo `roster move "src/billing/**" --to dev-billing` · errado `roster move src/billing/** …` | — |
 | `gap.<slug>` | `--answer-unknown` → lacuna citável; nunca conhecimento nem resposta de sonda | probes.md §10 |
@@ -155,7 +155,7 @@ validate`, harness e verify rodam; reprovado sai `nao-especialista` (⇒ NO-GO).
 **Um harness só por repo.** `cs.py init` e `cs.py harness install` detectam outro harness (cada sinal basta:
 `.swarm/instance.json` da fábrica v8, `scripts/harness/`, `.claude/kernel/`, hook de terceiro em
 `.claude/settings.json`) e saem com exit 3 sem escrever, imprimindo o plano de substituição. Mostre o plano ao
-usuário; só com o OK dele rode `cs.py init --platforms <as pedidas> --replace-harness --allow-outside`: backup fiel
+usuário; só com o OK dele rode `cs.py init --platforms <as pedidas> --replace-harness --include-emitted`: backup fiel
 (sha256) em `.swarm/backups/harness-anterior/<caminho original>`, remoção do harness anterior (hooks, kernel,
 blocos dele no `lefthook.yml`/`Makefile`; o produto fica intacto) e importação das invariantes BIZ-n do
 `DOMAIN_INVARIANTS.yaml` como fatos em `.swarm/facts/`. `cs.py harness selftest` tem a sonda **harness único**
@@ -170,7 +170,7 @@ bloqueia o modelo). Tipos `US|BUG|FIX|CHORE`, DoR decidido por `cs-state check <
 
 **Legado desta skill (`.specialists/`, antes da 0.6.0).** É o mesmo harness: não use `--replace-harness`. O `init`
 recusa e aponta o `upgrade`: `cs.py upgrade` (plano com `rename-dir` → `.swarm/`) e, com o OK,
-`cs.py upgrade --apply --allow-outside` — move a pasta, reescreve os caminhos do mecanismo, preserva conhecimento,
+`cs.py upgrade --apply --include-emitted` — move a pasta, reescreve os caminhos do mecanismo, preserva conhecimento,
 board e ledgers, grava `skill_version` = VERSION (`0.7.0`) no `.swarm/run.json5`. Legado junto de um `.swarm/` de
 outro harness → exit 3 sem escrever.
 
@@ -180,7 +180,7 @@ O **mandato** é um contrato que você assina: um objetivo, critérios de aceite
 nós do plano e um orçamento. Depois de aprovado, o modelo só executa tasks; **quem decide o próximo passo, verifica,
 aceita, integra e encerra é o script** (`cs-auto`).
 
-1. `cs-auto propose --feature FEA-nnn --spec <arquivo> --objetivo "…" --nos N --criterio 'AC-1|texto|<teste>'`
+1. `cs-auto propose --feature FEA-nnn --spec <arquivo> --objective "…" --nodes N --criterion 'AC-1|texto|<teste>'`
    (ou `--sprint SPR-nnn`). Recusa se algum critério já está verde, se a classe é trivial ou se já há mandato aberto.
 2. **Você** lê a proposta (`cs-auto status`) e aprova com `/auto-approve`: no **seu terminal** (fora do chat),
    `cs-auto senha definir` só na 1ª vez e depois `cs-auto approve --by <você>`, que pede a senha com o eco desligado

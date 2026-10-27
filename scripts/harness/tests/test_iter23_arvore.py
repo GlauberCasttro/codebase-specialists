@@ -138,17 +138,17 @@ class TestAmendDor(Arvore):
         spr = new_id(self.root, "sprint", "--meta", "m")
         cs_ok(self.root, "start", spr)
         ch = new_id(self.root, *task_args("CHORE", "c", "src/billing/tax.py", "--motivo", "m", "--sprint", spr))
-        for field, val, key in (("motivo", "manutencao pedida", "motivo"), ("verify_cmd", VERIFY + " -q", "verify_cmd")):
+        for field, val, key in (("motivo", "manutencao pedida", "reason"), ("verify_cmd", VERIFY + " -q", "verify_cmd")):
             cs_ok(self.root, "amend", ch, "--field", field, "--after", val, "--reason", "DoR da Ana")
             self.assertEqual(item(self.root, ch)[key], val)
-        h = item(self.root, ch)["historico"][-1]
-        self.assertEqual((h["acao"], h["field"], h["reason"]), ("amend", "verify_cmd", "DoR da Ana"))
+        h = item(self.root, ch)["history"][-1]
+        self.assertEqual((h["action"], h["field"], h["reason"]), ("amend", "verify_cmd", "DoR da Ana"))
 
     def test_amend_historia_da_us_e_chore_recusa_como(self):
         spr = new_id(self.root, "sprint", "--meta", "m")
         us = new_id(self.root, *us_args("u", "src/billing/total.py", "--sprint", spr))
         cs_ok(self.root, "amend", us, "--field", "como", "--after", "gerente", "--reason", "r")
-        self.assertEqual(item(self.root, us)["como"], "gerente")
+        self.assertEqual(item(self.root, us)["as_a"], "gerente")
         ch = new_id(self.root, *task_args("CHORE", "c", "src/billing/tax.py", "--motivo", "m", "--sprint", spr))
         self.assertNotEqual(cs(self.root, "amend", ch, "--field", "como", "--after", "x", "--reason", "r")[0], 0)
 
@@ -157,9 +157,9 @@ class TestAmendDor(Arvore):
         cs_ok(self.root, "start", spr)
         us = new_id(self.root, *us_args("u", "src/billing/total.py", "--sprint", spr))
         cs_ok(self.root, "start", us)
-        before = item(self.root, us).get("motivo")
+        before = item(self.root, us).get("reason")
         self.assertNotEqual(cs(self.root, "amend", us, "--field", "motivo", "--after", "x", "--reason", "r")[0], 0)
-        self.assertEqual(item(self.root, us).get("motivo"), before)
+        self.assertEqual(item(self.root, us).get("reason"), before)
 
 
 class TestSprintPorEpico(Arvore):
@@ -189,7 +189,7 @@ class TestSprintPorEpico(Arvore):
         cs_ok(self.root, "start", epc)
         cs_ok(self.root, "start", s1)
         tv = tree.load_view(self.root)
-        tv.items[s2]["epico"] = epc
+        tv.items[s2]["epic"] = epc
         with self.assertRaises(hcore.Refused) as cm:
             tree.start(tv, s2)
         self.assertIn(s1, str(cm.exception))

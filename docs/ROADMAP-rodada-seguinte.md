@@ -163,10 +163,10 @@ Um item atravessa os três por comando mecânico (nunca à mão, nunca pelo mode
 ## 5. Comandos (CLI + skills), todos mecânicos
 | Skill | CLI | Faz |
 |---|---|---|
-| `/new-epico` | `cs-state new epico --title --objetivo [--metrica]` | cria em `backlog/epicos/` |
-| `/new-sprint` | `cs-state new sprint --meta [--epico EPC-…] [--orcamento …]` | cria em `backlog/` (ou dentro do épico) |
-| `/new-feature` | `cs-state new feature --title --sprint SPR-…|--backlog --aceite <cmd>…` | cria na sprint (ou no backlog) |
-| `/new-task` | `cs-state new task --tipo US|BUG|FIX --agent --title [--feature|--sprint|--avulsa] …` | cria a task |
+| `/new-epico` | `cs-state new epico --title --objective [--metric]` | cria em `backlog/epicos/` |
+| `/new-sprint` | `cs-state new sprint --goal [--epic EPC-…] [--budget …]` | cria em `backlog/` (ou dentro do épico) |
+| `/new-feature` | `cs-state new feature --title --sprint SPR-…|--backlog --accept-cmd <cmd>…` | cria na sprint (ou no backlog) |
+| `/new-task` | `cs-state new task --type US|BUG|FIX --agent --title [--feature|--sprint|--standalone] …` | cria a task |
 | — | `cs-state start <id>` / `cs-state plan <FEA|task> --sprint SPR-…` | backlog → state (move a subárvore) |
 | `/close-task` `/close-feature` `/close-sprint` `/close-epico` | `cs-state close <id>` | confere DoD, grava resumo, move para `archive/` |
 | — | `cs-state reopen <id> --reason` | archive → state |
@@ -190,7 +190,7 @@ evento e regenera `INDEX.md` — tudo numa operação atômica. Falhou → nada 
 - `cs-state validate`: todo arquivo tem evento; cadeia de hash íntegra; nenhum órfão; hash do arquivo = hash do
   último evento (edição à mão é acusada); nada fechado dentro de `state/`; nada aberto dentro de `archive/`.
 - Guard: escrita em arquivo de produto sem task em andamento → bloqueio com a dica
-  `cs-state new task --tipo FIX --avulsa ...` (o mínimo; nada mais é exigido).
+  `cs-state new task --type FIX --standalone ...` (o mínimo; nada mais é exigido).
 
 ## 8. Salvar e carregar sessão — carimbo cirúrgico, zero dúvida
 `cs-session save` (`/salvar-sessao`) monta o carimbo SOZINHO a partir do disco (o modelo passa no máximo 1 linha).
@@ -227,7 +227,7 @@ correspondente (US/BUG/FIX) preservando id antigo em `legacy_id`; fechados vão 
 - TREE-HAND: arquivo de item editado à mão → `validate` acusa.
 - TREE-MOVE: `plan`/`move` levam itens entre backlog/state e entre pais, mantendo id e histórico.
 - ARCHIVE-1: `close sprint` com tudo fechado move a sprint (com features/tasks) para `archive/`; nada dela em `state/`.
-- ARCHIVE-2: `close sprint` com task aberta e `--devolver` → task vai para `backlog/` com motivo; sprint arquivada.
+- ARCHIVE-2: `close sprint` com task aberta e `--return` → task vai para `backlog/` com motivo; sprint arquivada.
 - ARCHIVE-3: `close feature` com task aberta → recusa listando; nada movido.
 - ARCHIVE-4: task avulsa fechada → `archive/tasks/<ano>/<mês>/`.
 - ARCHIVE-5: `reopen` devolve ao `state/` com histórico e cadeia de eventos válidos.

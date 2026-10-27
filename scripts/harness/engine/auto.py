@@ -226,7 +226,7 @@ def parse_criterios(root, cfg, items, feature):
         if len(parts) == 2:
             parts = ["AC-%d" % (i + 1)] + parts
         if len(parts) != 3 or not parts[0] or not parts[2]:
-            raise Syntax("--criterio deve ser 'AC-n|Dado … Quando … Então …|<test-id ou comando>': %r" % raw)
+            raise Syntax("--criterion deve ser 'AC-n|Dado … Quando … Então …|<test-id ou comando>': %r" % raw)
         cid, texto, ref = parts
         c = {"id": cid, "texto": texto.replace("|", "/"), "feature": feature}
         if " " in ref:
@@ -580,14 +580,14 @@ def parse_orcamento(s):
         if not part:
             continue
         if "=" not in part:
-            raise Syntax("--orcamento: use chave=valor (despachos=,tentativas=,replanos=,minutos=,usd=): %r" % part)
+            raise Syntax("--budget: use chave=valor (despachos=,tentativas=,replanos=,minutos=,usd=): %r" % part)
         k, v = [x.strip() for x in part.split("=", 1)]
         if k not in ("despachos", "tentativas", "replanos", "minutos", "usd"):
-            raise Syntax("--orcamento: chave desconhecida %r" % k)
+            raise Syntax("--budget: chave desconhecida %r" % k)
         try:
             f = float(v)
         except ValueError:
-            raise Syntax("--orcamento: valor não numérico em %r" % part)
+            raise Syntax("--budget: valor não numérico em %r" % part)
         out[k] = int(f) if f == int(f) and k != "usd" else f
     return out
 
@@ -618,11 +618,11 @@ def g_class_allowed(ctx, kind, ent, a):
     if k == "pergunta":
         return [G("class_allowed", "classe pergunta não tem entrega: use cs-state ask (faixa consulta)")]
     if k in CLASSES_AVULSA:
-        return [G("class_allowed", "classe %s não precisa de mandato: use task avulsa (cs-state new task --avulsa ...)" % k)]
+        return [G("class_allowed", "classe %s não precisa de mandato: use task avulsa (cs-state new task --standalone ...)" % k)]
     if k not in CLASSES_OK:
         return [G("class_allowed", "classe %r desconhecida (feature|risco)" % k)]
     if k == "risco" and not a.get("portoes"):
-        return [G("class_allowed", "classe risco exige --portao <glob> (o que só passa pelo portão humano)")]
+        return [G("class_allowed", "classe risco exige --gate <glob> (o que só passa pelo portão humano)")]
     return []
 
 
@@ -637,7 +637,7 @@ def g_acceptance_executable(ctx, kind, ent, a):
     c = _contract(ent, a)
     crits = c.get("criterios") or []
     if not crits:
-        return [G("acceptance_executable", "nenhum critério de aceite (--criterio 'AC-n|texto|<test-id ou comando>')")]
+        return [G("acceptance_executable", "nenhum critério de aceite (--criterion 'AC-n|texto|<test-id ou comando>')")]
     P = []
     for x in crits:
         p = crit_exec_problem(ctx.root, x)
@@ -689,7 +689,7 @@ def g_not_trivial(ctx, kind, ent, a):
     except (TypeError, ValueError):
         n = 0
     if n < 2:
-        return [G("not_trivial", "--nos %s (<2): trabalho de 1 nó não precisa de mandato — use task avulsa" % (a.get("nos")))]
+        return [G("not_trivial", "--nodes %s (<2): trabalho de 1 nó não precisa de mandato — use task avulsa" % (a.get("nos")))]
     return []
 
 
@@ -751,7 +751,7 @@ def g_dag_covers(ctx, kind, ent, a):
         return P
     for ac in ids:
         if not [n for n in _plan(a) if ac in (n.get("cobre") or [])]:
-            P.append(G("dag_covers_acceptance", "critério %s sem nó que o cubra (--cobre %s)" % (ac, ac)))
+            P.append(G("dag_covers_acceptance", "critério %s sem nó que o cubra (--covers %s)" % (ac, ac)))
     return P
 
 
@@ -834,11 +834,11 @@ def file_line_ok(root, ref):
 def g_replan_cites(ctx, kind, ent, a):
     P = []
     if not (a.get("motivo") or "").strip():
-        P.append(G("replan_cites_evidence", "--motivo obrigatório (por que o plano muda)"))
+        P.append(G("replan_cites_evidence", "--reason obrigatório (por que o plano muda)"))
     ev = (a.get("evidencia") or "").strip()
     refs = evidence_refs(ent)
     if not ev:
-        P.append(G("replan_cites_evidence", "--evidencia obrigatória: cite um evidencia[].ref do REPLAN (%s)" % (
+        P.append(G("replan_cites_evidence", "--evidence obrigatória: cite um evidencia[].ref do REPLAN (%s)" % (
             ", ".join(refs[:3]) or "arquivo:linha")))
     elif ev not in refs and not file_line_ok(ctx.root, ev):
         P.append(G("replan_cites_evidence", "evidência %r não é do sinal externo (use evidencia[].ref do tick: %s)" % (
@@ -848,7 +848,7 @@ def g_replan_cites(ctx, kind, ent, a):
         broken = rp.get("testes") or []
         fix = [n for n in _plan(a) if not n.get("task") and n.get("tipo") == "FIX" and n.get("teste") in broken]
         if broken and not fix:
-            P.append(G("replan_cites_evidence", "replano de regressão exige nó --tipo FIX --teste <test-id que quebrou> "
+            P.append(G("replan_cites_evidence", "replano de regressão exige nó --type FIX --proving-test <test-id que quebrou> "
                        "(%s)" % ", ".join(broken)))
     return P
 
@@ -1127,18 +1127,18 @@ def attempt(root, actor, mid, tname, a=None, extra=None, data=None, recusadas=No
 def node_spec(m, n):
     crit = dict((c["id"], c.get("texto") or "") for c in m.get("criterios") or [] if c.get("feature") == n.get("feature"))
     tipo = (n.get("tipo") or "US").upper()
-    spec = {"tipo": tipo, "agent": n["agent"], "allowed_paths": list(n["paths"]),
+    spec = {"type": tipo, "agent": n["agent"], "allowed_paths": list(n["paths"]),
             "verify_cmd": n.get("verify") or m.get("regressao") or "",
-            "como": "mandato %s (%s)" % (m["id"], m.get("objetivo") or ""), "quero": n.get("title") or n["id"],
-            "para": m.get("objetivo") or "entregar o aceite do mandato",
-            "criterio": ["%s|%s|" % (ac, (crit.get(ac) or "critério %s do mandato %s" % (ac, m["id"])).replace("|", "/"))
+            "as_a": "mandato %s (%s)" % (m["id"], m.get("objetivo") or ""), "i_want": n.get("title") or n["id"],
+            "so_that": m.get("objetivo") or "entregar o aceite do mandato",
+            "criterion": ["%s|%s|" % (ac, (crit.get(ac) or "critério %s do mandato %s" % (ac, m["id"])).replace("|", "/"))
                          for ac in n.get("cobre") or []]}
     if n.get("teste"):
-        spec["teste"] = n["teste"]
+        spec["proving_test"] = n["teste"]
     if tipo == "FIX":
         spec["fixes"] = "%s:regressao" % m["id"]
     if tipo == "BUG":
-        spec["reproducao"] = n.get("teste")
+        spec["failing_test"] = n.get("teste")
     return spec
 
 
@@ -1185,7 +1185,7 @@ def tree_close(root, actor, task_id, summary):
 
 # ================================================================ mecânica (só o motor)
 def frozen_escalation_packages(ctx, m, nodes, existing):
-    """Escaladas locais (dura_local) de nós que escrevem em frozen_paths ou casam --portao (risco)."""
+    """Escaladas locais (dura_local) de nós que escrevem em frozen_paths ou casam --gate (risco)."""
     frozen = ctx.cfg.get("frozen_paths") or []
     gates = m.get("portoes") or []
     have = set()
@@ -1401,7 +1401,7 @@ def build_report(root, ctx, tv, m, resultado, med=None, devolvidos=None, extra=N
     elif m.get("regressao"):
         V.append({"nome": "baseline: regressão", "executada": False, "motivo": "mandato não aprovado"})
     else:
-        V.append({"nome": "regressão", "executada": False, "motivo": "mandato sem --regressao"})
+        V.append({"nome": "regressão", "executada": False, "motivo": "mandato sem --regression"})
     for x in b.get("aceite") or []:
         V.append({"nome": "baseline: aceite %s" % x["id"], "executada": True, "output_sha256": x.get("output_sha256")})
     for nid in order:
@@ -1490,7 +1490,7 @@ def contract_for(root, ctx, a):
         for fid in feats:
             f = tv.get(fid)
             crits.append({"id": "AC-1", "texto": "aceite da feature %s: %s" % (fid, (f.get("title") or "").replace("|", "/")),
-                          "comando": f.get("aceite"), "cmd": f.get("aceite") or "", "feature": fid})
+                          "comando": f.get("acceptance_cmd"), "cmd": f.get("acceptance_cmd") or "", "feature": fid})
         crits += parse_criterios(root, cfg, a.criterio, feats[0] if feats else None)
     return {"alvo": alvo, "features": feats, "feature_ativa": feats[0] if feats else None, "spec": a.spec,
             "objetivo": a.objetivo, "classe": a.classe or "feature", "rigor": a.rigor or "standard",
@@ -1533,7 +1533,7 @@ def cmd_propose(root, actor, a):
     return ["%s PROPOSED — %s %s · objetivo: %s" % (m["id"], m["alvo"]["tipo"], m["alvo"]["id"], m.get("objetivo")),
             "orçamento derivado pelo motor: despachos=%s tentativas=%s replanos=%s minutos=%s" % (
                 o["despachos"], o["tentativas"], o["replanos"], o["minutos"]),
-            "aguarda o HUMANO: cs-auto approve --by <humano> [--orcamento ...] (ou amend/abort)"]
+            "aguarda o HUMANO: cs-auto approve --by <humano> [--budget ...] (ou amend/abort)"]
 
 
 def _need(board, states=None):
@@ -1925,7 +1925,7 @@ def cmd_plan(root, actor, a):
             if not NODE_ID_RE.match(a.id or ""):
                 raise Syntax("--id inválido: %r" % a.id)
             if not a.path or not a.cobre or not a.agent or not (a.title or "").strip():
-                raise Syntax("add-node exige --id --tipo --agent --title --path... --cobre AC-n")
+                raise Syntax("add-node exige --id --type --agent --title --path... --covers AC-n")
             n = {"id": a.id, "tipo": (a.tipo or "US").upper(), "agent": a.agent, "title": a.title,
                  "paths": [hcore.norm_rel(p) for p in a.path], "deps": _csv(a.deps or []), "cobre": _csv(a.cobre),
                  "verify": a.verify_cmd, "teste": a.teste, "feature": m.get("feature_ativa")}
@@ -1948,7 +1948,7 @@ def cmd_plan(root, actor, a):
                 n["cobre"] = _csv(a.cobre)
         for x in nodes:
             if x.get("tipo") not in ("US", "BUG", "FIX"):
-                raise Syntax("--tipo deve ser US|BUG|FIX (nó %s)" % x["id"])
+                raise Syntax("--type deve ser US|BUG|FIX (nó %s)" % x["id"])
         d["nos"] = nodes
         save_draft(root, m, d)
         return ["rascunho %s: %d nó(s) (%s) — valide com cs-auto plan submit" % (
@@ -2168,8 +2168,8 @@ def model_actions(root, actor, m, info, order, allow_dispatch=True, allow_reflec
             if x["cls"] == "rejeitado":
                 ev = fail_evidence(root, x)
                 return node_action(root, "REFLECT", x, "verify do nó %s reprovou: reflita ancorado no sinal externo antes do "
-                                   "retry" % nid, "cs-auto reflect %s --texto '<o que falhou, por quê, o que muda>' "
-                                   "--evidencia %s" % (x["n"].get("task"), ev[0]["ref"]), evidencia=ev)
+                                   "retry" % nid, "cs-auto reflect %s --text '<o que falhou, por quê, o que muda>' "
+                                   "--evidence %s" % (x["n"].get("task"), ev[0]["ref"]), evidencia=ev)
     ctx = ctx_of(root, actor)
     tv = view(ctx)
     for nid in order:
@@ -2225,7 +2225,7 @@ def do_tick(root, actor):
                             comando="cs-auto report")
         if st == "PROPOSED":
             return tick_out(root, "ASK_HUMAN", "proposta aguarda o portão humano (aprovar, emendar ou abortar)",
-                            comando="cs-auto approve --by <humano> [--orcamento despachos=,tentativas=,replanos=,minutos=]",
+                            comando="cs-auto approve --by <humano> [--budget despachos=,tentativas=,replanos=,minutos=]",
                             criterios=criterios_de(m) or m.get("criterios"))
         P = selo_problems(root, m)
         if P:   # antes de qualquer avanço: sem selo conferido o piloto não anda e não grava nada
@@ -2278,15 +2278,15 @@ def plan_action(root, m, acao):
     for c in criterios_de(m):
         crits.append({"id": c["id"], "texto": c.get("texto"), "comando": c.get("cmd"), "verde": verde.get(c["id"], False)})
     if acao == "PLAN":
-        return tick_out(root, "PLAN", "monte o DAG da feature %s (nós com agente, paths do território e --cobre); o motor "
+        return tick_out(root, "PLAN", "monte o DAG da feature %s (nós com agente, paths do território e --covers); o motor "
                         "valida no submit" % m.get("feature_ativa"),
-                        comando="cs-auto plan add-node --id 01 --tipo US --agent <agente> --title '<título>' --path <arquivo> "
-                                "--cobre AC-1 [--deps ..] ; ... ; cs-auto plan submit",
+                        comando="cs-auto plan add-node --id 01 --type US --agent <agente> --title '<título>' --path <arquivo> "
+                                "--covers AC-1 [--deps ..] ; ... ; cs-auto plan submit",
                         criterios=crits, licoes=list(m.get("licoes") or []))
     rp = m.get("replano") or {}
     ev = list(rp.get("evidencia") or [])
     return tick_out(root, "REPLAN", "replano (%s): %s" % (rp.get("gatilho"), rp.get("por_que") or ""),
-                    comando="cs-auto plan add-node ... ; cs-auto plan submit --motivo '<por quê>' --evidencia %s" % (
+                    comando="cs-auto plan add-node ... ; cs-auto plan submit --reason '<por quê>' --evidence %s" % (
                         ev[0]["ref"] if ev else "<ref>"), evidencia=ev, criterios=crits, testes=rp.get("testes"),
                     licoes=list(m.get("licoes") or []))
 
@@ -2598,11 +2598,11 @@ def cmd_reflect(root, actor, a):
     if not x or x["cls"] != "rejeitado":
         raise Refused("nó %s não espera reflexão (estado %s)" % (n["id"], (x or {}).get("cls")))
     if not (a.texto or "").strip():
-        raise Refused("reflexão: --texto obrigatório (o que falhou, por quê, o que muda)")
+        raise Refused("reflexão: --text obrigatório (o que falhou, por quê, o que muda)")
     ev = fail_evidence(root, x)
     refs = [e["ref"] for e in ev]
     if not (a.evidencia or "").strip():
-        raise Refused("reflexão sem --evidencia: cite o sinal externo (%s)" % ", ".join(refs))
+        raise Refused("reflexão sem --evidence: cite o sinal externo (%s)" % ", ".join(refs))
     if a.evidencia not in refs and not file_line_ok(root, a.evidencia):
         raise Refused("evidência %r não é do sinal externo: use evidencia[].ref do tick (%s) ou arquivo:linha existente" % (
             a.evidencia, ", ".join(refs)))
@@ -2772,8 +2772,8 @@ def candidate_lessons(tv, m, info):
     for nid, x in info.items():
         if x["cls"] != "aceito" or not x["it"] or int((x["t"] or {}).get("attempts") or 0) < 2:
             continue
-        for h in x["it"].get("historico") or []:
-            if h.get("acao") == "reflexao":
+        for h in x["it"].get("history") or []:        # item em memória: chaves en (hcore.item_in)
+            if h.get("action") == "reflexao":
                 out.append({"task": x["n"].get("task"), "no": nid, "texto": h.get("texto"), "sinal": h.get("evidencia")})
     return out
 
@@ -3147,12 +3147,12 @@ def build_parser():
     p.add_argument("--feature")
     p.add_argument("--sprint")
     p.add_argument("--spec")
-    p.add_argument("--objetivo")
-    p.add_argument("--nos", type=int)
-    p.add_argument("--criterio", action="append", default=[])
-    p.add_argument("--regressao")
-    p.add_argument("--classe")
-    p.add_argument("--portao", action="append", default=[])
+    p.add_argument("--objective", dest="objetivo")
+    p.add_argument("--nodes", dest="nos", type=int)
+    p.add_argument("--criterion", dest="criterio", action="append", default=[])
+    p.add_argument("--regression", dest="regressao")
+    p.add_argument("--class", dest="classe")
+    p.add_argument("--gate", dest="portao", action="append", default=[])
     p.add_argument("--rigor", choices=["lean", "standard", "paranoid"])
     p = sub.add_parser("senha")
     p.add_argument("acao", choices=["definir"])
@@ -3161,7 +3161,7 @@ def build_parser():
         p = sub.add_parser(name)
         p.add_argument("--by")
         if name in ("approve", "amend"):
-            p.add_argument("--orcamento")
+            p.add_argument("--budget", dest="orcamento")
         if name != "approve":
             p.add_argument("--reason")
     p = sub.add_parser("resolve")
@@ -3169,7 +3169,7 @@ def build_parser():
     p.add_argument("--by")
     p.add_argument("--decision")
     p.add_argument("--agent")
-    p.add_argument("--escalada")
+    p.add_argument("--escalation", dest="escalada")
     p = sub.add_parser("tick")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("status")
@@ -3180,22 +3180,22 @@ def build_parser():
     for name in ("add-node", "edit-node"):
         q = ps.add_parser(name)
         q.add_argument("--id", required=True)
-        q.add_argument("--tipo", type=str.upper, choices=["US", "BUG", "FIX"])
+        q.add_argument("--type", dest="tipo", type=str.upper, choices=["US", "BUG", "FIX"])
         q.add_argument("--agent")
         q.add_argument("--title")
         q.add_argument("--path", action="append", default=[])
         q.add_argument("--deps")
-        q.add_argument("--cobre")
+        q.add_argument("--covers", dest="cobre")
         q.add_argument("--verify-cmd")
-        q.add_argument("--teste")
+        q.add_argument("--proving-test", dest="teste")
     ps.add_parser("reset")
     q = ps.add_parser("submit")
-    q.add_argument("--motivo")
-    q.add_argument("--evidencia")
+    q.add_argument("--reason", dest="motivo")
+    q.add_argument("--evidence", dest="evidencia")
     p = sub.add_parser("reflect")
     p.add_argument("task")
-    p.add_argument("--texto")
-    p.add_argument("--evidencia")
+    p.add_argument("--text", dest="texto")
+    p.add_argument("--evidence", dest="evidencia")
     p = sub.add_parser("orphan")
     p.add_argument("task")
     p = sub.add_parser("final-review")
@@ -3203,17 +3203,17 @@ def build_parser():
     p.add_argument("--verdict", required=True)
     p.add_argument("--findings", default="")
     p = sub.add_parser("escalate")
-    p.add_argument("--condicao", required=True)
-    p.add_argument("--evidencia")
-    p.add_argument("--no")
+    p.add_argument("--condition", dest="condicao", required=True)
+    p.add_argument("--evidence", dest="evidencia")
+    p.add_argument("--node", dest="no")
     p = sub.add_parser("pause")
-    p.add_argument("--motivo")
+    p.add_argument("--reason", dest="motivo")
     sub.add_parser("resume")
     p = sub.add_parser("spend")
     p.add_argument("--usd", type=float, required=True)
     p = sub.add_parser("report")
     p.add_argument("--json", action="store_true")
-    return ap
+    return hcore.en_metavars(ap)
 
 
 def run(a, extras):
@@ -3275,8 +3275,16 @@ def run(a, extras):
     return None
 
 
+# tabela de alias: flags pt aceitas (depreciadas) do cs-auto; valem como a flag en, com UM aviso por chamada
+PT_FLAGS = {"--objetivo": "--objective", "--nos": "--nodes", "--criterio": "--criterion", "--regressao": "--regression",
+            "--classe": "--class", "--portao": "--gate", "--orcamento": "--budget", "--escalada": "--escalation",
+            "--tipo": "--type", "--cobre": "--covers", "--teste": "--proving-test", "--motivo": "--reason",
+            "--evidencia": "--evidence", "--texto": "--text", "--condicao": "--condition", "--no": "--node"}
+
+
 def main(argv=None):
     ap = build_parser()
+    argv = hcore.rewrite_pt_flags(sys.argv[1:] if argv is None else argv, PT_FLAGS, "cs-auto")
     a, extras = ap.parse_known_args(argv)
     if not a.cmd:
         ap.print_help(sys.stderr)

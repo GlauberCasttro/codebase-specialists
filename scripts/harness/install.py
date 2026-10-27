@@ -4,7 +4,7 @@ Idempotente: rodar de novo só atualiza o que mudou (e diz o quê).
 
 Escrita FORA de .swarm/ (contrato `emit_fora`, igual ao `cs.py emit`; iteração 4): `.claude/settings.json`,
 `.claude/hooks/cs-guard.sh`, `specialists.mk`, o bloco no `Makefile` e `.git/hooks/pre-commit`. O install primeiro
-calcula o plano sem escrever (`--dry-run` só mostra); se houver escrita fora e faltar `--allow-outside`, nada é
+calcula o plano sem escrever (`--dry-run` só mostra); se houver escrita fora e faltar `--include-emitted`, nada é
 escrito (nem dentro de .swarm/). Reinstalar sem mudança fora não pede a flag."""
 import json
 import os
@@ -48,11 +48,11 @@ HOOKS = [
 MAKE_TARGETS = [
     ("next", "cs-state next", "próxima ação permitida"),
     ("board", "cs-state board", "árvore épico→feature→story→task com rollup"),
-    ("new-epic", "cs-state new epic $(ARGS)", "ARGS='--title .. --objetivo .. [--metrica ..]'"),
-    ("new-sprint", "cs-state new sprint $(ARGS)", "ARGS='--meta .. [--epico EPC-nnn]'"),
-    ("new-feature", "cs-state new feature $(ARGS)", "ARGS='--title .. --aceite <cmd> (--sprint SPR-nnn | --backlog)'"),
+    ("new-epic", "cs-state new epic $(ARGS)", "ARGS='--title .. --objective .. [--metric ..]'"),
+    ("new-sprint", "cs-state new sprint $(ARGS)", "ARGS='--goal .. [--epic EPC-nnn]'"),
+    ("new-feature", "cs-state new feature $(ARGS)", "ARGS='--title .. --accept-cmd <cmd> (--sprint SPR-nnn | --backlog)'"),
     ("new-story", "cs-state new story $(ARGS)", "ARGS='--type US|BUG|FIX|CHORE --feature FEA-nnn --agents .. --title ..'"),
-    ("new-task", "cs-state new task $(ARGS)", "ARGS='--type US|BUG|FIX|CHORE --agent .. --title .. (--story .. | --avulsa | --backlog)'"),
+    ("new-task", "cs-state new task $(ARGS)", "ARGS='--type US|BUG|FIX|CHORE --agent .. --title .. (--story .. | --standalone | --backlog)'"),
     ("plan", "cs-state plan $(ARGS)", "ARGS='<story|task> --sprint SPR-nnn'"),
     ("sprint-start", "cs-state sprint start $(ARGS)", ""),
     ("sprint-review", "cs-state sprint review $(ARGS)", ""),
@@ -85,11 +85,11 @@ HARNESS_GITIGNORE = b"# gerado por codebase-specialists (harness install): bytec
 
 
 class OutsideRefused(hcore.StateError):
-    """Escrita fora de .swarm/ sem --allow-outside: nada foi escrito."""
+    """Escrita fora de .swarm/ sem --include-emitted: nada foi escrito."""
 
     def __init__(self, steps):
         self.steps = steps
-        hcore.StateError.__init__(self, "%d escrita(s) FORA de .swarm/ exigem --allow-outside" % len(steps))
+        hcore.StateError.__init__(self, "%d escrita(s) FORA de .swarm/ exigem --include-emitted" % len(steps))
 
 
 class ForeignHarness(OutsideRefused):
@@ -97,7 +97,7 @@ class ForeignHarness(OutsideRefused):
 
     def __init__(self, signals):
         steps = [{"path": rel, "action": "harness", "reason": why + " — substitua com `cs.py harness install "
-                  "--replace-harness --allow-outside` (backup em .swarm/backups/harness-anterior/) ou, se for o "
+                  "--replace-harness --include-emitted` (backup em .swarm/backups/harness-anterior/) ou, se for o "
                   "legado desta skill, `cs.py upgrade`"} for rel, why in signals]
         OutsideRefused.__init__(self, steps)
         self.signals = signals
@@ -408,7 +408,7 @@ def outside(steps):
 def render_outside(steps):
     if not steps:
         return "outside: nenhuma escrita fora de .swarm/"
-    lines = ["outside: %d escrita(s) FORA de .swarm/ (exigem --allow-outside):" % len(steps)]
+    lines = ["outside: %d escrita(s) FORA de .swarm/ (exigem --include-emitted):" % len(steps)]
     for s in steps:
         lines.append("  %-8s %s%s" % (s["action"], s["path"], ("  (%s)" % s["reason"]) if s.get("reason") else ""))
     return "\n".join(lines)

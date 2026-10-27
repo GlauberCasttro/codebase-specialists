@@ -1,9 +1,9 @@
 # WORKFLOW — codebase-specialists
 
 <!-- features:inicio (gerado por .claude/tools/feature.py; não edite à mão) -->
-**Estado:** IN_PROGRESS
-**Features ativas:** iter27 (criar-feature)
-**Última entrega:** iter26 (2026-10-19T15:24:10-0300) — .claude/state/archive/iter26/iter26.md
+**Estado:** IDLE
+**Features ativas:** nenhuma
+**Última entrega:** iter27 (2026-10-27T20:17:47-0300) — .claude/state/archive/iter27/iter27.md
 <!-- features:fim -->
 
 Feature = campanha no motor embutido, em `campanhas/<feature>/` (oráculo versionado; `.auto-correcao/` local).

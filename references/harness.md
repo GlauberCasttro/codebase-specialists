@@ -30,7 +30,7 @@ O alvo tem **um** harness. `cs.py init` e `cs.py harness install` detectam outro
 `.swarm/instance.json` da fábrica v8, `scripts/harness/`, `.claude/kernel/`, hook em `.claude/settings.json` cujo
 comando não é `cs-guard.sh`) e saem com exit 3 sem escrever, imprimindo o plano de substituição. Não são sinais:
 `settings.json` só com `permissions`/`env`, o próprio harness em `.swarm/` (reinit idempotente) e o backup.
-Substituir: `cs.py init --platforms claude-code --replace-harness --allow-outside` — backup fiel (sha256) em
+Substituir: `cs.py init --platforms claude-code --replace-harness --include-emitted` — backup fiel (sha256) em
 `.swarm/backups/harness-anterior/<caminho original>` + manifesto, remoção do harness anterior (incluindo os blocos
 dele no `lefthook.yml` e no `Makefile`, preservando o resto), importação das invariantes BIZ-n do
 `DOMAIN_INVARIANTS.yaml` como fatos em `.swarm/facts/`. O legado desta própria skill não é "outro harness": o
@@ -101,12 +101,12 @@ protected): o brief_valid a recusa, o sufixo legado é removido na geração/ame
 
 ```
 cs-state init | next | board | status [--task] | why <id> | brief --task T [--phase implement|verify|review] [--agent]
-cs-state new epic --title --objetivo [--metrica]
-cs-state new sprint --meta [--epico EPC-n]
-cs-state new feature --title --aceite <cmd> (--sprint SPR-n | --backlog)
-cs-state new story --type US|BUG|FIX|CHORE --feature F --agents A… --title [--as-a --i-want --so-that --criterio 'AC-1|Dado…Quando…Então…|<test>']
-                   [--repro … --failing-test <test>] [--fixes BUG-n --teste <test>] [--reason …] [--allowed-path P… --verify-cmd C]
-cs-state new task --type … --agent A --title … (--story S | --avulsa | --backlog) [--feature F --sprint SPR-n]   (mesmos campos da story)
+cs-state new epic --title --objective [--metric]
+cs-state new sprint --goal [--epic EPC-n]
+cs-state new feature --title --accept-cmd <cmd> (--sprint SPR-n | --backlog)
+cs-state new story --type US|BUG|FIX|CHORE --feature F --agents A… --title [--as-a --i-want --so-that --criterion 'AC-1|Dado…Quando…Então…|<test>']
+                   [--repro … --failing-test <test>] [--fixes BUG-n --proving-test <test>] [--reason …] [--allowed-path P… --verify-cmd C]
+cs-state new task --type … --agent A --title … (--story S | --standalone | --backlog) [--feature F --sprint SPR-n]   (mesmos campos da story)
 cs-state plan <story|task> --sprint SPR-n [--dry-run]         (move para a sprint; uma chamada por item)
 cs-state add task --story S --agent A --title --goal --allowed-path P… [--protected-path] --verify-cmd C --ac 'AC-1|crit|verified_by'…
                   --ref arq:linha… --out '…' [--in] [--wave --depends-on --class --hot-path --security-gate --type BE… --from brief.json5] [--ready]
@@ -128,10 +128,10 @@ cs-mem add (--text … | --agent A --rule … --why … [--paths] [--check]) | c
        | check --agent [--files] | inject --agent --paths [--title] [--json] | archive | search "<q>" [--paths --kind --agent -k --json]
        | revalidate | consolidate [--agent] | stats
 cs-session save --did --next [--blocked --decision --commit] | save --check | load [--brief]
-cs-route recommend <id> [--act] | override <id> --model X --reason | outcome <id> [--success --procedencia] | anular --at --motivo | stats
+cs-route recommend <id> [--act] | override <id> --model X --reason | outcome <id> [--success --provenance] | anular --at --reason | stats
 make next|board|new-epic|new-sprint|new-feature|new-story|new-task|plan|…|brief ID=|dispatch ID=|verify ID=|review ID=|accept ID=|reject ID=
      |abstain ID=|session-save|session-load|mem Q=|autonomy-start FEAT=|autonomy-status|selftest|validate|drift|help   (ARGS='…')
-cs.py harness install [--platforms cursor,copilot,codex --git-hook --no-settings --no-makefile --dry-run --allow-outside] | selftest [--drift] | validate | status
+cs.py harness install [--platforms cursor,copilot,codex --git-hook --no-settings --no-makefile --dry-run --include-emitted] | selftest [--drift] | validate | status
 cs.py memory <args do cs-mem>
 ```
 Flags globais/extras: `cs-state --actor <agente>` (simula o ator do payload em testes), `cs-mem check --no-run`
@@ -185,7 +185,7 @@ Cursor, Copilot, Codex: **E1 + E2** (adapters em `.swarm/harness/adapters/`, `cs
 **Instale com as plataformas escolhidas no init**, primeiro em simulação:
 `cs.py harness install --platforms claude-code,cursor,copilot,codex --git-hook --dry-run` lista o bloco `outside`
 (settings, hook, `specialists.mk`, bloco do `Makefile`, `.git/hooks/pre-commit`); mostre ao usuário e, com o OK,
-`cs.py harness install --platforms claude-code,cursor,copilot,codex --git-hook --allow-outside` (sem `--allow-outside`
+`cs.py harness install --platforms claude-code,cursor,copilot,codex --git-hook --include-emitted` (sem `--include-emitted`
 nada é escrito fora de `.swarm/` — igual ao `emit`). `--git-hook` sempre que o alvo é repositório git. Sem `--platforms`, os adapters de Cursor/Copilot/Codex não
 são instalados e essas plataformas ficam só com a prosa do cartão (E0) — sem o usuário saber.
 

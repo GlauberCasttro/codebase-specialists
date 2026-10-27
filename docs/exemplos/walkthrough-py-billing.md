@@ -144,7 +144,7 @@ etapa round-table-deep-specialize fechada → .swarm/stages/round-table-deep-spe
 
 ### validate.1 — emissão (Execução A)
 
-O dry-run listou `outside: 78 escrita(s) FORA de .swarm/ (exigem --allow-outside)`, por exemplo:
+O dry-run listou `outside: 78 escrita(s) FORA de .swarm/ (exigem --include-emitted)`, por exemplo:
 
 ```text
   append-block CLAUDE.md  (arquivo humano sem marcadores; bloco acrescentado ao fim (backup))
@@ -152,7 +152,7 @@ O dry-run listou `outside: 78 escrita(s) FORA de .swarm/ (exigem --allow-outside
   create       .github/agents/dev-ledger.agent.md  (novo)
 ```
 
-Com o OK (simulado), `cs emit --allow-outside` escreveu os artefatos, fez backup do `CLAUDE.md` humano em
+Com o OK (simulado), `cs emit --include-emitted` escreveu os artefatos, fez backup do `CLAUDE.md` humano em
 `.swarm/emit/backups/` e validou: `validação G7: ok (100 artefatos)`.
 
 O núcleo S0 que entrou no `CLAUDE.md` (trecho real):

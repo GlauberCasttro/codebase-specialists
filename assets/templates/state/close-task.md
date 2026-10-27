@@ -8,4 +8,4 @@ Fecha uma task pelo motor: ele confere o DoD, move o item e grava o evento. Voc�
 4. Confirmado, rode o mesmo comando sem a flag de simulação:
    `.swarm/bin/cs-state close <id da task> --summary "<resumo>"`
 5. Exit 1 = recusa: o motor lista o que falta (verify vermelho, critério sem teste verde, teste do BUG ainda falhando). Mostre a lista e pare; não contorne.
-6. Devolver sem entregar: `.swarm/bin/cs-state close <id da task> --summary "<resumo>" --devolver --reason "<motivo>"`.
+6. Devolver sem entregar: `.swarm/bin/cs-state close <id da task> --summary "<resumo>" --return --reason "<motivo>"`.

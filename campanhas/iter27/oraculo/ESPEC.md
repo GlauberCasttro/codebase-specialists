@@ -79,8 +79,9 @@ Nome pt de hoje → nome en FIXADO na FEATURE.md:
   (CLAUDE.md, AGENTS.md, Makefile, specialists.mk, `.claude/**` fora `agent-memory`, `.cursor/**`, `.github/**`,
   `.swarm/emit/**`; `.md .mdc .mk .txt .json .json5 .sh`), SKILL.md, MODO-DE-USO.md, `references/**` fora
   `references/migrations.json5`, `docs/**/*.md`, `assets/templates/**` (fonte dos textos emitidos em todas as
-  plataformas) e o código. A recusa do DoR é medida pela CLI real (`new task`/`new story` de US sem critério nem
-  história): cita `--criterion` e nenhuma flag pt.
+  plataformas) e o código. A recusa do DoR é medida pela CLI real (`new task` de US sem critério nem história — o único
+  DoR estático na criação na 0.14.0; `new story` não tem DoR na criação, e criar um seria comportamento novo, fora da
+  iter27: mudança oficial 02, D-51): cita `--criterion` e nenhuma flag pt.
 - **Doctest** (CA-06): uma citação de `cs-auto plan add-node … --flag-da-ana-inexistente x` acrescentada a
   `assets/templates/state/auto-plan.md` numa CÓPIA da skill faz `scripts/doctests/tests/test_commands_parse.py`
   reprovar citando a flag (hoje o cs-auto não é conferido); a skill limpa passa.
@@ -167,7 +168,7 @@ no HEAD e depois; nome com `controle`). Versão sempre relativa (≥ 0.15.0).
 | CA-05 | test_ca05_docs_sem_flag_pt | D | docs/**/*.md: 0 | 64 |
 | CA-05 | test_ca05_templates_sem_flag_pt | D | assets/templates/**: 0 | 38 |
 | CA-05 | test_ca05_dicas_e_recusas_do_codigo_sem_flag_pt | D | strings do código: 0 | 55 |
-| CA-05 | test_ca05_recusa_do_dor_cita_criterion | D | DoR de `new task`/`new story`: cita `--criterion`, nenhuma pt | cita `--criterio`, `--como`… |
+| CA-05 | test_ca05_recusa_do_dor_cita_criterion | D | DoR de `new task`: cita `--criterion`, nenhuma pt | cita `--criterio`, `--como`… |
 | CA-05 | test_ca05_controle_varredura_acha_flag_pt_na_0140 | R | a varredura acha pt em todas as categorias na 0.14.0 e nos textos dela | — |
 | CA-05 | test_ca05_controle_criterio_da_tabela_de_alias | R | calibração: tabela isenta; dica/f-string reprovam; docstring isenta | — |
 | CA-06 | test_ca06_doctest_reprova_citacao_invalida_do_cs_auto | D | citação inválida de cs-auto ⇒ doctest reprova citando a flag | o doctest passa (cs-auto fora dos BINS) |

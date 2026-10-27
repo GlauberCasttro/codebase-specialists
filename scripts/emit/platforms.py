@@ -163,7 +163,7 @@ STATE_SKILLS = (
      "Reabre um item fechado via `cs-state reopen` (volta ao mesmo caminho, com motivo)."),
     ("park", True, "<FEA> <motivo>", ("park", "board"),
      "Estaciona uma feature ativa via `cs-state park` (sai de execução com motivo)."),
-    ("move", True, "<id> <novo pai|--avulsa>", ("move", "board"),
+    ("move", True, "<id> <novo pai|--standalone>", ("move", "board"),
      "Troca o pai de um item via `cs-state move` (o id antigo continua resolvendo em `find`)."),
 )
 # Skills do mandato autônomo (M5): finas, tudo mecânico no `cs-auto`. O modelo pode consultar e conduzir

@@ -254,14 +254,14 @@ WRITE_ACTIONS = ("create", "update", "overwrite", "append-block", "delete", "rem
 
 
 def outside(steps):
-    """Escritas FORA de .swarm/ (contrato `emit_fora`): o usuário vê a lista antes de --allow-outside."""
+    """Escritas FORA de .swarm/ (contrato `emit_fora`): o usuário vê a lista antes de --include-emitted."""
     return [s for s in steps if s.action in WRITE_ACTIONS and not s.path.startswith(".swarm/")]
 
 
 def render_outside(steps):
     if not steps:
         return "outside: nenhuma escrita fora de .swarm/"
-    lines = ["outside: %d escrita(s) FORA de .swarm/ (exigem --allow-outside):" % len(steps)]
+    lines = ["outside: %d escrita(s) FORA de .swarm/ (exigem --include-emitted):" % len(steps)]
     for s in steps:
         lines.append("  %-12s %s%s" % (s.action, s.path, ("  (%s)" % s.reason) if s.reason else ""))
     return "\n".join(lines)

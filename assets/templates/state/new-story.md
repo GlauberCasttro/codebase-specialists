@@ -3,9 +3,9 @@ Você não monta caminho nem id e não cria arquivo à mão.
 
 DoR por tipo (o texto orienta; a DECISÃO é do `cs-state check`):
 - US: `--as-a --i-want --so-that` (as a / I want / so that) e ao menos um critério:
-  `--criterio 'AC-1|Dado…Quando…Então…|<test-id>'`.
+  `--criterion 'AC-1|Dado…Quando…Então…|<test-id>'`.
 - BUG: `--repro <steps>` e `--failing-test <test-id>`: o teste de reprodução precisa FALHAR hoje.
-- FIX: `--fixes <id do BUG>` (fixes) e `--teste <test-id>`.
+- FIX: `--fixes <id do BUG>` (fixes) e `--proving-test <test-id>`.
 Todos: `--title "<título>" --feature <FEA> --agents <a>[,<b>] --verify-cmd "<cmd>"`.
 
 1. Contexto: `.swarm/bin/cs-state board --json` (features e agentes com ids reais).

@@ -22,7 +22,7 @@ import engine
 from hcore import Refused, StateError
 
 HEADER = "gerado por cs-state (motor único) — não editar à mão: cs-state validate acusa a edição"
-ITEM_FILE = {"epico": "epico.json", "sprint": "sprint.json", "feature": "feature.json", "story": "story.json"}
+ITEM_FILE = {"epic": "epico.json", "sprint": "sprint.json", "feature": "feature.json", "story": "story.json"}
 ITEM_FILES = tuple(ITEM_FILE.values()) + tuple(v + "5" for v in ITEM_FILE.values())  # .json5 = formato anterior
 TIPOS = ("US", "BUG", "FIX", "CHORE")
 STORY_TIPOS = ("US", "BUG", "FIX")
@@ -201,12 +201,12 @@ class T(object):
         self.ops.append(["tmeta", key, None, n])
         return n
 
-    def note(self, it, acao, reason=None, **kw):
-        h = {"at": hcore.now_iso(), "acao": acao, "by": self.actor}
+    def note(self, it, action, reason=None, **kw):
+        h = {"at": hcore.now_iso(), "action": action, "by": self.actor}
         if reason:
             h["reason"] = reason
         h.update(kw)
-        it.setdefault("historico", []).append(h)
+        it.setdefault("history", []).append(h)
 
     def event(self, acao, entity, data=None):
         ev = engine.Event("arvore.%s" % acao, entity, self.board_ops + self.ops, data or {})
@@ -231,7 +231,7 @@ class T(object):
 
 def new_item(kind, ident, title, path, actor, **kw):
     it = {"id": ident, "kind": kind, "title": title, "path": path, "created_at": hcore.now_iso(), "created_by": actor,
-          "aliases": [], "historico": []}
+          "aliases": [], "history": []}
     it.update({k: v for k, v in kw.items() if v not in (None, [], "")})
     return it
 
@@ -301,7 +301,11 @@ def run_build(root, actor, build, dry_run=False):
         trial = copy.deepcopy(board)
         for ev in evs:
             hcore.apply_ops(trial, ev.ops)
-        return make_plan(holder["before"], trial.get("tree") or {}, evs), holder.get("tv")
+        after = trial.get("tree") or {}
+        plan = make_plan(holder["before"], after, evs)
+        # o item que seria gravado (forma do arquivo, sem `_generated_by` nem `status`); nada é escrito
+        plan["itens"] = [hcore.order_item(hcore.item_to_en(after[i])) for i in plan["ids"] if i in after]
+        return plan, holder.get("tv")
     ctx, written = engine.commit(root, actor, wrapped)
     return make_plan(holder["before"], ctx.board.get("tree") or {}, holder.get("evs") or []), holder.get("tv")
 
@@ -392,13 +396,13 @@ def write_index(root, board):
     for z, title in (("state", "Em execução (state/)"), ("backlog", "Backlog (backlog/)")):
         L.append("## " + title)
         rows = sorted([it for it in items.values() if zone_of(it["path"]) == z], key=lambda x: x["path"])
-        L += ["- %s %s — %s — %s" % (it["id"], it["kind"], it.get("title") or it.get("meta") or "", sd_rel(it["path"]))
+        L += ["- %s %s — %s — %s" % (it["id"], it["kind"], it.get("title") or it.get("goal") or "", sd_rel(it["path"]))
               for it in rows] or ["- nenhum"]
         L.append("")
     L.append("## Fechados recentes (archive/)")
     closed = sorted([it for it in items.values() if zone_of(it["path"]) == "archive"],
                     key=lambda x: (x.get("closed") or {}).get("at") or "", reverse=True)[:15]
-    L += ["- %s %s — %s — %s" % (it["id"], it["kind"], it.get("title") or it.get("meta") or "", sd_rel(it["path"]))
+    L += ["- %s %s — %s — %s" % (it["id"], it["kind"], it.get("title") or it.get("goal") or "", sd_rel(it["path"]))
           for it in closed] or ["- nenhum"]
     hcore.atomic_write_bytes(hcore.tree_paths(root)["index"], ("\n".join(L) + "\n").encode("utf-8"))
 
@@ -411,11 +415,11 @@ def _parent_folder(tv, pid, kinds):
     return p
 
 
-def new_epico(tv, title, objetivo, metrica=None):
+def new_epico(tv, title, objective, metric=None):
     n = tv.counter("seq.EPC")
     eid = "EPC-%03d" % n
-    it = new_item("epico", eid, title, "backlog/epicos/%s-%s/epico.json" % (eid, slugify(title)), tv.actor,
-                  objetivo=objetivo, metrica=metrica)
+    it = new_item("epic", eid, title, "backlog/epicos/%s-%s/epico.json" % (eid, slugify(title)), tv.actor,
+                  objective=objective, metric=metric)
     tv.note(it, "criado")
     tv.put(it)
     return [tv.event("new", eid, {"kind": "epico"})]
@@ -423,7 +427,7 @@ def new_epico(tv, title, objetivo, metrica=None):
 
 def _open_sprints_of(tv, epico_id, skip=None):
     """Sprints do épico ainda não fechadas (backlog ou state): no máximo UMA por épico."""
-    return [x for x in tv.by_kind("sprint") if x.get("epico") == epico_id and zone_of(x["path"]) != "archive"
+    return [x for x in tv.by_kind("sprint") if x.get("epic") == epico_id and zone_of(x["path"]) != "archive"
             and x["id"] != skip]
 
 
@@ -435,27 +439,27 @@ def _one_open_sprint(tv, epico_id, skip=None):
                       "--summary ...) ou descarte (cs-state drop %s --reason ...) antes" % (epico_id, a["id"], a["id"], a["id"]))
 
 
-def new_sprint(tv, meta, epico=None):
-    if epico:
-        _parent_folder(tv, epico, ("epico",))
-        epico = tv.get(epico)["id"]
-        _one_open_sprint(tv, epico)
+def new_sprint(tv, goal, epic=None):
+    if epic:
+        _parent_folder(tv, epic, ("epic",))
+        epic = tv.get(epic)["id"]
+        _one_open_sprint(tv, epic)
     n = tv.counter("seq.SPR")
     sid = "SPR-%03d" % n
-    it = new_item("sprint", sid, meta, "backlog/sprints/%s/sprint.json" % sid, tv.actor, meta=meta, epico=epico)
+    it = new_item("sprint", sid, goal, "backlog/sprints/%s/sprint.json" % sid, tv.actor, goal=goal, epic=epic)
     tv.note(it, "criado")
     tv.put(it)
     return [tv.event("new", sid, {"kind": "sprint"})]
 
 
-def new_feature(tv, title, aceite, sprint=None):
+def new_feature(tv, title, accept_cmd, sprint=None):
     if sprint:
         _parent_folder(tv, sprint, ("sprint",))
         sprint = tv.get(sprint)["id"]
     n = tv.counter("seq.FEA")
     fid = "FEA-%03d" % n
     it = new_item("feature", fid, title, "backlog/features/%s-%s/feature.json" % (fid, slugify(title)), tv.actor,
-                  aceite=aceite, sprint=sprint)
+                  acceptance_cmd=accept_cmd, sprint=sprint)
     tv.note(it, "criado")
     tv.put(it)
     return [tv.event("new", fid, {"kind": "feature"})]
@@ -470,40 +474,40 @@ def _criterios(items):
         if len(parts) == 1:
             parts = ["AC-%d" % (i + 1), parts[0], ""]
         if len(parts) != 3 or not parts[1]:
-            raise Refused("--criterio deve ser 'AC-n|Dado … Quando … Então …|<test-id>'")
-        out.append({"id": parts[0], "gherkin": parts[1], "teste": parts[2] or None})
+            raise Refused("--criterion deve ser 'AC-n|Dado … Quando … Então …|<test-id>'")
+        out.append({"id": parts[0], "gherkin": parts[1], "test": parts[2] or None})
     return out
 
 
 def task_fields(spec):
     """Campos tipados da task (spec: dict do CLI)."""
-    tipo = (spec.get("tipo") or "US").upper()
+    tipo = (spec.get("type") or "US").upper()
     if tipo not in TIPOS:
         raise Refused("--type deve ser %s" % "|".join(TIPOS))
-    f = {"tipo": tipo, "agent": spec.get("agent"), "allowed_paths": [hcore.norm_rel(p) for p in spec.get("allowed_paths") or []],
+    f = {"type": tipo, "agent": spec.get("agent"), "allowed_paths": [hcore.norm_rel(p) for p in spec.get("allowed_paths") or []],
          "verify_cmd": (spec.get("verify_cmd") or "").strip() or None}
     if tipo == "CHORE":
-        if any(spec.get(k) for k in ("como", "quero", "para")):
+        if any(spec.get(k) for k in ("as_a", "i_want", "so_that")):
             raise Refused("CHORE é manutenção técnica sem valor de usuário: sem --as-a/--i-want/--so-that (use --reason)")
-        f["motivo"] = (spec.get("motivo") or "").strip() or None
+        f["reason"] = (spec.get("reason") or "").strip() or None
     else:
-        for k in ("como", "quero", "para"):
+        for k in ("as_a", "i_want", "so_that"):
             if spec.get(k):
                 f[k] = spec[k]
-        crit = _criterios(spec.get("criterio"))
+        crit = _criterios(spec.get("criterion"))
         if crit:
-            f["criterios"] = crit
-        ft = spec.get("failing_test") or spec.get("reproducao")   # em memória `reproducao`; no disco `failing_test`
+            f["acceptance_criteria"] = crit
+        ft = spec.get("failing_test")
         if ft:
-            f["reproducao"] = ft
+            f["failing_test"] = ft
         if spec.get("repro_steps"):
             f["repro_steps"] = spec["repro_steps"]
         if spec.get("fixes"):
             f["fixes"] = spec["fixes"]
-        if spec.get("teste"):
-            f["teste"] = spec["teste"]
-        if spec.get("motivo"):
-            f["motivo"] = spec["motivo"]
+        if spec.get("proving_test"):
+            f["proving_test"] = spec["proving_test"]
+        if spec.get("reason"):
+            f["reason"] = spec["reason"]
     return {k: v for k, v in f.items() if v not in (None, [], "")}
 
 
@@ -530,8 +534,8 @@ def _parent_args(spec):
     if spec.get("backlog"):
         got.append(("backlog", True))
     if len(got) != 1:
-        raise Refused("task tem exatamente UM pai: --feature F | --sprint S | --story US-nnn | --avulsa | --backlog "
-                      "(veio: %s)" % (", ".join("--" + k for k, _ in got) or "nenhum"))
+        raise Refused("task tem exatamente UM pai: --feature F | --sprint S | --story US-nnn | --standalone | --backlog "
+                      "(veio: %s)" % (", ".join("--" + {"avulsa": "standalone"}.get(k, k) for k, _ in got) or "nenhum"))
     return got[0]
 
 
@@ -539,7 +543,7 @@ def add_task_item(tv, spec, title, parent_kind, parent_id, extra=None):
     fields = task_fields(spec)
     if not fields.get("agent"):
         raise Refused("--agent obrigatório")
-    tid, path, parent = _task_slot(tv, parent_kind, parent_id, fields["tipo"], title)
+    tid, path, parent = _task_slot(tv, parent_kind, parent_id, fields["type"], title)
     it = new_item("task", tid, title, path, tv.actor, parent=parent, **fields)
     if extra:
         it.update(extra)
@@ -558,7 +562,7 @@ def new_task(tv, spec):
     if P:
         raise Refused(["task não criada — DoR estático incompleto:"] + P,
                       hint="complete os campos no cs-state new task (nada foi criado)")
-    return [tv.event("new", it["id"], {"kind": "task", "tipo": it["tipo"]})]
+    return [tv.event("new", it["id"], {"kind": "task", "tipo": it["type"]})]
 
 
 def territory_paths(tv, agent):
@@ -569,7 +573,7 @@ def territory_paths(tv, agent):
 
 
 def new_story(tv, spec):
-    tipo = (spec.get("tipo") or "US").upper()
+    tipo = (spec.get("type") or "US").upper()
     if tipo not in STORY_TIPOS:
         raise Refused("story é US|BUG|FIX (CHORE só como task)")
     agents = []
@@ -590,15 +594,16 @@ def new_story(tv, spec):
         return [tv.event("new", it["id"], {"kind": "story-simples", "tipo": tipo})]
     n = tv.counter("seq." + tipo)
     stid = "%s-%03d" % (tipo, n)
-    fields = task_fields(dict(spec, tipo=tipo, agent=agents[0]))
+    fields = task_fields(dict(spec, type=tipo, agent=agents[0]))
     st = new_item("story", stid, title, "%s/stories/%s-%s/story.json" % (tv.folder(feat), stid, slugify(title)), tv.actor,
-                  tipo=tipo, agents=agents, como=fields.get("como"), quero=fields.get("quero"), para=fields.get("para"),
-                  criterios=fields.get("criterios"), verify_cmd=fields.get("verify_cmd"),
-                  reproducao=fields.get("reproducao"), repro_steps=fields.get("repro_steps"), fixes=fields.get("fixes"), teste=fields.get("teste"))
+                  type=tipo, agents=agents, as_a=fields.get("as_a"), i_want=fields.get("i_want"), so_that=fields.get("so_that"),
+                  acceptance_criteria=fields.get("acceptance_criteria"), verify_cmd=fields.get("verify_cmd"),
+                  failing_test=fields.get("failing_test"), repro_steps=fields.get("repro_steps"), fixes=fields.get("fixes"),
+                  proving_test=fields.get("proving_test"))
     tv.note(st, "criado")
     tv.put(st)
     for a in agents:
-        s = dict(spec, tipo=tipo, agent=a, allowed_paths=territory_paths(tv, a))
+        s = dict(spec, type=tipo, agent=a, allowed_paths=territory_paths(tv, a))
         add_task_item(tv, s, "%s (%s)" % (title, a), "story", stid)
     return [tv.event("new", stid, {"kind": "story", "tipo": tipo, "agents": agents})]
 
@@ -606,17 +611,17 @@ def new_story(tv, spec):
 # ================================================================ DoR (check e start usam a MESMA regra)
 def task_dor(tv, it, run=True, territorio=True):
     P = []
-    tipo = it.get("tipo")
+    tipo = it.get("type")
     if tipo == "US":
-        if not it.get("criterios"):
-            P.append("US sem critério de aceite: --criterio 'AC-n|Dado … Quando … Então …|<test-id>'")
-        for k in ("como", "quero", "para"):
+        if not it.get("acceptance_criteria"):
+            P.append("US sem critério de aceite: --criterion 'AC-n|Dado … Quando … Então …|<test-id>'")
+        for k, flag in (("as_a", "--as-a"), ("i_want", "--i-want"), ("so_that", "--so-that")):
             if not it.get(k):
-                P.append("US sem --%s (história: como/quero/para)" % k)
+                P.append("US sem %s (história: como/quero/para)" % flag)
     elif tipo == "BUG":
-        r = it.get("reproducao")
+        r = it.get("failing_test")
         if not r:
-            P.append("BUG sem --failing-test <test-id> (antes --reproducao): o teste de reprodução precisa FALHAR hoje")
+            P.append("BUG sem --failing-test <test-id> (reproducao): o teste de reprodução precisa FALHAR hoje")
         elif run:
             res = run_test(tv.root, tv.ctx.cfg, r)
             if res["exit_code"] == 0:
@@ -629,12 +634,12 @@ def task_dor(tv, it, run=True, territorio=True):
             pass  # M5: nó FIX de replano de regressão — o motor preenche `fixes` com a regressão do mandato (decisão 17)
         else:
             bug = tv.get(fx)
-            if bug is None or bug.get("kind") != "task" or bug.get("tipo") != "BUG":
+            if bug is None or bug.get("kind") != "task" or bug.get("type") != "BUG":
                 P.append("fixes %s não é um BUG da árvore (cs-state find %s)" % (fx, fx))
-        if not it.get("teste"):
-            P.append("FIX sem --teste <test-id> (o teste que prova a correção)")
+        if not it.get("proving_test"):
+            P.append("FIX sem --proving-test <test-id> (o teste que prova a correção)")
     elif tipo == "CHORE":
-        if not it.get("motivo"):
+        if not it.get("reason"):
             P.append("CHORE sem motivo: --reason '<por que a manutenção técnica é necessária>'")
         if not it.get("verify_cmd"):
             P.append("CHORE sem verify-cmd: --verify-cmd '<prova executável da manutenção>'")
@@ -655,13 +660,16 @@ def task_dor(tv, it, run=True, territorio=True):
 
 
 DOR_FIELDS = ("motivo", "reproducao", "repro_steps", "como", "quero", "para", "verify_cmd", "fixes", "teste")
+# nome do campo no `--field`/histórico (vocabulário de hoje, estável) → chave do item (en)
+DOR_KEY = {"motivo": "reason", "reproducao": "failing_test", "como": "as_a", "quero": "i_want", "para": "so_that",
+           "teste": "proving_test"}
 TREE_AMENDABLE = ("allowed_paths", "acceptance_criteria") + DOR_FIELDS
 
 
 def ac_view(criterios):
-    """Critérios do item (id, gherkin, teste) no formato da M2: [{id, criterion, verified_by}]."""
+    """Critérios do item (id, gherkin, test) no formato da M2: [{id, criterion, verified_by}]."""
     return [{"id": c.get("id"), "criterion": c.get("gherkin") or "",
-             "verified_by": ("test:%s" % c["teste"]) if c.get("teste") else "verification_command"}
+             "verified_by": ("test:%s" % c["test"]) if c.get("test") else "verification_command"}
             for c in criterios or []]
 
 
@@ -671,12 +679,12 @@ def criterios_of_ac(acs):
     for a in acs or []:
         vb = a.get("verified_by") or ""
         out.append({"id": a["id"], "gherkin": a.get("criterion") or "",
-                    "teste": vb[len("test:"):] if vb.startswith("test:") and vb[len("test:"):] else None})
+                    "test": vb[len("test:"):] if vb.startswith("test:") and vb[len("test:"):] else None})
     return out
 
 
 # campo emendado na M2 -> chave do item da árvore (campos espelháveis do amend de task iniciada)
-AMEND_MIRROR = {"acceptance_criteria": "criterios", "allowed_paths": "allowed_paths",
+AMEND_MIRROR = {"acceptance_criteria": "acceptance_criteria", "allowed_paths": "allowed_paths",
                 "verification_command": "verify_cmd", "title": "title"}
 
 
@@ -692,15 +700,15 @@ def mirror_amend(board, ev, m2_id, actor, field, new_t, reason):
     new = copy.deepcopy(it)
     if top == "acceptance_criteria":
         new[key] = criterios_of_ac(new_t.get(top))
-        before_v, after_v = ac_view(it.get("criterios")), ac_view(new[key])
+        before_v, after_v = ac_view(it.get("acceptance_criteria")), ac_view(new[key])
     else:
         new[key] = copy.deepcopy(new_t.get(top))
         before_v, after_v = copy.deepcopy(it.get(key)), copy.deepcopy(new_t.get(top))
     if new == it:
         return ev
-    h = {"at": hcore.now_iso(), "acao": "amend", "by": actor, "reason": reason, "field": top,
+    h = {"at": hcore.now_iso(), "action": "amend", "by": actor, "reason": reason, "field": top,
          "before": before_v, "after": after_v}
-    new.setdefault("historico", []).append(h)
+    new.setdefault("history", []).append(h)
     ev.ops.append(["tput", it["id"], None, new])
     return ev
 
@@ -708,12 +716,12 @@ def mirror_amend(board, ev, m2_id, actor, field, new_t, reason):
 def amend(tv, ident, field, after, reason):
     """Emenda de task da árvore AINDA NÃO INICIADA (sem M2 em curso): allowed_paths, critérios e os campos do DoR.
     Iniciada → a emenda vale na task M2 (cs-state amend <id> ... sobre a M2)."""
-    field = {"failing_test": "reproducao"}.get(field, field)    # nome en do campo (disco: failing_test)
+    field = {"failing_test": "reproducao"}.get(field, field)    # nome do campo no histórico (estável); a chave do item é DOR_KEY
     it = tv.need(ident, ("task",))
     if zone_of(it["path"]) == "archive":
         raise Refused("%s está fechada: cs-state reopen %s --reason ..." % (it["id"], it["id"]))
     st, _ = tv.m2_status(it)
-    if st is not None and not (st in M2_DONE and it.get("reaberta")):
+    if st is not None and not (st in M2_DONE and it.get("reopened")):
         raise Refused("%s já iniciada (M2 %s): a emenda vale na task M2" % (it["id"], st))
     if field not in TREE_AMENDABLE:
         raise Refused("campo não emendável em task da árvore não iniciada: %s (permitidos: %s)"
@@ -721,14 +729,15 @@ def amend(tv, ident, field, after, reason):
     if field in DOR_FIELDS:
         if not isinstance(after, str) or not after.strip():
             raise Refused("--after de %s: texto não vazio" % field)
-        if field in ("como", "quero", "para") and it.get("tipo") == "CHORE":
+        if field in ("como", "quero", "para") and it.get("type") == "CHORE":
             raise Refused("CHORE é manutenção técnica sem valor de usuário: sem %s (use motivo)" % field)
         new_v = after.strip()
-        before = it.get(field)
+        key = DOR_KEY.get(field, field)
+        before = it.get(key)
         if new_v == before:
             return []
         it = tv.items[it["id"]]
-        it[field] = new_v
+        it[key] = new_v
         tv.note(it, "amend", reason, field=field, before=before, after=new_v)
         tv.put(it)
         return [tv.event("amend", it["id"], {"field": field, "before": before, "after": new_v, "reason": reason})]
@@ -741,13 +750,13 @@ def amend(tv, ident, field, after, reason):
                           "\"verified_by\":\"test:tests.t\"}]')")
         if len(set(a["id"] for a in after)) != len(after):
             raise Refused("--after de acceptance_criteria: ids repetidos")
-        before = ac_view(it.get("criterios"))
+        before = ac_view(it.get("acceptance_criteria"))
         it = tv.items[it["id"]]
         new_crit = criterios_of_ac(after)
         shown = ac_view(new_crit)  # o que FICOU gravado (o próximo `before` é igual)
-        if new_crit == (it.get("criterios") or []):
+        if new_crit == (it.get("acceptance_criteria") or []):
             return []  # emenda que não muda nada não vira evento nem história
-        it["criterios"] = new_crit
+        it["acceptance_criteria"] = new_crit
         tv.note(it, "amend", reason, field=field, before=before, after=shown)
         tv.put(it)
         return [tv.event("amend", it["id"], {"field": field, "before": before, "after": shown, "reason": reason})]
@@ -767,13 +776,13 @@ def amend(tv, ident, field, after, reason):
 
 def feature_dor(tv, it, run=True):
     P = []
-    if not it.get("aceite"):
-        P.append("feature sem --aceite <cmd> (teste de aceite)")
+    if not it.get("acceptance_cmd"):
+        P.append("feature sem --accept-cmd <cmd> (teste de aceite)")
     elif run:
-        res = run_shell(tv.root, it["aceite"])
+        res = run_shell(tv.root, it["acceptance_cmd"])
         if res["exit_code"] == 0:
             P.append("o teste de aceite já passa hoje (%s exit 0): feature sem aceite vermelho não tem o que entregar"
-                     % it["aceite"])
+                     % it["acceptance_cmd"])
     return P
 
 
@@ -814,9 +823,9 @@ def sync_m2_event(board, ev, m2_id, actor, acao, **fields):
         else:
             new[k] = val
     if new != it:  # sem mudança (ex.: retomada no mesmo tier) o arquivo fica; o evento registra de/para assim mesmo
-        h = {"at": hcore.now_iso(), "acao": acao, "by": actor}
-        h.update({"de": de, "para": para})
-        new.setdefault("historico", []).append(h)
+        h = {"at": hcore.now_iso(), "action": acao, "by": actor}
+        h.update({"from": de, "to": para})
+        new.setdefault("history", []).append(h)
         ev.ops.append(["tput", it["id"], None, new])
     ev.data = dict(ev.data or {})
     ev.data.update({"arvore": it["id"], "m2": m2_id, "de": de, "para": para})
@@ -828,25 +837,26 @@ def _m2_task(tv, it, wave):
     ctx = tv.ctx
     ap = list(it.get("allowed_paths") or [])
     acs = []
-    for c in it.get("criterios") or []:
-        t = c.get("teste")
+    for c in it.get("acceptance_criteria") or []:
+        t = c.get("test")
         vb = "test:%s" % t if t and engine.resolve_test(ctx.cfg, t) else "verification_command"
         acs.append({"id": c["id"], "criterion": c["gherkin"], "verified_by": vb})
     if not acs:
-        acs = [{"id": "AC-1", "criterion": "%s %s — verification_command com exit 0" % (it["tipo"], it["title"]),
+        acs = [{"id": "AC-1", "criterion": "%s %s — verification_command com exit 0" % (it["type"], it["title"]),
                 "verified_by": "verification_command"}]
-    n = int(it.get("reaberta") or 0)
+    n = int(it.get("reopened") or 0)
     mid = it["id"] if not n else "%s-r%d" % (it["id"], n)
     while ctx.find("task", mid):
         n += 1
         mid = "%s-r%d" % (it["id"], n)
-    story_txt = ", ".join("%s %s" % (k, it[k]) for k in ("como", "quero", "para") if it.get(k))
-    goal = it["title"] + (" — " + story_txt if story_txt else "") + (" — motivo: " + it["motivo"] if it.get("motivo") else "")
+    story_txt = ", ".join("%s %s" % (lab, it[k]) for k, lab in (("as_a", "como"), ("i_want", "quero"), ("so_that", "para"))
+                          if it.get(k))
+    goal = it["title"] + (" — " + story_txt if story_txt else "") + (" — motivo: " + it["reason"] if it.get("reason") else "")
     now = hcore.now_iso()
     t = {"id": mid, "tree": True, "tree_id": it["id"], "story": it.get("parent") or AVULSA, "sprint": None, "session": None,
          "agent": it["agent"], "title": it["title"], "goal": goal, "class": "pequena", "wave": wave, "depends_on": [],
          "flags": {"hot_path": False, "security_gate": False}, "readonly": False, "allowed_paths": ap,
-         "protected_paths": [], "work_type": it["tipo"],
+         "protected_paths": [], "work_type": it["type"],
          "briefing": {"references": [], "scope": {"out": []},
                       "invariants": engine.required_invariants(ctx, ap) if ap else []},
          "acceptance_criteria": acs, "verification_command": it.get("verify_cmd") or "",
@@ -876,10 +886,10 @@ def start_task(tv, it):
     if z == "archive":
         raise Refused("%s está fechada: cs-state reopen %s --reason ..." % (it["id"], it["id"]))
     if z == "backlog":
-        raise Refused("%s está no backlog: planeje antes (cs-state plan %s --sprint SPR-nnn | cs-state move %s --avulsa)"
+        raise Refused("%s está no backlog: planeje antes (cs-state plan %s --sprint SPR-nnn | cs-state move %s --standalone)"
                       % (it["id"], it["id"], it["id"]))
     st, _ = tv.m2_status(it)
-    if st is not None and not (st in M2_DONE and it.get("reaberta")):
+    if st is not None and not (st in M2_DONE and it.get("reopened")):
         raise Refused("%s já iniciada (M2 %s): siga o pipeline (cs-state board)" % (it["id"], st))
     if not it.get("mandato") and tv.ctx.board.get("mandatos"):
         import auto  # M5: task fora do mandato cujo allowed_path colide com o DAG ativo não inicia
@@ -888,7 +898,7 @@ def start_task(tv, it):
             raise Refused("%s: %s" % (it["id"], clash))
     P = task_dor(tv, it, run=True)
     if P:
-        raise Refused(["DoR de %s (%s) não atendido:" % (it["id"], it.get("tipo"))] + P,
+        raise Refused(["DoR de %s (%s) não atendido:" % (it["id"], it.get("type"))] + P,
                       hint="corrija criando a task de novo com os campos (cs-state new task ... --dry-run mostra antes)")
     import router
     wave = _wave(tv, it)
@@ -920,16 +930,16 @@ def start(tv, ident):
         raise Refused("story composta não inicia sozinha: inicie cada task (cs-state start %s/01 ...)" % it["id"])
     if zone_of(it["path"]) != "backlog":
         raise Refused("%s não está no backlog (%s): nada a iniciar" % (it["id"], zone_of(it["path"])))
-    if k == "epico":
-        if not it.get("objetivo"):
-            raise Refused("DoR do épico: --objetivo ausente")
+    if k == "epic":
+        if not it.get("objective"):
+            raise Refused("DoR do épico: --objective ausente")
         tv.move_subtree(it, "state/epicos/" + posixpath.basename(tv.folder(it)))
     elif k == "sprint":
-        if not it.get("meta"):
-            raise Refused("DoR da sprint: --meta ausente")
+        if not it.get("goal"):
+            raise Refused("DoR da sprint: --goal ausente")
         dest = "state/sprints/" + it["id"]
-        if it.get("epico"):
-            ep = tv.need(it["epico"], ("epico",))
+        if it.get("epic"):
+            ep = tv.need(it["epic"], ("epic",))
             if zone_of(ep["path"]) != "state":
                 raise Refused("sprint %s pertence ao épico %s, que não está em execução: cs-state start %s" % (
                     it["id"], ep["id"], ep["id"]))
@@ -965,7 +975,7 @@ def check(root, ident):
     ctx = engine.Ctx(root, board)
     tv = T(ctx, dry=True)
     it = tv.need(ident)
-    started = it["kind"] == "task" and tv.m2(it) is not None and not it.get("reaberta")
+    started = it["kind"] == "task" and tv.m2(it) is not None and not it.get("reopened")
     if it["kind"] == "task" and (started or zone_of(it["path"]) != "state"):
         P = task_dor(tv, it, run=not started)
     elif it["kind"] == "feature" and zone_of(it["path"]) != "backlog":
@@ -982,11 +992,11 @@ def check(root, ident):
 
 
 # ================================================================ close / park / drop / reopen
-def _closed(tv, summary, entregue=None, devolvido=None, metricas=None, origem=None):
-    c = {"at": hcore.now_iso(), "by": tv.actor, "summary": summary, "entregue": entregue or [],
-         "devolvido": devolvido or [], "metricas": metricas or {}}
-    if origem:
-        c["origem"] = origem
+def _closed(tv, summary, delivered=None, returned=None, metrics=None, origin=None):
+    c = {"at": hcore.now_iso(), "by": tv.actor, "summary": summary, "delivered": delivered or [],
+         "returned": returned or [], "metrics": metrics or {}}
+    if origin:
+        c["origin"] = origin
     return c
 
 
@@ -994,7 +1004,7 @@ def _to_archive(tv, it, closed):
     """Move o item (e a subárvore ainda fora de archive/) para archive/ no mesmo caminho."""
     it = tv.items[it["id"]]
     origin = zone_of(it["path"])
-    closed["origem"] = origin
+    closed["origin"] = origin
     if it["kind"] == "task":
         it["path"] = tv.archive_path(it["path"], it)
         it["closed"] = closed
@@ -1008,7 +1018,7 @@ def _to_archive(tv, it, closed):
         if x["id"] == it["id"]:
             x["closed"] = closed
         elif not x.get("closed"):
-            x["closed"] = _closed(tv, "fechado junto com %s" % it["id"], origem=origin)
+            x["closed"] = _closed(tv, "fechado junto com %s" % it["id"], origin=origin)
         tv.put(x)
 
 
@@ -1040,42 +1050,42 @@ def close(tv, ident, summary, devolver=False, reason=None):
     if z == "archive":
         raise Refused("%s já está fechado (archive/)" % it["id"])
     if devolver and not (reason or "").strip():
-        raise Refused("--devolver exige --reason (o motivo vai para o item devolvido)")
+        raise Refused("--return exige --reason (o motivo vai para o item devolvido)")
     if k == "task":
         st, ds = tv.m2_status(it)
         if st != "ACCEPTED" and st != "DROPPED":
             raise Refused("%s: M2 %s/%s — close só depois de ACCEPTED (dispatch → submit → verify → review → accept); "
                           "nenhum atalho para o aceite" % (it["id"], st or "não iniciada", ds or "-"))
-        if it.get("tipo") == "FIX":
+        if it.get("type") == "FIX":
             tests = []
             bug = tv.get(it.get("fixes") or "")
-            if bug and bug.get("reproducao"):
-                tests.append(bug["reproducao"])
-            if it.get("teste") and it["teste"] not in tests:
-                tests.append(it["teste"])
+            if bug and bug.get("failing_test"):
+                tests.append(bug["failing_test"])
+            if it.get("proving_test") and it["proving_test"] not in tests:
+                tests.append(it["proving_test"])
             red = [(x, run_test(tv.root, tv.ctx.cfg, x)["exit_code"]) for x in tests]
             red = [(x, c) for x, c in red if c != 0]
             if red:
                 raise Refused(["FIX %s não fecha: o teste do BUG segue vermelho: %s" % (
                     it["id"], ", ".join("%s (exit %s)" % rc for rc in red))])
-        if it.get("tipo") == "CHORE":
+        if it.get("type") == "CHORE":
             r = run_shell(tv.root, it.get("verify_cmd") or "false")
             if r["exit_code"] != 0:
                 raise Refused("CHORE %s não fecha: verify-cmd vermelho agora: %s (exit %s)" % (
                     it["id"], it.get("verify_cmd"), r["exit_code"]))
         t = tv.m2(it)
         b = (t.get("gate_report") or {}).get("build") or {}
-        met = {"tentativas": t.get("attempts"), "wave": it.get("wave"), "verify_exit": b.get("exit_code"),
-               "reviews": len(t.get("reviews") or []), "m2": t["id"], "status_m2": st}
+        met = {"attempts": t.get("attempts"), "wave": it.get("wave"), "verify_exit": b.get("exit_code"),
+               "reviews": len(t.get("reviews") or []), "m2": t["id"], "m2_status": st}
         entregue = list((t.get("submission") or {}).get("files_changed") or [])
-        _to_archive(tv, it, _closed(tv, summary, entregue=entregue, metricas=met))
+        _to_archive(tv, it, _closed(tv, summary, delivered=entregue, metrics=met))
         return [tv.event("close", it["id"], {"kind": "task"})]
     if k == "story":
         pend = [x["id"] for x in _open_tasks_under(tv, it)]
         if pend:
             raise Refused(["story %s tem tasks pendentes:" % it["id"]] + pend,
                           hint="feche cada task (cs-state close <task> --summary ...) antes da story")
-        _to_archive(tv, it, _closed(tv, summary, metricas={"tasks": len(tv.same_rest(it, "task"))}))
+        _to_archive(tv, it, _closed(tv, summary, metrics={"tasks": len(tv.same_rest(it, "task"))}))
         return [tv.event("close", it["id"], {"kind": "story"})]
     if k == "feature":
         busy = [x["id"] for x in _open_tasks_under(tv, it) if tv.in_progress(x)]
@@ -1083,7 +1093,7 @@ def close(tv, ident, summary, devolver=False, reason=None):
                                                                  if x["kind"] == "story" and not x.get("closed")]
         if pend and (not devolver or busy):
             raise Refused(["feature %s tem itens abertos:" % it["id"]] + (busy or pend),
-                          hint="feche-os ou use --devolver --reason (só para o que não está em andamento)")
+                          hint="feche-os ou use --return --reason (só para o que não está em andamento)")
         devolvido = []
         if devolver:
             for x in _open_tasks_under(tv, it):
@@ -1094,12 +1104,12 @@ def close(tv, ident, summary, devolver=False, reason=None):
                     x["closed"] = _closed(tv, "devolvida: " + reason)
                     tv.put(x)
         elif z == "state":
-            r = run_shell(tv.root, it.get("aceite") or "false")
+            r = run_shell(tv.root, it.get("acceptance_cmd") or "false")
             if r["exit_code"] != 0:
                 raise Refused("feature %s não fecha: teste de aceite vermelho: %s (exit %s)" % (
-                    it["id"], it.get("aceite"), r["exit_code"]))
+                    it["id"], it.get("acceptance_cmd"), r["exit_code"]))
         n = len(tv.same_rest(it, "task"))
-        _to_archive(tv, it, _closed(tv, summary, devolvido=devolvido, metricas={"tasks": n}))
+        _to_archive(tv, it, _closed(tv, summary, returned=devolvido, metrics={"tasks": n}))
         return [tv.event("close", it["id"], {"kind": "feature", "devolvido": devolvido})]
     if k == "sprint":
         feats = [x for x in tv.descendants(it) if x["kind"] == "feature" and not x.get("closed")]
@@ -1112,7 +1122,7 @@ def close(tv, ident, summary, devolver=False, reason=None):
         pend = [x["id"] for x in feats + bfeats + tasks + stories]
         if pend and (not devolver or busy):
             raise Refused(["sprint %s tem itens abertos:" % it["id"]] + (busy or pend),
-                          hint="feche-os, ou cs-state close %s --summary ... --devolver --reason ... (devolve ao backlog o "
+                          hint="feche-os, ou cs-state close %s --summary ... --return --reason ... (devolve ao backlog o "
                                "que não está em andamento)" % it["id"])
         devolvido = []
         for f in feats:
@@ -1141,15 +1151,15 @@ def close(tv, ident, summary, devolver=False, reason=None):
             tv.put(x)
             devolvido.append({"id": x["id"], "reason": reason})
         n = len(tv.same_rest(it, "task"))
-        _to_archive(tv, it, _closed(tv, summary, devolvido=devolvido, metricas={"tasks": n}))
+        _to_archive(tv, it, _closed(tv, summary, returned=devolvido, metrics={"tasks": n}))
         return [tv.event("close", it["id"], {"kind": "sprint", "devolvido": devolvido})]
-    if k == "epico":
+    if k == "epic":
         sps = [x["id"] for x in tv.descendants(it) if x["kind"] == "sprint" and not x.get("closed")]
-        sps += [x["id"] for x in tv.by_kind("sprint", "backlog") if x.get("epico") == it["id"]]
+        sps += [x["id"] for x in tv.by_kind("sprint", "backlog") if x.get("epic") == it["id"]]
         if sps:
             raise Refused(["épico %s tem sprints abertas:" % it["id"]] + sps,
                           hint="feche as sprints (cs-state close SPR-nnn --summary ...) antes do épico")
-        _to_archive(tv, it, _closed(tv, summary, metricas={"sprints": len(tv.same_rest(it, "sprint"))}))
+        _to_archive(tv, it, _closed(tv, summary, metrics={"sprints": len(tv.same_rest(it, "sprint"))}))
         return [tv.event("close", it["id"], {"kind": "epico"})]
     raise Refused("close não se aplica a %s" % k)
 
@@ -1194,7 +1204,7 @@ def feature_drop(tv, ident, reason):
         raise Refused(["D-0-12: feature %s tem story/task em andamento — não descarta:" % it["id"]] + busy,
                       hint="feche, escale ou drope (cs-state drop) cada task antes de descartar a feature")
     devolvido = [x["id"] for x in _open_tasks_under(tv, it)]
-    _to_archive(tv, it, _closed(tv, "descartada: " + reason, devolvido=devolvido, metricas={"descartada": True}))
+    _to_archive(tv, it, _closed(tv, "descartada: " + reason, returned=devolvido, metrics={"descartada": True}))
     it = tv.items[it["id"]]
     it["dropped"] = {"at": hcore.now_iso(), "by": tv.actor, "reason": reason}
     tv.note(it, "drop", reason)
@@ -1214,7 +1224,7 @@ def drop(tv, ident, reason):
         if tv.m2(it) is not None:
             raise Refused("%s já foi iniciada (M2): o descarte segue o fluxo da M2 (escale, rejeite ou drope a delegação)"
                           % it["id"])
-        _to_archive(tv, it, _closed(tv, "descartada: " + reason, metricas={"descartada": True}))
+        _to_archive(tv, it, _closed(tv, "descartada: " + reason, metrics={"descartada": True}))
     else:
         if zone_of(it["path"]) != "backlog":
             raise Refused("%s já foi iniciada: feche com cs-state close %s --summary ..." % (it["id"], it["id"]))
@@ -1223,7 +1233,7 @@ def drop(tv, ident, reason):
         pend += [x["id"] for x in _planned_stories(tv, it)]
         if pend:
             raise Refused(["sprint %s tem itens abertos — descarte ou devolva antes:" % it["id"]] + pend)
-        _to_archive(tv, it, _closed(tv, "descartada: " + reason, metricas={"descartada": True}))
+        _to_archive(tv, it, _closed(tv, "descartada: " + reason, metrics={"descartada": True}))
     it = tv.items[it["id"]]
     it["closed"]["status"] = "DROPPED"
     it["dropped"] = {"at": hcore.now_iso(), "by": tv.actor, "reason": reason}
@@ -1236,20 +1246,20 @@ def reopen(tv, ident, reason):
     it = tv.need(ident)
     if zone_of(it["path"]) != "archive":
         raise Refused("%s não está fechado (archive/): nada a reabrir" % it["id"])
-    origem = (it.get("closed") or {}).get("origem") or "state"
+    origem = (it.get("closed") or {}).get("origin") or "state"
     if it["kind"] == "task" and it.get("parent") == AVULSA:
         dest = "state/tasks/" + posixpath.basename(it["path"])
     else:
         dest = origem + "/" + rest_of(it["path"])
     probe = dict(it, path=dest)
-    if it["kind"] != "epico" and it.get("parent") not in (AVULSA, BKL):
+    if it["kind"] != "epic" and it.get("parent") not in (AVULSA, BKL):
         par = tv.container_of(probe)
         if par is None or zone_of(par["path"]) == "archive":
             raise Refused("o pai de %s está fechado: reabra o pai antes" % it["id"])
     it = tv.items[it["id"]]
-    it.setdefault("reaberturas", []).append({"at": hcore.now_iso(), "by": tv.actor, "reason": reason,
+    it.setdefault("reopenings", []).append({"at": hcore.now_iso(), "by": tv.actor, "reason": reason,
                                               "closed": it.pop("closed", None)})
-    it["reaberta"] = int(it.get("reaberta") or 0) + 1
+    it["reopened"] = int(it.get("reopened") or 0) + 1
     it["path"] = dest
     tv.note(it, "reopen", reason)
     tv.put(it)
@@ -1264,13 +1274,13 @@ def _not_started(tv, it):
 
 def _rehome_task(tv, it, parent_kind, parent_id, acao, reason=None):
     old = it["id"]
-    nid, npath, parent = _task_slot(tv, parent_kind, parent_id, it["tipo"], it["title"])
+    nid, npath, parent = _task_slot(tv, parent_kind, parent_id, it["type"], it["title"])
     nx = copy.deepcopy(tv.items[old])
     nx.update({"id": nid, "path": npath, "parent": parent})
     nx["aliases"] = list(nx.get("aliases") or []) + [old]
     for k in ("wave", "started_at", "route", "m2"):
         nx.pop(k, None)
-    tv.note(nx, acao, reason, de=old)
+    tv.note(nx, acao, reason, **{"from": old})
     tv.delete(old)
     tv.put(nx)
     return nx
@@ -1281,21 +1291,21 @@ def move(tv, ident, to=None, avulsa=False):
     k = it["kind"]
     if zone_of(it["path"]) == "archive":
         raise Refused("%s está fechado: reabra antes" % it["id"])
-    if k == "epico":
+    if k == "epic":
         raise Refused("épico é a raiz da árvore: não vai dentro de sprint, feature ou story")
     if avulsa:
         if k != "task":
-            raise Refused("--avulsa só vale para task")
+            raise Refused("--standalone só vale para task")
         _not_started(tv, it)
         nx = _rehome_task(tv, it, "avulsa", None, "move")
         return [tv.event("move", ident, {"para": nx["id"], "de": it["id"]})]
     if not to:
-        raise Refused("informe --to <pai> ou --avulsa")
+        raise Refused("informe --to <pai> ou --standalone")
     tgt = tv.need(to)
     if zone_of(tgt["path"]) == "archive":
         raise Refused("%s está fechado" % tgt["id"])
     if k == "sprint":
-        if tgt["kind"] != "epico":
+        if tgt["kind"] != "epic":
             raise Refused("sprint só vai dentro de épico (não dentro de %s %s)" % (tgt["kind"], tgt["id"]))
         _one_open_sprint(tv, tgt["id"], skip=it["id"])
         if zone_of(it["path"]) == "state":
@@ -1303,7 +1313,7 @@ def move(tv, ident, to=None, avulsa=False):
                 raise Refused("épico %s não está em execução: cs-state start %s" % (tgt["id"], tgt["id"]))
             tv.move_subtree(it, "%s/sprints/%s" % (tv.folder(tgt), it["id"]))
         it = tv.items[it["id"]]
-        it["epico"] = tgt["id"]
+        it["epic"] = tgt["id"]
     elif k == "feature":
         if tgt["kind"] != "sprint":
             raise Refused("feature só vai dentro de sprint (não dentro de %s %s)" % (tgt["kind"], tgt["id"]))
@@ -1330,7 +1340,7 @@ def move(tv, ident, to=None, avulsa=False):
         _not_started(tv, it)
         nx = _rehome_task(tv, it, tgt["kind"], tgt["id"], "move")
         return [tv.event("move", ident, {"para": nx["id"], "de": it["id"]})]
-    tv.note(it, "move", para=tgt["id"])
+    tv.note(it, "move", to=tgt["id"])
     tv.put(it)
     return [tv.event("move", it["id"], {"para": tgt["id"]})]
 
@@ -1370,7 +1380,7 @@ def _plan_story(tv, st, sprint):
 
 def promote(tv, ident):
     it = tv.need(ident, ("task",))
-    if it.get("tipo") not in STORY_TIPOS:
+    if it.get("type") not in STORY_TIPOS:
         raise Refused("promote vale para US|BUG|FIX (CHORE não vira story)")
     _not_started(tv, it)
     if zone_of(it["path"]) == "archive":
@@ -1378,14 +1388,15 @@ def promote(tv, ident):
     par = tv.container_of(it)
     if par is None or par["kind"] not in ("feature", "sprint"):
         raise Refused("promote exige task dentro de feature ou sprint (avulsa/backlog: cs-state move primeiro)")
-    tipo = it["tipo"]
+    tipo = it["type"]
     n = tv.counter("seq." + tipo)
     stid = "%s-%03d" % (tipo, n)
     st = new_item("story", stid, it["title"], "%s/stories/%s-%s/story.json" % (tv.folder(par), stid, slugify(it["title"])),
-                  tv.actor, tipo=tipo, agents=[it.get("agent")], como=it.get("como"), quero=it.get("quero"),
-                  para=it.get("para"), criterios=it.get("criterios"), verify_cmd=it.get("verify_cmd"),
-                  reproducao=it.get("reproducao"), repro_steps=it.get("repro_steps"), fixes=it.get("fixes"), teste=it.get("teste"), promovida_de=it["id"])
-    tv.note(st, "promote", de=it["id"])
+                  tv.actor, type=tipo, agents=[it.get("agent")], as_a=it.get("as_a"), i_want=it.get("i_want"),
+                  so_that=it.get("so_that"), acceptance_criteria=it.get("acceptance_criteria"), verify_cmd=it.get("verify_cmd"),
+                  failing_test=it.get("failing_test"), repro_steps=it.get("repro_steps"), fixes=it.get("fixes"),
+                  proving_test=it.get("proving_test"), promovida_de=it["id"])
+    tv.note(st, "promote", **{"from": it["id"]})
     tv.put(st)
     nx = _rehome_task(tv, it, "story", stid, "promote")
     return [tv.event("promote", ident, {"story": stid, "para": nx["id"], "de": it["id"]})]
@@ -1445,9 +1456,10 @@ def status_ok(code):
 def node(tv, it):
     n = {"id": it["id"], "kind": it["kind"], "title": it.get("title"), "path": sd_rel(it["path"]),
          "zona": zone_of(it["path"]), "status": status_of(tv, it)}
-    for k in ("tipo", "agent", "wave", "sprint", "epico", "legacy_id"):
+    for k, out in (("type", "tipo"), ("agent", "agent"), ("wave", "wave"), ("sprint", "sprint"), ("epic", "epico"),
+                   ("legacy_id", "legacy_id")):     # saída `cs-state tree --json`: nomes de hoje
         if it.get(k) is not None:
-            n[k] = it[k]
+            n[out] = it[k]
     if it.get("aliases"):
         n["aliases"] = it["aliases"]
     return n
@@ -1473,7 +1485,7 @@ def show_md(tv, ident):
     it = tv.need(ident)
     z = zone_of(it["path"])
     L = ["# %s — %s" % (it["id"], it.get("title") or ""), ""]
-    L.append("- tipo: %s%s" % (it["kind"], (" (%s)" % it["tipo"]) if it.get("tipo") else ""))
+    L.append("- tipo: %s%s" % (it["kind"], (" (%s)" % it["type"]) if it.get("type") else ""))
     L.append("- estado: %s (zona %s)" % (status_of(tv, it), z))
     if z == "archive":
         L.append("- arquivo: archive/ (fechado; cs-state reopen %s --reason ... para reabrir)" % it["id"])
@@ -1488,28 +1500,28 @@ def show_md(tv, ident):
         L.append("- escopo (allowed_paths): %s" % ", ".join(it["allowed_paths"]))
     if it.get("verify_cmd"):
         L.append("- verificação: `%s`" % it["verify_cmd"])
-    if it.get("aceite"):
-        L.append("- aceite: `%s`" % it["aceite"])
-    steps, ftest = it.get("repro_steps"), it.get("reproducao")
+    if it.get("acceptance_cmd"):
+        L.append("- aceite: `%s`" % it["acceptance_cmd"])
+    steps, ftest = it.get("repro_steps"), it.get("failing_test")
     if not steps and ftest and re.search(r"\s", str(ftest)):
         steps, ftest = ftest, None      # BUG antigo: os passos foram gravados em failing_test
     if steps:
         L.append("- passos de reprodução: %s" % ("; ".join(steps) if isinstance(steps, list) else steps))
     if ftest:
         L.append("- teste que falha (failing_test): %s" % ftest)
-    for k, lab in (("como", "como"), ("quero", "quero"), ("para", "para")):
+    for k, lab in (("as_a", "como"), ("i_want", "quero"), ("so_that", "para")):
         if it.get(k):
             L.append("- %s: %s" % (lab, it[k]))
-    if it.get("criterios"):
+    if it.get("acceptance_criteria"):
         L += ["", "## Critérios", ""]
-        for c in it["criterios"]:
-            L.append("- %s: %s%s" % (c.get("id"), c.get("gherkin"), (" [teste: %s]" % c["teste"]) if c.get("teste") else ""))
-    hist = it.get("historico") or []
+        for c in it["acceptance_criteria"]:
+            L.append("- %s: %s%s" % (c.get("id"), c.get("gherkin"), (" [teste: %s]" % c["test"]) if c.get("test") else ""))
+    hist = it.get("history") or []
     if hist:
         L += ["", "## Histórico", ""]
         for h in hist:
             extra = " — %s" % h["reason"] if h.get("reason") else ""
-            L.append("- %s %s por %s%s" % (h.get("at"), h.get("acao"), h.get("by"), extra))
+            L.append("- %s %s por %s%s" % (h.get("at"), h.get("action"), h.get("by"), extra))
     return "\n".join(L)
 
 
@@ -1582,7 +1594,7 @@ def chain(tv, it):
         if cur["kind"] == "feature":
             cur = tv.get(cur.get("sprint") or "") or tv.container_of(cur)
         elif cur["kind"] == "sprint":
-            cur = tv.get(cur.get("epico") or "") if cur.get("epico") else None
+            cur = tv.get(cur.get("epic") or "") if cur.get("epic") else None
         else:
             cur = tv.container_of(cur)
     return " › ".join(parts)
@@ -1665,7 +1677,7 @@ def validate(root):
                 data = hcore.canonical(raw)
                 want = hcore.canonical(hcore.item_to_en(it))
             else:  # .json5 legado: lido com a tradução
-                data = hcore.canonical(hcore.item_to_pt(raw))
+                data = hcore.canonical(hcore.item_in(raw))
                 want = hcore.canonical(it)
         except (OSError, ValueError, AttributeError, TypeError):
             data, want = None, hcore.canonical(it)
@@ -1731,27 +1743,27 @@ def migrate_plan(root, board, actor):
 
     def mk(kind, iid, title, path, **kw):
         it = new_item(kind, iid, title, path, actor, **kw)
-        it["historico"] = [{"at": now, "acao": "migrado", "by": actor}]
+        it["history"] = [{"at": now, "action": "migrado", "by": actor}]
         items[iid] = it
         return it
 
     def closed(summary, origem="state"):
-        return {"at": now, "by": actor, "summary": summary, "entregue": [], "devolvido": [], "metricas": {},
-                "origem": origem}
+        return {"at": now, "by": actor, "summary": summary, "delivered": [], "returned": [], "metrics": {},
+                "origin": origem}
 
     ep_map = {}
     for e in board.get("epics") or []:
         eid = "EPC-%03d" % cnt("seq.EPC")
         z = {"PROPOSED": "backlog", "ACTIVE": "state"}.get(e.get("state"), "archive")
-        it = mk("epico", eid, e.get("title") or e["id"], "%s/epicos/%s-%s/epico.json" % (z, eid, slugify(e.get("title") or e["id"])),
-                objetivo=e.get("objective"), metrica=e.get("metric"), legacy_id=e["id"])
+        it = mk("epic", eid, e.get("title") or e["id"], "%s/epicos/%s-%s/epico.json" % (z, eid, slugify(e.get("title") or e["id"])),
+                objective=e.get("objective"), metric=e.get("metric"), legacy_id=e["id"])
         if z == "archive":
             it["closed"] = closed("migrado em %s" % e.get("state"))
         ep_map[e["id"]] = it
     for s in board.get("sprints") or []:
         sid = "SPR-%03d" % cnt("seq.SPR")
         z = {"PLANNED": "backlog", "ACTIVE": "state", "REVIEW": "state"}.get(s.get("state"), "archive")
-        it = mk("sprint", sid, s.get("goal") or s["id"], "%s/sprints/%s/sprint.json" % (z, sid), meta=s.get("goal") or s["id"],
+        it = mk("sprint", sid, s.get("goal") or s["id"], "%s/sprints/%s/sprint.json" % (z, sid), goal=s.get("goal") or s["id"],
                 legacy_id=s["id"])
         if z == "archive":
             it["closed"] = closed("migrado em %s" % s.get("state"))
@@ -1764,17 +1776,17 @@ def migrate_plan(root, board, actor):
         acc = " && ".join(f.get("acceptance") or []) or None
         st = f.get("state")
         ep = ep_map.get(f.get("epic"))
-        kw = {"aceite": acc, "legacy_id": f["id"]}
+        kw = {"acceptance_cmd": acc, "legacy_id": f["id"]}
         if st == "IN_PROGRESS" and not active_done:
             active_done = True
             sid = "SPR-%03d" % cnt("seq.SPR")
             sbase = "%s/sprints/%s" % (posixpath.dirname(ep["path"]), sid) if ep and zone_of(ep["path"]) == "state" \
                 else "state/sprints/%s" % sid
             if ep and zone_of(ep["path"]) == "state":
-                kw_s = {"epico": ep["id"]}
+                kw_s = {"epic": ep["id"]}
             else:
                 kw_s = {}
-            mk("sprint", sid, "migração: %s" % title, sbase + "/sprint.json", meta="migração da feature %s (%s)" % (f["id"], title),
+            mk("sprint", sid, "migração: %s" % title, sbase + "/sprint.json", goal="migração da feature %s (%s)" % (f["id"], title),
                **kw_s)
             it = mk("feature", fid, title, "%s/features/%s/feature.json" % (sbase, folder), sprint=sid, **kw)
         elif st in ("DONE", "DROPPED"):
@@ -1795,9 +1807,10 @@ def migrate_plan(root, board, actor):
             tipo = "US"
         title = s.get("title") or s["id"]
         crit = [{"id": c.get("id") or "AC-%d" % (i + 1), "gherkin": c.get("gherkin") or c.get("criterion") or "",
-                 "teste": c.get("test")} for i, c in enumerate(s.get("criteria") or []) if isinstance(c, dict)]
-        kw = {"tipo": tipo, "agent": None, "como": s.get("as_a"), "quero": s.get("i_want"), "para": s.get("so_that"),
-              "criterios": crit, "reproducao": s.get("failing_test"), "repro_steps": s.get("repro"), "fixes": s.get("fixes"), "teste": s.get("proving_test"),
+                 "test": c.get("test")} for i, c in enumerate(s.get("criteria") or []) if isinstance(c, dict)]
+        kw = {"type": tipo, "agent": None, "as_a": s.get("as_a"), "i_want": s.get("i_want"), "so_that": s.get("so_that"),
+              "acceptance_criteria": crit, "failing_test": s.get("failing_test"), "repro_steps": s.get("repro"),
+              "fixes": s.get("fixes"), "proving_test": s.get("proving_test"),
               "legacy_id": s["id"], "legacy_tasks": tasks_by_story.get(s["id"])}
         done = s.get("state") == "DONE"
         if f is not None:
@@ -1930,7 +1943,7 @@ def migrate_format(root, actor="lead", dry_run=False):
                 continue
             ap = os.path.join(base, old)
             if old.startswith(SESSOES + "/"):
-                rec = hcore.session_to_pt(hcore.read_any(ap))
+                rec = hcore.session_in(hcore.read_any(ap))
                 hcore.write_json(os.path.join(base, new), hcore.session_to_en(rec),
                                  "carimbo de sessão (cs-session save) — 8 blocks; não editar")
             else:
@@ -1961,7 +1974,7 @@ def migrate_item_status(root, dry_run=False):
             if not os.path.isfile(p):
                 skipped.append(iid)
                 continue
-            keep = hcore.disk_kind(p)       # a migração do status não renomeia o kind (epico → epic fica para o motor)
+            keep = None                     # item-status normaliza o kind: `epico` no disco vira `epic`
             want = hcore.item_file_text(it, HEADER, codes[iid], keep)
             with open(p, encoding="utf-8") as f:
                 if f.read() != want:

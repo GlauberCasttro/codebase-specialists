@@ -2,7 +2,7 @@
 
 Fontes lidas: SKILL.md, MODO-DE-USO.md, references/*.json5, references/{ARCHITECTURE,harness,platforms,probes}.md, assets/templates/*.
 Contra quem confere: o argparse REAL — `cs.build_parser()` (o mesmo de `python3 scripts/cs.py <sub> --help`)
-e os parsers dos bins do harness (cs-state, cs-mem, cs-session, cs-route), capturados chamando o `main()` de
+e os parsers dos bins do harness (cs-state, cs-mem, cs-session, cs-route, cs-auto), capturados chamando o `main()` de
 cada um com `parse_args` interceptado (nada é executado).
 
 Por ocorrência confere: (1) cada subcomando do caminho existe; (2) posicional com `choices` recebe um valor
@@ -32,7 +32,7 @@ if SCRIPTS not in sys.path:
 # (programa, caminho de subcomandos) → motivo. Pulado só enquanto o argparse real não tiver o caminho.
 PENDENTES = {}
 # (programa, caminho, flag) → motivo. Flag nova num subcomando que já existe; pulada só enquanto não existir.
-PENDENTES_FLAGS = {}  # iteração 4: harness install --dry-run/--allow-outside já integrados (conferidos normalmente)
+PENDENTES_FLAGS = {}  # iteração 4: harness install --dry-run/--include-emitted já integrados (conferidos normalmente)
 
 # Comandos do contrato da iteração 3 (PLANO-ITER3.json5 → contrato). Cada um tem de (1) ser citado na
 # documentação e (2) parsear contra a CLI real — ou estar em PENDENTES/PENDENTES_FLAGS enquanto a frente_cli cria.
@@ -43,7 +43,7 @@ CONTRATO = {
     "refino_check": ("cs.py", "probes check --all"),
     "exame_isolado": ("cs.py", "probes exam-pack A --out D"),
     "emit_dry": ("cs.py", "emit --dry-run"),
-    "emit_fora": ("cs.py", "emit --allow-outside"),
+    "emit_fora": ("cs.py", "emit --include-emitted"),
     "aprovacao": ("cs.py", "approve --by X --decision GO --simulated"),
     "gap": ("cs.py", "interview record --id I --answer-unknown"),
     "harness": ("cs.py", "harness install --platforms claude-code,cursor --git-hook"),
@@ -51,7 +51,7 @@ CONTRATO = {
     # iteração 4 (PLANO-ITER4.json5 → decisoes + frente_docs_scan_eval)
     "roster_simulado": ("cs.py", "team approve --by X --simulated"),
     "harness_dry": ("cs.py", "harness install --platforms claude-code --git-hook --dry-run"),
-    "harness_fora": ("cs.py", "harness install --platforms claude-code --git-hook --allow-outside"),
+    "harness_fora": ("cs.py", "harness install --platforms claude-code --git-hook --include-emitted"),
     "exame_no_tmp": ("cs.py", "probes exam-pack A --out D"),
     "nao_especialista": ("cs.py", "probes check A --allow-non-specialist --reason VAL"),
 }
@@ -63,14 +63,14 @@ CONTRATO_CITADO = {
     "refino_check": r"probes check --all",
     "exame_isolado": r"probes exam-pack \S+ --out",
     "emit_dry": r"emit --dry-run",
-    "emit_fora": r"--allow-outside",
+    "emit_fora": r"--include-emitted",
     "aprovacao": r"--simulated",
     "gap": r"--answer-unknown",
     "harness": r"harness install --platforms",
     "verify": r"cs\.py verify",
     "roster_simulado": r"team approve --by \S+ --simulated",
     "harness_dry": r"harness install [^\n`]*--dry-run",
-    "harness_fora": r"harness install [^\n`]*--allow-outside",
+    "harness_fora": r"harness install [^\n`]*--include-emitted",
     "exame_no_tmp": r"probes exam-pack \S+ --out <alvo>/\.swarm/tmp/exam/",
     "nao_especialista": r"probes check (<agente>|\{agente\}) --allow-non-specialist --reason",
 }
@@ -80,7 +80,10 @@ BINS = {
     "cs-mem": "memory/mem.py",
     "cs-session": "harness/engine/session.py",
     "cs-route": "harness/engine/router.py",
+    "cs-auto": "harness/engine/auto.py",
 }
+# o main() destes usa parse_known_args (a interceptação de parse_args não pega): lê-se o build_parser() real
+BUILD_PARSER_BINS = {"cs-auto"}
 NO_ARGPARSE_BINS = {"cs-precommit"}  # script sh sem argumentos
 
 
@@ -116,7 +119,7 @@ def load_parsers():
         spec = importlib.util.spec_from_file_location("doctest_" + name.replace("-", "_"), full)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        parsers[name] = _capture(mod.main)
+        parsers[name] = mod.build_parser() if name in BUILD_PARSER_BINS else _capture(mod.main)
     return parsers
 
 
@@ -164,7 +167,7 @@ def doc_texts(path):
     return [("%s:%d" % (rel, n), line, None) for n, line in enumerate(raw.splitlines(), 1)]
 
 
-CMD_RE = re.compile(r"(?:(?<![\w/.-])(?:\S*/)?cs\.py|\{CS\}|(?<![\w-])(?:\.swarm/bin/)?(cs-(?:state|mem|session|route|precommit)))(?![\w-])")
+CMD_RE = re.compile(r"(?:(?<![\w/.-])(?:\S*/)?cs\.py|\{CS\}|(?<![\w-])(?:\.swarm/bin/)?(cs-(?:state|mem|session|route|auto|precommit)))(?![\w-])")
 CUT_RE = re.compile(r"`|\n| \| |\|| · | — | -> | → | && | ; |;$|\(|\)| # | ou | or |, | e depois|\. |\.$|: ")
 PLACEHOLDER_RE = re.compile(r"^(<[^>]*>|\{[^}]*\}|\.\.\.|…|\$\w+|\$\$\w+|[A-Z_]+)$")
 

@@ -84,10 +84,10 @@ recusado. Manifesto `.swarm/emit/manifest.json5` permite podar artefatos de agen
 ### 4.1 O que é escrito FORA de `.swarm/` (e como o usuário consente)
 
 `cs.py emit --dry-run` lista à parte, no bloco `outside`, toda escrita fora de `.swarm/`. Mostre esse bloco
-ao usuário **antes** de emitir; só com o OK dele rode `cs.py emit --allow-outside`. Sem `--allow-outside`, um
+ao usuário **antes** de emitir; só com o OK dele rode `cs.py emit --include-emitted`. Sem `--include-emitted`, um
 emit que escreveria fora sai com **exit 3** e a lista (nada é escrito fora). Dentro de `.swarm/` nunca
 precisa de consentimento. O `harness install` segue a mesma regra: `cs.py harness install --dry-run` lista o
-seu bloco `outside` (linhas `harness install` da tabela abaixo) e só `cs.py harness install --allow-outside` escreve
+seu bloco `outside` (linhas `harness install` da tabela abaixo) e só `cs.py harness install --include-emitted` escreve
 fora de `.swarm/`.
 
 | Quem escreve | Caminho fora de `.swarm/` | Tipo | Desliga com |

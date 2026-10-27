@@ -4,7 +4,7 @@ Contrato (ESPEC campanha-iter9, SWARM-DIR-2/4; PONTOS-DO-FOUNDER C4 "um harness 
 - `gate()` roda ANTES de `cs.py init` e `cs.py harness install`. Sem sinal → segue. Com sinal → exit 3 sem escrever
   nada e imprime o "plano de substituição"; o diretório legado DESTA skill não é "outro harness" (é migração:
   `cs.py upgrade`).
-- `--replace-harness` (+ `--allow-outside`, porque mexe fora de .swarm/): backup fiel de todo arquivo do harness
+- `--replace-harness` (+ `--include-emitted`, porque mexe fora de .swarm/): backup fiel de todo arquivo do harness
   anterior em `.swarm/backups/harness-anterior/<caminho original>` (sha256 conferido ANTES de apagar qualquer coisa),
   desinstala hooks/settings/kernel/scripts/gate de pre-commit/alvos do Makefile do anterior, importa os invariantes
   de domínio (DOMAIN_INVARIANTS.yaml do v8) como fatos com `origin` e evidência apontando a cópia no backup.
@@ -219,16 +219,16 @@ def render_plan(plan, cmd="init"):
         lines.append("também há o diretório legado desta skill (%s/): depois da substituição rode `cs.py upgrade`"
                      % hcore.LEGACY_STATE_DIR)
     if cmd == "install":
-        lines.append("para aplicar: cs.py harness install --replace-harness --allow-outside")
+        lines.append("para aplicar: cs.py harness install --replace-harness --include-emitted")
     else:
-        lines.append("para aplicar: cs.py init --platforms <...> --replace-harness --allow-outside "
+        lines.append("para aplicar: cs.py init --platforms <...> --replace-harness --include-emitted "
                      "(mostre este plano ao usuário antes)")
     return "\n".join(lines)
 
 
 def render_legacy(legacy):
     return ("diretório legado desta skill (%s/) detectado: é o MESMO harness em versão antiga — migre com "
-            "`cs.py upgrade` (plano) e `cs.py upgrade --apply --allow-outside`; não é caso de --replace-harness. "
+            "`cs.py upgrade` (plano) e `cs.py upgrade --apply --include-emitted`; não é caso de --replace-harness. "
             "Nada foi escrito." % hcore.LEGACY_STATE_DIR)
 
 
@@ -516,13 +516,13 @@ def gate(root, replace=False, allow_outside=False, cmd="init", out=None, err=Non
     plan = build_plan(root)
     if not replace:
         err.write(render_plan(plan, cmd) + "\n")
-        err.write("recusado (exit %d): rode de novo com --replace-harness --allow-outside para substituir o harness "
+        err.write("recusado (exit %d): rode de novo com --replace-harness --include-emitted para substituir o harness "
                   "anterior (com backup).\n" % EXIT_REFUSED)
         return EXIT_REFUSED
     if not allow_outside:
         err.write(render_plan(plan, cmd) + "\n")
         err.write("recusado (exit %d): --replace-harness escreve FORA de %s/ (.claude/, scripts/harness/, Makefile, "
-                  "lefthook) — exige também --allow-outside. Nada foi escrito.\n" % (EXIT_REFUSED, hcore.STATE_DIR))
+                  "lefthook) — exige também --include-emitted. Nada foi escrito.\n" % (EXIT_REFUSED, hcore.STATE_DIR))
         return EXIT_REFUSED
     try:
         apply(root, plan, out)

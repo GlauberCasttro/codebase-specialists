@@ -55,7 +55,7 @@ Tudo o que a skill gera no alvo mora em `.swarm/`: `.swarm/run.json5` (progresso
 `.swarm/facts/`, `.swarm/state/` (board e eventos), `.swarm/harness/` (motor e guard), `.swarm/bin/cs-*`,
 `.swarm/memory/`, `.swarm/tmp/` e `.swarm/backups/`. Fora dela, só os artefatos emitidos (`.claude/`, `.cursor/`,
 `.github/`, `.codex/`, `AGENTS.md`, `CLAUDE.md`), o `specialists.mk` com a linha `include` no `Makefile` e o
-`.git/hooks/pre-commit` — sempre listados antes (`--dry-run`) e escritos só com `--allow-outside`.
+`.git/hooks/pre-commit` — sempre listados antes (`--dry-run`) e escritos só com `--include-emitted`.
 
 ## Repo com outro harness (harness único: `--replace-harness`)
 
@@ -66,7 +66,7 @@ não conta). O `init` e o `harness install` saem com **exit 3 sem escrever nada*
 substituição. Para trocar, com o seu OK:
 
 ```
-python3 ~/.claude/skills/codebase-specialists/scripts/cs.py init --platforms claude-code --replace-harness --allow-outside
+python3 ~/.claude/skills/codebase-specialists/scripts/cs.py init --platforms claude-code --replace-harness --include-emitted
 ```
 
 1. **Backup fiel** (sha256 conferido antes de apagar) de todo arquivo do harness anterior em
@@ -87,7 +87,7 @@ Repos gerados antes da versão `0.6.0` (arquivo `VERSION` da skill) têm a pasta
 
 ```
 python3 ~/.claude/skills/codebase-specialists/scripts/cs.py upgrade
-python3 ~/.claude/skills/codebase-specialists/scripts/cs.py upgrade --apply --allow-outside
+python3 ~/.claude/skills/codebase-specialists/scripts/cs.py upgrade --apply --include-emitted
 ```
 
 O primeiro só mostra o plano (cita a ação `rename-dir` e o destino `.swarm/`; não escreve). O segundo move
@@ -127,12 +127,12 @@ task é `<id do pai>/<nn>` (o `nn` nunca é reaproveitado).
 
 | Tipo | Pronto para começar quando |
 |---|---|
-| `US` | tem `--as-a --i-want --so-that` e ao menos um `--criterio` |
+| `US` | tem `--as-a --i-want --so-that` e ao menos um `--criterion` |
 | `BUG` | tem `--failing-test` (teste que **falha hoje**; se já passa, o `check` reprova) |
-| `FIX` | tem `--fixes` (id do BUG) e `--teste`; só fecha com o teste do BUG verde |
+| `FIX` | tem `--fixes` (id do BUG) e `--proving-test`; só fecha com o teste do BUG verde |
 | `CHORE` | manutenção sem valor de usuário: tem `--reason` e `--verify-cmd`; o `close` roda o verify de novo |
 
-  A feature só nasce com `--aceite` (teste de aceite que ainda não passa); épico pede `--objetivo`, sprint `--meta`.
+  A feature só nasce com `--accept-cmd` (teste de aceite que ainda não passa); épico pede `--objective`, sprint `--goal`.
 - **Uma feature ativa por vez.** `cs-state start` da segunda é recusado até `park` (volta ao `backlog/` com motivo)
   ou `close`. `cs-state feature drop` descarta a feature e recusa se houver task ou story em andamento.
 - **Tasks paralelas sem colisão.** No `start` o motor calcula a `wave`: tasks que dividem arquivo ou formam par
@@ -145,13 +145,13 @@ imprime JSON `{ids, criar, mover, eventos}` e **não escreve nada** (uma operaç
 
 | Comando | O que faz |
 |---|---|
-| `cs-state new epic --title T --objetivo O --dry-run` | cria épico (também `new sprint --meta M`, `new feature --title T --sprint SPR-001 --aceite "<cmd>"`, `new task --type US ...`, `new story --type US --feature FEA-001 --agents a,b ...`); saída `criado <ID> em <caminho>` |
+| `cs-state new epic --title T --objective O --dry-run` | cria épico (também `new sprint --goal M`, `new feature --title T --sprint SPR-001 --accept-cmd "<cmd>"`, `new task --type US ...`, `new story --type US --feature FEA-001 --agents a,b ...`); saída `criado <ID> em <caminho>` |
 | `cs-state start <id>` | `backlog/` → `state/` (move a subárvore) ou início de task, conferindo o DoR |
 | `cs-state plan <task> --sprint SPR-001` | task do backlog entra numa sprint |
-| `cs-state move <id> --to <pai>` · `move <id> --avulsa` | troca o pai; sprint→feature e épico→sprint são recusados; o id antigo continua resolvendo em `find` |
+| `cs-state move <id> --to <pai>` · `move <id> --standalone` | troca o pai; sprint→feature e épico→sprint são recusados; o id antigo continua resolvendo em `find` |
 | `cs-state park FEA-001 --reason R` | feature ativa volta ao `backlog/` com motivo |
 | `cs-state promote <task>` | story simples → composta |
-| `cs-state close <id> --summary S` | confere o DoD, arquiva; `--devolver --reason R` devolve em vez de aceitar. Não há atalho: sem `accept` o `close` é recusado |
+| `cs-state close <id> --summary S` | confere o DoD, arquiva; `--return --reason R` devolve em vez de aceitar. Não há atalho: sem `accept` o `close` é recusado |
 | `cs-state reopen <id> --reason R` | `archive/` → `state/`, mesmo caminho |
 | `cs-state feature drop --id FEA-001 --reason R` | descarta a feature (recusa com trabalho em andamento) |
 | `cs-state find <texto>` | acha um item pelo id (inclusive o antigo) ou texto |
@@ -160,7 +160,7 @@ imprime JSON `{ids, criar, mover, eventos}` e **não escreve nada** (uma operaç
 | `cs-state migrate state-tree` | converte o board plano legado em árvore (idempotente, com backup) |
 
 Escrever produto sem task em andamento é bloqueado e a mensagem do guard já traz o comando
-(`cs-state new task --type FIX --avulsa ...`).
+(`cs-state new task --type FIX --standalone ...`).
 
 ### Carimbo de sessão de 8 blocos
 
@@ -208,7 +208,7 @@ Tabela gerada do código (`scripts/emit/platforms.py`): `cs.py skills-guide --wr
 | `/close-story` | Fecha uma story composta via `cs-state close` (só com todas as tasks fechadas). | só o humano | `<US\|BUG\|FIX id> <resumo>` |
 | `/reopen` | Reabre um item fechado via `cs-state reopen` (volta ao mesmo caminho, com motivo). | só o humano | `<id> <motivo>` |
 | `/park` | Estaciona uma feature ativa via `cs-state park` (sai de execução com motivo). | só o humano | `<FEA> <motivo>` |
-| `/move` | Troca o pai de um item via `cs-state move` (o id antigo continua resolvendo em `find`). | só o humano | `<id> <novo pai\|--avulsa>` |
+| `/move` | Troca o pai de um item via `cs-state move` (o id antigo continua resolvendo em `find`). | só o humano | `<id> <novo pai\|--standalone>` |
 | `/auto-status` | Mostra o estado do mandato autônomo via `cs-auto status` (objetivo, estado, orçamento, aceite e próximo comando). | o modelo pode chamar sozinho | `[--brief]` |
 | `/auto-plan` | Monta e submete o plano do mandato via `cs-auto plan` (o motor valida; recusa traz a guarda e o que falta). | o modelo pode chamar sozinho | `<add-node\|edit-node\|reset\|submit> ...` |
 | `/auto-tick` | Pede ao motor a próxima ação do mandato via `cs-auto tick` e executa só ela (o motor decide, integra e para). | o modelo pode chamar sozinho | `[--json]` |
@@ -236,7 +236,7 @@ O **mandato** é um contrato que você assina: um objetivo, critérios de aceite
 nós do plano e um orçamento. Depois de aprovado, o modelo só executa tasks; **quem decide o próximo passo, verifica,
 aceita, integra e encerra é o script** (`cs-auto`).
 
-1. `cs-auto propose --feature FEA-nnn --spec <arquivo> --objetivo "…" --nos N --criterio 'AC-1|texto|<teste>'`
+1. `cs-auto propose --feature FEA-nnn --spec <arquivo> --objective "…" --nodes N --criterion 'AC-1|texto|<teste>'`
    (ou `--sprint SPR-nnn`). Recusa se algum critério já está verde, se a classe é trivial ou se já há mandato aberto.
 2. **Você** lê a proposta (`cs-auto status`) e aprova com `/auto-approve`: no **seu terminal** (fora do chat),
    `cs-auto senha definir` só na 1ª vez e depois `cs-auto approve --by <você>`, que pede a senha com o eco desligado

@@ -443,7 +443,7 @@ execução que nunca aconteceu** (TASK-01-138 daquele projeto).
 - **Treino só com procedência**: outcome (ACCEPTED/REJECTED por verify+review) treina **somente** se a
   execução tem procedência `declarada-no-despacho` ou `medida` (modelo real lido do payload/transcrição
   do subagente quando disponível). Sem procedência → registra, não treina. Ledger append-only
-  `state/model-router.jsonl`; correção por `cs-route anular --at --motivo`, nunca apagando linha.
+  `state/model-router.jsonl`; correção por `cs-route anular --at --reason`, nunca apagando linha.
 - **CLI**: `cs-route recommend <deleg>` (≤5 linhas: tier, faixa, motivo, incerteza) · `outcome` ·
   `override` · `anular` · `stats` (distribuição, taxa de sucesso por faixa×tier, custo estimado evitado).
 - Gate **G14 roteamento**: task trivial recomendada ao tier barato; gate ≥ tier do autor; despacho sem

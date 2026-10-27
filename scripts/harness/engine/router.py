@@ -234,7 +234,7 @@ def measured(root, deleg_id, model):
 
 def anular(root, target_at, motivo):
     if not motivo:
-        raise hcore.Refused("anular exige --motivo")
+        raise hcore.Refused("anular exige --reason")
     if not any(r.get("at") == target_at for r in read_ledger(root)):
         raise hcore.Refused("nenhuma linha com at=%s" % target_at)
     return _append(root, {"event": "anulacao", "target_at": target_at, "motivo": motivo})
@@ -260,6 +260,10 @@ def stats(root):
             "priors": priors(root, c)}
 
 
+# tabela de alias: flags pt aceitas (depreciadas) do cs-route; valem como a flag en, com UM aviso por chamada
+PT_FLAGS = {"--procedencia": "--provenance", "--motivo": "--reason"}
+
+
 def main(argv=None):
     import cmds
     import engine
@@ -276,12 +280,12 @@ def main(argv=None):
     oc = sub.add_parser("outcome", help="registra outcome manual (sem procedência não treina)")
     oc.add_argument("id")
     oc.add_argument("--success", action="store_true")
-    oc.add_argument("--procedencia", default="desconhecido")
+    oc.add_argument("--provenance", dest="procedencia", default="desconhecido")
     an = sub.add_parser("anular")
     an.add_argument("--at", required=True)
-    an.add_argument("--motivo", required=True)
+    an.add_argument("--reason", dest="motivo", required=True)
     sub.add_parser("stats")
-    a = ap.parse_args(argv)
+    a = ap.parse_args(hcore.rewrite_pt_flags(sys.argv[1:] if argv is None else argv, PT_FLAGS, "cs-route"))
     try:
         root = hcore.resolve_root(a.root)
         if a.cmd == "recommend":

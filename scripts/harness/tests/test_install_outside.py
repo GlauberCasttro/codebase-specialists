@@ -43,7 +43,7 @@ class TestInstallOutside(unittest.TestCase):
     def test_outside_requires_allow_outside(self):
         code, out, err = self.cs("--git-hook")
         self.assertEqual(code, 3, out + err)
-        self.assertIn("--allow-outside", err)
+        self.assertIn("--include-emitted", err)
         self.assertIn(".claude/settings.json", err)
         for rel in OUTSIDE + [".swarm/harness/engine.py"]:
             self.assertFalse(self.exists(rel), "escreveu %s sem --allow-outside" % rel)

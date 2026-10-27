@@ -306,7 +306,7 @@ def last_stamp(root):
         return None, None
     p = os.path.join(d, fs[-1])
     try:
-        return p, hcore.session_to_pt(hcore.read_any(p))
+        return p, hcore.session_in(hcore.read_any(p))
     except (OSError, ValueError):
         return p, None
 
@@ -332,7 +332,7 @@ def _steps(tv):
     for it in tasks:
         t = tv.m2(it)
         d = engine.latest_deleg(t) if t else None
-        if t is None or (it.get("reaberta") and t["status"] in tree.M2_DONE):
+        if t is None or (it.get("reopened") and t["status"] in tree.M2_DONE):
             by["NEW"].append((it, t, d))
         elif t["status"] in ("ACCEPTED", "DROPPED"):
             by["ACCEPTED"].append((it, t, d))
@@ -357,7 +357,7 @@ def _steps(tv):
         S.append(("cs-state brief %s" % it["id"], "despachar %s para %s (model %s) pela ferramenta Agent" % (
             it["id"], it.get("agent"), m)))
     for it, t, d in by["NEW"][:3]:
-        S.append(("cs-state start %s" % it["id"], "iniciar %s (%s, %s)" % (it["id"], it.get("tipo"), it.get("agent"))))
+        S.append(("cs-state start %s" % it["id"], "iniciar %s (%s, %s)" % (it["id"], it.get("type"), it.get("agent"))))
     if by["DISPATCHED"]:
         ids = ", ".join(it["id"] for it, _, _ in by["DISPATCHED"])
         S.append(("cs-state board", "aguardar o retorno de %s (subagente em voo)" % ids))
@@ -434,26 +434,26 @@ def tree_blocks(root, since_seq=None):
     ok, errs, _ = validate.run(root, strict=False)
     B[8] = ["HEAD %s (%s) · validate %s · %d eventos · último hash %s" % (
         (head or "sem-git")[:7], branch or "-", "OK" if ok else "FALHOU: " + "; ".join(errs[:2]), len(events), lh[:12])]
-    blocos = [{"titulo": TITLES[i - 1], "linhas": _trim(B[i])} for i in range(1, 9)]
-    return blocos, {"event_count": len(events), "last_event_hash": lh, "head": head or None}
+    blocks = [{"title": TITLES[i - 1], "lines": _trim(B[i])} for i in range(1, 9)]
+    return blocks, {"event_count": len(events), "last_event_hash": lh, "head": head or None}
 
 
-def render_blocks(blocos):
+def render_blocks(blocks):
     out = []
-    for i, b in enumerate(blocos):
-        out.append("## %d. %s" % (i + 1, b.get("titulo")))
-        out += list(b.get("linhas") or [])
+    for i, b in enumerate(blocks):
+        out.append("## %d. %s" % (i + 1, b.get("title")))
+        out += list(b.get("lines") or [])
         out.append("")
     return "\n".join(out).rstrip() + "\n"
 
 
 def tree_save(root):
-    blocos, info = tree_blocks(root)
-    text = render_blocks(blocos)
+    blocks, info = tree_blocks(root)
+    text = render_blocks(blocks)
     if estimate_tokens(text) > MAX_TOKENS:
-        for b in blocos:
-            b["linhas"] = _trim(b["linhas"], 5)
-        text = render_blocks(blocos)
+        for b in blocks:
+            b["lines"] = _trim(b["lines"], 5)
+        text = render_blocks(blocks)
     d = sessoes_dir(root)
     os.makedirs(d, exist_ok=True)
     ts = hcore.now_iso()
@@ -463,7 +463,7 @@ def tree_save(root):
     while os.path.exists(path) or os.path.exists(path + "5"):
         n += 1
         path = os.path.join(d, "%s-%d.json" % (name, n))
-    rec = dict(info, saved_at=ts, blocos=blocos)
+    rec = dict(info, saved_at=ts, blocks=blocks)
     hcore.write_json(path, hcore.session_to_en(rec), "carimbo de sessão (cs-session save) — 8 blocks; não editar")
     return text, path
 
@@ -472,18 +472,18 @@ STEP_RE = __import__("re").compile(r"^\d+\. ")
 CMD_RE = __import__("re").compile(r"`([^`]+)`")
 
 
-def check_blocks(blocos):
+def check_blocks(blocks):
     """Problemas do carimbo (vazio = íntegro): 8 blocos, nenhum vazio sem 'nenhum', todo passo com comando pronto."""
     import shlex
     P = []
-    if not isinstance(blocos, list) or len(blocos) != 8:
-        return ["carimbo sem os 8 blocos (%s)" % (len(blocos) if isinstance(blocos, list) else "ausente")]
-    for i, b in enumerate(blocos):
+    if not isinstance(blocks, list) or len(blocks) != 8:
+        return ["carimbo sem os 8 blocos (%s)" % (len(blocks) if isinstance(blocks, list) else "ausente")]
+    for i, b in enumerate(blocks):
         title = TITLES[i]
-        if not isinstance(b, dict) or b.get("titulo") != title:
+        if not isinstance(b, dict) or b.get("title") != title:
             P.append("bloco %d deveria ser '%s'" % (i + 1, title))
             continue
-        lines = [str(x) for x in b.get("linhas") or [] if str(x).strip()]
+        lines = [str(x) for x in b.get("lines") or [] if str(x).strip()]
         if not lines:
             P.append("%d. %s: bloco vazio — sem conteúdo escreva 'nenhum' explicitamente" % (i + 1, title))
             continue
@@ -507,7 +507,7 @@ def tree_check(root):
         return ["nenhum carimbo salvo (cs-session save)"]
     if not isinstance(rec, dict):
         return ["carimbo ilegível: %s" % path]
-    probs = list(check_blocks(rec.get("blocos")) or [])
+    probs = list(check_blocks(rec.get("blocks")) or [])
     last = _last_approval_ts(root)
     if last and str(rec.get("saved_at") or "")[:19] < str(last)[:19]:
         # approve.3 (efeito), igual a check_saved: o carimbo tem de ser DEPOIS da decisão do founder
@@ -545,7 +545,7 @@ def tree_load(root):
         L.append("DELTA desde o carimbo — %d evento(s) novo(s):" % len(new))
         L += ["  %s %s" % (e.get("type"), e.get("entity") or "") for e in new[-12:]]
         L.append("(o carimbo abaixo é anterior ao delta: rode cs-session save para atualizar)")
-    return "\n".join(L) + "\n\n" + render_blocks(rec.get("blocos") or []), match
+    return "\n".join(L) + "\n\n" + render_blocks(rec.get("blocks") or []), match
 
 
 def estimate_tokens(text):

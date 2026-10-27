@@ -215,7 +215,7 @@ def build_parser():
     p.add_argument("--usd", type=float)
     p.add_argument("--reason")
     p.add_argument("--decision", help="resume: a decisão do humano que destrava o mandato ESCALATED")
-    return ap
+    return hcore.en_metavars(ap)
 
 
 def _tree_parsers(sub):
@@ -223,33 +223,33 @@ def _tree_parsers(sub):
     new = sub.add_parser("new", help="cria item da árvore (saída: `criado <ID> em <caminho>`)").add_subparsers(dest="what")
     e = new.add_parser("epic")
     e.add_argument("--title", required=True)
-    e.add_argument("--objetivo", required=True)
-    e.add_argument("--metrica")
+    e.add_argument("--objective", dest="objective", required=True)
+    e.add_argument("--metric", dest="metric")
     sp = new.add_parser("sprint")
-    sp.add_argument("--meta", required=True)
-    sp.add_argument("--epico")
+    sp.add_argument("--goal", dest="goal", required=True)
+    sp.add_argument("--epic", dest="epic")
     f = new.add_parser("feature")
     f.add_argument("--title", required=True)
     f.add_argument("--sprint")
     f.add_argument("--backlog", action="store_true")
-    f.add_argument("--aceite", required=True)
+    f.add_argument("--accept-cmd", dest="accept_cmd", required=True)
     t = new.add_parser("task")
     st = new.add_parser("story")
     for p in (t, st):
-        p.add_argument("--type", dest="tipo", required=True, type=str.upper, choices=["US", "BUG", "FIX", "CHORE"])
+        p.add_argument("--type", dest="type", required=True, type=str.upper, choices=["US", "BUG", "FIX", "CHORE"])
         p.add_argument("--title", required=True)
         p.add_argument("--allowed-path", action="append", default=[])
         p.add_argument("--verify-cmd")
-        for flag, dest in (("as-a", "como"), ("i-want", "quero"), ("so-that", "para"), ("repro", "repro_steps"),
-                           ("failing-test", "failing_test"), ("reason", "motivo")):
+        for flag, dest in (("as-a", "as_a"), ("i-want", "i_want"), ("so-that", "so_that"), ("repro", "repro_steps"),
+                           ("failing-test", "failing_test"), ("reason", "reason")):
             p.add_argument("--" + flag, dest=dest, metavar=flag.upper().replace("-", "_"))
-        for k in ("fixes", "teste"):
-            p.add_argument("--" + k)
-        p.add_argument("--criterio", action="append", default=[])
+        p.add_argument("--fixes")
+        p.add_argument("--proving-test", dest="proving_test")
+        p.add_argument("--criterion", dest="criterion", action="append", default=[])
     t.add_argument("--agent", required=True)
     for k in ("feature", "sprint", "story"):
         t.add_argument("--" + k)
-    t.add_argument("--avulsa", action="store_true")
+    t.add_argument("--standalone", dest="avulsa", action="store_true")
     t.add_argument("--backlog", action="store_true")
     st.add_argument("--feature", required=True)
     st.add_argument("--agents", action="append", default=[], required=True)
@@ -266,7 +266,7 @@ def _tree_parsers(sub):
     p = sub.add_parser("move")
     p.add_argument("id")
     p.add_argument("--to")
-    p.add_argument("--avulsa", action="store_true")
+    p.add_argument("--standalone", dest="avulsa", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser("park")
     p.add_argument("id")
@@ -275,7 +275,7 @@ def _tree_parsers(sub):
     p = sub.add_parser("close")
     p.add_argument("id")
     p.add_argument("--summary", required=True)
-    p.add_argument("--devolver", action="store_true")
+    p.add_argument("--return", dest="devolver", action="store_true")
     p.add_argument("--reason")
     p.add_argument("--dry-run", action="store_true")
     p = sub.add_parser("reopen")
@@ -328,7 +328,7 @@ def _tree_amend(root, actor, a):
     if it is None or it.get("kind") != "task":
         return None
     st, _ = tv.m2_status(it)
-    if st is not None and not (st in tree.M2_DONE and it.get("reaberta")):
+    if st is not None and not (st in tree.M2_DONE and it.get("reopened")):
         return None
     plan, _ = tree.run_build(root, actor, lambda t: tree.amend(t, it["id"], a.field, _value(a.after), a.reason))
     if not plan.get("eventos"):
@@ -422,18 +422,18 @@ def run_tree(root, actor, a):
     if c == "new":
         w = a.what
         if w == "epic":
-            b = lambda tv: tree.new_epico(tv, a.title, a.objetivo, a.metrica)  # noqa: E731
+            b = lambda tv: tree.new_epico(tv, a.title, a.objective, a.metric)  # noqa: E731
         elif w == "sprint":
-            b = lambda tv: tree.new_sprint(tv, a.meta, a.epico)  # noqa: E731
+            b = lambda tv: tree.new_sprint(tv, a.goal, a.epic)  # noqa: E731
         elif w == "feature":
             if bool(a.sprint) == bool(a.backlog):
                 raise hcore.Refused("feature tem exatamente um destino: --sprint SPR-nnn | --backlog")
-            b = lambda tv: tree.new_feature(tv, a.title, a.aceite, a.sprint)  # noqa: E731
+            b = lambda tv: tree.new_feature(tv, a.title, a.accept_cmd, a.sprint)  # noqa: E731
         elif w in ("task", "story"):
-            spec = {"tipo": a.tipo, "title": a.title, "allowed_paths": _csv(a.allowed_path), "verify_cmd": a.verify_cmd,
-                    "como": a.como, "quero": a.quero, "para": a.para, "criterio": a.criterio, "failing_test": a.failing_test,
-                    "repro_steps": a.repro_steps,
-                    "fixes": a.fixes, "teste": a.teste, "motivo": a.motivo, "feature": a.feature}
+            spec = {"type": a.type, "title": a.title, "allowed_paths": _csv(a.allowed_path), "verify_cmd": a.verify_cmd,
+                    "as_a": a.as_a, "i_want": a.i_want, "so_that": a.so_that, "criterion": a.criterion,
+                    "failing_test": a.failing_test, "repro_steps": a.repro_steps,
+                    "fixes": a.fixes, "proving_test": a.proving_test, "reason": a.reason, "feature": a.feature}
             if w == "task":
                 spec.update({"agent": a.agent, "sprint": a.sprint, "story": a.story, "avulsa": a.avulsa, "backlog": a.backlog})
                 b = lambda tv: tree.new_task(tv, spec)  # noqa: E731
@@ -451,7 +451,7 @@ def run_tree(root, actor, a):
             b = lambda tv: tree.plan(tv, a.id, a.sprint)  # noqa: E731
         elif c == "move":
             if bool(a.to) == bool(a.avulsa):
-                raise hcore.Refused("move <id> --to <pai> | --avulsa (exatamente um)")
+                raise hcore.Refused("move <id> --to <pai> | --standalone (exatamente um)")
             b = lambda tv: tree.move(tv, a.id, a.to, a.avulsa)  # noqa: E731
         elif c == "park":
             b = lambda tv: tree.park(tv, a.id, a.reason)  # noqa: E731
@@ -515,7 +515,7 @@ def run(a):
             return r
     if tree_mode and c == "sprint" and a.transition == "plan":
         raise hcore.Refused(["`sprint plan` é do estado plano (legado); este alvo está em árvore:",
-                             "criar a sprint: cs-state new sprint --meta '<meta>' [--epico EPC-nnn]",
+                             "criar a sprint: cs-state new sprint --goal '<meta>' [--epic EPC-nnn]",
                              "planejar: cs-state plan <story|task> --sprint SPR-nnn (uma chamada por item)"])
     if tree_mode and c == "amend":
         r = _tree_amend(root, actor, a)
@@ -810,43 +810,26 @@ def run(a):
     return out
 
 
-# flags pt aceitas (depreciadas) em `new task|story` e o subcomando `new epico`: valem como a flag en, com aviso
+# tabela de alias: flags pt aceitas (depreciadas) do cs-state; valem como a flag en, com UM aviso por chamada
 PT_NEW_FLAGS = {"--tipo": "--type", "--como": "--as-a", "--quero": "--i-want", "--para": "--so-that",
-                "--motivo": "--reason", "--reproducao": "--failing-test"}
+                "--motivo": "--reason", "--reproducao": "--failing-test", "--objetivo": "--objective",
+                "--metrica": "--metric", "--meta": "--goal", "--epico": "--epic", "--aceite": "--accept-cmd",
+                "--teste": "--proving-test", "--criterio": "--criterion", "--avulsa": "--standalone",
+                "--devolver": "--return"}
+PT_BOOL_FLAGS = ("--avulsa", "--devolver")
 
 
 def _deprecated_aliases(argv):
-    """Reescreve `new epico` e as flags pt de `new task|story` para o nome en e avisa (stderr) que o nome pt é
-    depreciado. Se o nome en também veio na linha, o en vence e o pt (com o valor) é descartado. Não aparece no help."""
+    """Reescreve `new epico` e as flags pt para o nome en e avisa (stderr, uma linha) que o nome pt é depreciado.
+    Se o nome en também veio na linha, o en vence e o pt (com o valor) é descartado. Não aparece no help."""
     argv = list(sys.argv[1:] if argv is None else argv)
-    start = next((i + 1 for i in range(len(argv) - 1)
-                  if argv[i] == "new" and argv[i + 1] in ("epico", "epic", "task", "story", "sprint", "feature")), None)
-    if start is None:
-        return argv
-    if argv[start] == "epico":
-        sys.stderr.write("cs-state: aviso: `new epico` está depreciado (obsoleto); use `new epic`\n")
-        argv[start] = "epic"
-    if argv[start] not in ("task", "story"):
-        return argv
-    present = set(x.split("=", 1)[0] for x in argv[start:] if x.startswith("--"))
-    out = argv[:start + 1]
-    i = start + 1
-    while i < len(argv):
-        tok = argv[i]
-        name, eq, val = tok.partition("=")
-        if name in PT_NEW_FLAGS:
-            en = PT_NEW_FLAGS[name]
-            if en in present:
-                sys.stderr.write("cs-state: aviso: %s está depreciada (obsoleta) e foi ignorada: %s também foi dado e vale\n"
-                                 % (name, en))
-                i += 1 if eq else 2
-                continue
-            sys.stderr.write("cs-state: aviso: %s está depreciada (obsoleta); use %s\n" % (name, en))
-            out.append(en + eq + val)
-        else:
-            out.append(tok)
-        i += 1
-    return out
+    extra = []
+    for i in range(len(argv) - 1):
+        if argv[i] == "new" and argv[i + 1] == "epico":
+            argv[i + 1] = "epic"
+            extra.append("epico -> epic")
+            break
+    return hcore.rewrite_pt_flags(argv, PT_NEW_FLAGS, "cs-state", PT_BOOL_FLAGS, extra)
 
 
 def main(argv=None):

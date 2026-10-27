@@ -2,8 +2,8 @@
 
 Separa "atualizar o mecanismo" de "refazer o conhecimento": só as ações das migrações no intervalo
 (versão do alvo, versão da skill] rodam, e cada ação CHAMA o comando existente da skill (subprocesso do cs.py):
-  harness       → cs.py harness install [--platforms <advisory do run>] [--git-hook se já ligado] [--allow-outside]
-  emit          → cs.py emit [--allow-outside]
+  harness       → cs.py harness install [--platforms <advisory do run>] [--git-hook se já ligado] [--include-emitted]
+  emit          → cs.py emit [--include-emitted]
   scan          → cs.py scan --layers <união das camadas> [--no-exec]
   facts-refresh → cs.py facts check --layers X; se falhar → cs.py scan --layers X
   schema        → python3 <script> --target <alvo>  (conversor idempotente de team.json5/board)
@@ -17,7 +17,7 @@ Separa "atualizar o mecanismo" de "refazer o conhecimento": só as ações das m
                   nem árvore (alvo pausado antes do harness) → nada a migrar.
   state-format  → python3 <skill>/scripts/harness/engine/state.py --root <alvo> --actor lead migrate state-format (o
                   motor converte todo estado .json5 em .json num ÚNICO evento encadeado `arvore.format` que só ANEXA
-                  a events.jsonl; idempotente; recusa se o validate não passa). O apply roda `harness validate
+                  a .swarm/events.jsonl; idempotente; recusa se o validate não passa). O apply roda `harness validate
                   --strict` ANTES (reprovou → recusa sem escrever) e o VERIFY roda de novo DEPOIS; o plano usa o
                   --dry-run do motor e lista os pares antigo → novo sem escrever.
   item-status   → python3 <skill>/scripts/harness/engine/state.py --root <alvo> --actor lead migrate item-status (o motor
@@ -61,7 +61,7 @@ OUTSIDE_ROOTS = (".claude", ".cursor", ".codex", ".github", "AGENTS.md", "CLAUDE
 VERIFY = (("harness", "selftest"), ("harness", "validate", "--strict", "--allow-empty"), ("emit", "validate"))
 PRESERVED = ("entrevista (%s/interview.jsonl)" % NEW, "roster aprovado (team-approvals.jsonl)",
              "cartões aprovados (team.json5 card, cards/status.json5, approvals.jsonl)",
-             "memória e lições (%s/memory/)" % NEW, "board e eventos (%s/state/board.json5, events.jsonl)" % NEW)
+             "memória e lições (%s/memory/)" % NEW, "board e eventos (%s/state/board.json5; log em %s/events.jsonl)" % (NEW, NEW))
 CMD_TIMEOUT = 1800
 # conferidos byte a byte antes/depois: mudança sem ação explícita (schema|cards|probes|rename-dir) = falha
 PRESERVED_PATHS = ("interview.jsonl", "team-approvals.jsonl", "approvals.jsonl", os.path.join("cards", "status.json5"),
@@ -483,7 +483,7 @@ def _harness_argv(target, run, allow_outside=False, dry=False):
     if dry:
         argv.append("--dry-run")
     elif allow_outside:
-        argv.append("--allow-outside")
+        argv.append("--include-emitted")
     return argv
 
 
@@ -517,8 +517,8 @@ def describe(a):
                 "emitidos, %s/bin, %s/harness); dados e histórico vão intactos" % (LEGACY, NEW, NEW, NEW))
     if k == "state-format":
         return ("state-format: converte todo estado .json5 (backlog, state, archive, .engine) em .json num único "
-                "evento encadeado (`cs-state migrate state-format`; só anexa a events.jsonl; idempotente; "
-                "`harness validate --strict` roda antes e depois)")
+                "evento encadeado (`cs-state migrate state-format`; só anexa a %s/events.jsonl; idempotente; "
+                "`harness validate --strict` roda antes e depois)" % NEW)
     if k == "item-status":
         return ("item-status: grava o `status` canônico (TODO, BACKLOG, ACTIVE, DONE, DROPPED, par M2) em cada item "
                 "do estado (`cs-state migrate item-status`; não anexa evento nem muda outro campo; idempotente)")
@@ -628,6 +628,8 @@ def build_plan(target):
     return plan
 
 
+# O snippet lê o item da árvore na forma interna do motor (chaves en: type/epic/goal — iter27); a chave de SAÍDA
+# `tipo` é contrato com render_stuck.
 _STUCK_SNIPPET = r"""
 import json, sys
 sys.path.insert(0, sys.argv[1])
@@ -655,13 +657,13 @@ for it in sorted(tv.items.values(), key=lambda x: x["id"]):
         except Exception as exc:
             probs = ["DoR não avaliável: %s: %s" % (type(exc).__name__, exc)]
         if probs:
-            out.append({"id": it["id"], "kind": "task", "tipo": it.get("tipo"), "title": it.get("title"),
+            out.append({"id": it["id"], "kind": "task", "tipo": it.get("type"), "title": it.get("title"),
                         "problems": probs})
-    elif it["kind"] == "sprint" and it.get("epico"):
-        open_spr.setdefault(it["epico"], []).append(it)
+    elif it["kind"] == "sprint" and it.get("epic"):
+        open_spr.setdefault(it["epic"], []).append(it)
 for ep, rows in sorted(open_spr.items()):
     for it in rows[1:]:
-        out.append({"id": it["id"], "kind": "sprint", "title": it.get("title") or it.get("meta"),
+        out.append({"id": it["id"], "kind": "sprint", "title": it.get("title") or it.get("goal"),
                     "problems": ["o épico %s já tem a sprint aberta %s (UMA sprint aberta por épico)"
                                  % (ep, rows[0]["id"])]})
 print(json.dumps(out, ensure_ascii=False))
@@ -747,7 +749,7 @@ def render_plan(plan):
     L.append("  muda dentro de %s (%d):" % (here, len(plan["inside"])))
     for p in plan["inside"] or ["(nada)"]:
         L.append("    " + p)
-    L.append("  fora de %s (%d; exige --allow-outside):" % (here, len(plan["outside"])))
+    L.append("  fora de %s (%d; exige --include-emitted):" % (here, len(plan["outside"])))
     for src, act, p in plan["outside"] or [("", "", "(nada)")]:
         L.append("    %-8s %s%s" % (act, p, ("  [%s]" % src) if src else ""))
     L.append("  preservado (nunca refeito): " + "; ".join(PRESERVED))
@@ -756,7 +758,7 @@ def render_plan(plan):
              "cs.py emit validate (falhou → restaura o backup, exit 1)")
     if plan["conflict"]:
         L.append("  BLOQUEIO: " + plan["conflict"])
-    L.append("  próximo: cs.py upgrade --apply%s" % (" --allow-outside" if plan["outside"] else ""))
+    L.append("  próximo: cs.py upgrade --apply%s" % (" --include-emitted" if plan["outside"] else ""))
     return "\n".join(L)
 
 
@@ -961,11 +963,12 @@ def events_append_violation(before, target):
         return None
     p = os.path.join(state_root(target), "events.jsonl")
     if not os.path.isfile(p):
-        return "events.jsonl sumiu"
+        return "%s/events.jsonl sumiu" % os.path.basename(state_root(target))
     with open(p, "rb") as fh:
         data = fh.read()
     if len(data) < before[0] or hashlib.sha256(data[:before[0]]).hexdigest() != before[1]:
-        return "events.jsonl: eventos antigos reescritos (a migração só pode ANEXAR)"
+        return "%s/events.jsonl: eventos antigos reescritos (a migração só pode ANEXAR)" % (
+            os.path.basename(state_root(target)))
     return None
 
 
@@ -1101,7 +1104,7 @@ def _run_action(target, run, a, allow_outside, say, record=None):
     if k == "harness":
         steps = [_harness_argv(target, run, allow_outside=allow_outside)]
     elif k == "emit":
-        steps = [["emit"] + (["--allow-outside"] if allow_outside else [])]
+        steps = [["emit"] + (["--include-emitted"] if allow_outside else [])]
     elif k == "scan":
         steps = [["scan", "--layers", ",".join(a["layers"])] + (["--no-exec"] if a.get("no_exec") else [])]
     elif k == "facts-refresh":
@@ -1161,7 +1164,7 @@ def _reemit_if_legacy(target, plan, allow_outside, say):
     if not bad or not any(a["kind"] == "emit" for a in plan["actions"]):
         return True, ""
     translate_emit_data(paths.specialists_dir(target))
-    argv = ["emit"] + (["--allow-outside"] if allow_outside else [])
+    argv = ["emit"] + (["--include-emitted"] if allow_outside else [])
     rc, out, err = run_cs(target, argv)
     if rc != 0:
         say("    cs.py %s (reemissão): FALHOU (exit %d)" % (" ".join(argv), rc))
@@ -1235,7 +1238,7 @@ def apply(target, allow_outside=False, out=None):
         return 3
     if plan["outside"] and not allow_outside:
         sys.stderr.write("upgrade recusado (nada escrito): %d escrita(s) FORA de %s/ exigem "
-                         "--allow-outside (mostre a lista acima ao usuário antes)\n"
+                         "--include-emitted (mostre a lista acima ao usuário antes)\n"
                          % (len(plan["outside"]), LEGACY if plan["layout_legacy"] else NEW))
         return 3
     if "state-format" in [a["kind"] for a in plan["actions"]] and not plan["layout_legacy"]:

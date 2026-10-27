@@ -69,7 +69,7 @@ melhora o agente; o que melhora são **fatos não deriváveis com evidência**, 
   **instrução + detecção depois** (`verify`, pre-commit), não bloqueio antes. Só o Claude Code tem hook.
 - Quando você não pode deixar a skill escrever fora de `.swarm/` (ela escreve `.claude/`, `.cursor/`,
   `.github/`, `.codex/`, `AGENTS.md`, `CLAUDE.md`, `Makefile`…) — mas ela sempre mostra a lista antes e só
-  escreve com `--allow-outside`.
+  escreve com `--include-emitted`.
 
 ## O fluxo inteiro em um diagrama
 
@@ -95,7 +95,7 @@ melhora o agente; o que melhora são **fatos não deriváveis com evidência**, 
   │    table     │  no --fast: rt.1–rt.4 pulados com `stage skip` (registrado)
   └──────┬───────┘
          ▼
-  ┌──────────────┐  emit (dry-run → OK do usuário → --allow-outside)
+  ┌──────────────┐  emit (dry-run → OK do usuário → --include-emitted)
   │ 5. validate  │  sondas por script → baseline sem cartão → exame guiado (+ fechado, só sinal)
   │              │  [--full: refino ≤2 ciclos]  → harness install → selftest → verify G1–G16
   └──────┬───────┘

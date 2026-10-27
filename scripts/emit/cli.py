@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """cs.py emit — gera os artefatos nativos por plataforma a partir de .swarm/team.json5.
 
-    cs.py emit [--platforms claude-code,cursor,copilot,codex] [--dry-run] [--diff] [--force] [--allow-outside]
+    cs.py emit [--platforms claude-code,cursor,copilot,codex] [--dry-run] [--diff] [--force] [--include-emitted]
     cs.py emit validate [--platforms ...] [--json]        # gate G7
     cs.py emit budget [--platforms ...] [--json]          # orçamento por camada (specialize.4); não escreve
 
 Executável direto: python3 scripts/emit/cli.py [validate] --target <repo> ...
 Exit: 0 ok · 1 validação falhou · 2 entrada inválida/orçamento estourado · 3 conflito com conteúdo humano
-      ou escrita fora de .swarm/ sem --allow-outside (o plano lista o bloco `outside`).
+      ou escrita fora de .swarm/ sem --include-emitted (o plano lista o bloco `outside`).
 """
 import argparse
 import json
@@ -23,6 +23,22 @@ from emit import guide, knowledge, platforms as P, render, validate as V  # noqa
 from emit.common import ALL_PLATFORMS, EmitError  # noqa: E402
 from cslib.paths import STATE_DIR  # noqa: E402
 from emit.team import load_team, resolve_invariants  # noqa: E402
+
+
+class DeprecatedAllowOutside(argparse.Action):
+    """`--allow-outside`: alias depreciado de `--include-emitted` (mesmo dest). Seta o dest e avisa no stderr UMA vez
+    por chamada, qualquer que seja a grafia aceita pelo argparse (inclusive abreviada) e mesmo repetido."""
+
+    def __init__(self, option_strings, dest, **kw):
+        kw.pop("nargs", None)
+        kw.setdefault("default", False)
+        super().__init__(option_strings, dest, nargs=0, **kw)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        setattr(namespace, self.dest, True)
+        if not getattr(namespace, "_allow_outside_warned", False):
+            setattr(namespace, "_allow_outside_warned", True)
+            sys.stderr.write("aviso: --allow-outside está depreciado (alias); use --include-emitted\n")
 
 
 def _run_platforms(root):
@@ -108,7 +124,7 @@ def run_emit(args):
         return 3
     if outside and not args.allow_outside:
         sys.stderr.write(A.render_outside(outside) + "\n")
-        sys.stderr.write("nada foi emitido: %d escrita(s) FORA de .swarm/ exigem --allow-outside "
+        sys.stderr.write("nada foi emitido: %d escrita(s) FORA de .swarm/ exigem --include-emitted "
                          "(mostre a lista ao usuário antes)\n" % len(outside))
         return 3
     if stale:
@@ -152,7 +168,7 @@ def refresh_engine(root, allow_outside, out):
         res = install.install(root, platforms=adv, allow_outside=allow_outside)
     except install.OutsideRefused as e:
         sys.stderr.write(install.render_outside(e.steps) + "\n")
-        sys.stderr.write("nada foi emitido: %s; isso exige --allow-outside\n" % STALE_NOTE)
+        sys.stderr.write("nada foi emitido: %s; isso exige --include-emitted\n" % STALE_NOTE)
         return 3
     except hcore.StateError as e:
         sys.stderr.write("nada foi emitido: %s; o install falhou: %s\n" % (STALE_NOTE, e))
@@ -243,7 +259,8 @@ def _add_args(p, with_target):
     p.add_argument("--force", action="store_true",
                    help="sobrescreve arquivo humano no caminho de um artefato (com backup + diff)")
     p.add_argument("--json", action="store_true", help="saída JSON (validate)")
-    p.add_argument("--allow-outside", action="store_true",
+    p.add_argument("--allow-outside", action=DeprecatedAllowOutside, dest="allow_outside", help=argparse.SUPPRESS)  # alias depreciado
+    p.add_argument("--include-emitted", action="store_true", dest="allow_outside",
                    help="autoriza escrever FORA de .swarm/ (.claude/, .cursor/, .github/, AGENTS.md, CLAUDE.md…)")
     p.add_argument("--require-core", action="store_true", help="budget: falha se core.lines está vazio (specialize.4)")
     if with_target:

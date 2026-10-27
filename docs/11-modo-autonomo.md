@@ -7,16 +7,16 @@ você assina. Regra de ouro: **o modelo só executa tasks; o script decide**. O 
 
 ## O mandato
 
-Objetivo + critérios de aceite executáveis (`--criterio 'AC-n|texto|<teste ou comando>'`) + regressão (`--regressao`)
+Objetivo + critérios de aceite executáveis (`--criterion 'AC-n|texto|<teste ou comando>'`) + regressão (`--regression`)
 + nós do plano + orçamento. Na proposta, o motor recusa: critério já verde (não prova entrega), classe trivial ou
-`--nos` menor que 2 ("task avulsa"), spec ausente, mandato já aberto. O **orçamento é derivado do tamanho do plano**
-(despachos, tentativas, replanos, minutos) e só o humano o altera, na aprovação (`cs-auto approve --orcamento`) ou
-numa emenda (`cs-auto amend --orcamento`).
+`--nodes` menor que 2 ("task avulsa"), spec ausente, mandato já aberto. O **orçamento é derivado do tamanho do plano**
+(despachos, tentativas, replanos, minutos) e só o humano o altera, na aprovação (`cs-auto approve --budget`) ou
+numa emenda (`cs-auto amend --budget`).
 
 ## Fluxo
 
-1. `cs-auto propose` (`--feature FEA-nnn` ou `--sprint SPR-nnn`, `--spec`, `--objetivo`, `--nos`, `--criterio`,
-   `--regressao`, `--classe`, `--portao`, `--rigor lean|standard|paranoid`) imprime `MAN-nnn`.
+1. `cs-auto propose` (`--feature FEA-nnn` ou `--sprint SPR-nnn`, `--spec`, `--objective`, `--nodes`, `--criterion`,
+   `--regression`, `--class`, `--gate`, `--rigor lean|standard|paranoid`) imprime `MAN-nnn`.
 2. Humano: `cs-auto status` para ler, `/auto-approve` para assinar — no **terminal** dele, com a senha (ver
    "Senha e selo"). Aprovar assina o aceite, a regressão e o ponto seguro.
 3. Plano: o modelo monta com `cs-auto plan add-node` / `edit-node` / `reset` e entrega com `cs-auto plan submit`.
@@ -25,10 +25,10 @@ numa emenda (`cs-auto amend --orcamento`).
 4. Execução: `cs-auto tick` em laço (`/auto-tick`). Cada chamada retorna uma única ação; o modelo a executa e chama
    `tick` de novo. Verificar, aceitar e fechar task são trabalho do script, nunca do modelo. Cada task é verificada
    pelo próprio teste; o aceite da feature é medido só ao fechar cada onda.
-5. Apoio a `tick`: `cs-auto reflect <task> --texto … --evidencia …` (reflexão de task), `cs-auto orphan <task>`
+5. Apoio a `tick`: `cs-auto reflect <task> --text … --evidence …` (reflexão de task), `cs-auto orphan <task>`
    (subagente morreu: sem mudança no disco a task volta à fila; com mudança vai direto à verificação),
    `cs-auto final-review --by … --verdict …` (revisão final), `cs-auto spend --usd …` (custo registrado),
-   `cs-auto escalate --condicao …` (escalada com pacote de opções).
+   `cs-auto escalate --condition …` (escalada com pacote de opções).
 6. `/auto-report` (`cs-auto report`): critérios verdes, verificações com hash, itens devolvidos.
 
 ## Máquina de 12 estados
@@ -65,7 +65,7 @@ A aprovação exige a **senha do humano**, não só o `--by` e o guard (um agent
   **fora do repositório**: `~/.config/codebase-specialists/senha.json` (ou `$CS_SENHA_FILE`, que é só um caminho e é
   recusado se cair dentro do alvo), modo 0600, só com sais e o verificador PBKDF2-SHA256 (600000 iterações); a senha
   nunca é gravada. Trocar a senha pede a atual.
-- **`cs-auto approve --by <humano> [--orcamento …]`** pede a senha no terminal. Ela só é lida de `/dev/tty`, com a
+- **`cs-auto approve --by <humano> [--budget …]`** pede a senha no terminal. Ela só é lida de `/dev/tty`, com a
   stdin também em terminal: nenhum argumento, variável de ambiente ou stdin em pipe a fornece, e argumento extra no
   `approve` é recusado. Sem senha definida, sem terminal ou com a senha errada: exit ≠ 0, o mandato continua
   PROPOSED e nada é gravado. A senha não substitui o `--by` humano.
@@ -99,7 +99,7 @@ AWAITING_HUMAN apenas quando não sobra nenhum nó executável. As opções do `
 
 ## Pausa e retomada
 
-`cs-auto pause [--motivo …]` marca o que está em voo; `cs-auto resume` volta exatamente ao estado anterior
+`cs-auto pause [--reason …]` marca o que está em voo; `cs-auto resume` volta exatamente ao estado anterior
 (confere o carimbo). O PreCompact pausa um mandato em andamento sozinho (sem mandato, não faz nada). O tempo pausado
 não consome o orçamento de minutos.
 

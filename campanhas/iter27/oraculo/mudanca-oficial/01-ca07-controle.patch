@@ -1,0 +1,19 @@
+--- a/campanhas/iter27/oraculo/test_iter27.py	2026-10-19 22:05:57
++++ b/campanhas/iter27/oraculo/test_iter27.py	2026-10-20 20:48:42
+@@ -1597,12 +1597,13 @@
+         """calibração: a saída de hoje (sem o item) e a vazia reprovam; a saída boa conhecida (a de hoje + o item
+         com a forma do arquivo) passa; item com chave pt reprova."""
+         dry, s0, s1, real, (zone, path, disk), rel = _dry("task")
+-        self.assertTrue(dry_item_problems(dry, real, disk))
++        today = {k: v for k, v in dry.items() if k in CONTRACT}   # a saída da 0.14.0: só o contrato, sem o item
++        self.assertTrue(dry_item_problems(today, real, disk))
+         self.assertTrue(dry_item_problems({}, real, disk))
+-        good = dict(dry)
++        good = dict(today)
+         good["item"] = {k: v for k, v in disk.items() if k not in ("_generated_by", "status")}
+         self.assertEqual(dry_item_problems(good, real, disk), [])
+-        bad = dict(dry)
++        bad = dict(today)
+         bad["item"] = dict(good["item"])
+         bad["item"]["tipo"] = bad["item"].pop("type")
+         self.assertTrue(dry_item_problems(bad, real, disk))

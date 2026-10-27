@@ -42,7 +42,7 @@ O alvo tem **um** harness. `cs.py init` e `cs.py harness install` detectam outro
 `.swarm/instance.json` da fábrica v8, `scripts/harness/`, `.claude/kernel/`, hook em `.claude/settings.json` cujo
 comando não é `cs-guard.sh`) e saem com exit 3 sem escrever, imprimindo o plano de substituição. Não são sinais:
 `settings.json` só com `permissions`/`env`, o próprio harness em `.swarm/` (reinit idempotente) e o backup.
-Substituir: `cs.py init --platforms claude-code --replace-harness --allow-outside` — backup fiel (sha256) em
+Substituir: `cs.py init --platforms claude-code --replace-harness --include-emitted` — backup fiel (sha256) em
 `.swarm/backups/harness-anterior/<caminho original>` + manifesto, remoção do harness anterior (incluindo os blocos
 dele no `lefthook.yml` e no `Makefile`, preservando o resto), importação das invariantes BIZ-n do
 `DOMAIN_INVARIANTS.yaml` como fatos em `.swarm/facts/`. O legado desta própria skill não é "outro harness": o
@@ -462,7 +462,7 @@ adapters em `.swarm/harness/adapters/<plataforma>.md` com o protocolo E1 (`cs-st
 
 ## 10. O que é escrito fora de `.swarm/`
 
-Sempre com consentimento: `--dry-run` lista o bloco `outside`; sem `--allow-outside` nada é escrito fora
+Sempre com consentimento: `--dry-run` lista o bloco `outside`; sem `--include-emitted` nada é escrito fora
 (`emit` sai com exit 3).
 
 | Quem | Caminho | Tipo | Desliga com |

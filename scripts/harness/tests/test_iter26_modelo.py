@@ -50,7 +50,7 @@ class KindEpic(Base):
         e2 = out.split()[1]
         for e in (e1, e2):
             self.assertEqual(file_json(self.root, e)["kind"], "epic")
-            self.assertEqual(item(self.root, e)["kind"], "epico")      # em memória segue o histórico
+            self.assertEqual(item(self.root, e)["kind"], "epic")       # em memória: a forma en (iter27)
 
     def test_arquivo_antigo_kind_epico_e_lido_e_valida(self):
         e = new_id(self.root, "epic", "--title", "Fiscal da Ana", "--objetivo", "nota")

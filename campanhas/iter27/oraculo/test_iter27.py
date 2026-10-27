@@ -1457,13 +1457,12 @@ class TestCA05(unittest.TestCase):
         self._none(scan_skill(SKILL)["código (dicas/recusas)"], "string do código (dica/recusa)")
 
     def test_ca05_recusa_do_dor_cita_criterion(self):
-        """US sem critério e sem história (como/quero/para): a recusa do DoR estático (`new task`/`new story`) cita
-        --criterion e nenhuma flag pt."""
+        """US sem critério e sem história (como/quero/para): a recusa do DoR estático do `new task` cita --criterion e
+        nenhuma flag pt. (`new story` não tem DoR na criação na 0.14.0 — mudança oficial 02, D-51.)"""
         root, ids = fresh("ca05dor")
         base = ["--type", "US", "--title", "Sem criterio da Ana", "--allowed-path", "src/billing/q.py",
                 "--verify-cmd", VERIFY]
-        for args in (["new", "task"] + base + ["--agent", AGENT, "--sprint", ids["spr"]],
-                     ["new", "story"] + base + ["--agents", AGENT, "--feature", ids["fea"]]):
+        for args in (["new", "task"] + base + ["--agent", AGENT, "--sprint", ids["spr"]],):
             code, out, err = st(root, *args)
             txt = out + err
             self.assertNotEqual(code, 0, "%s de US sem critério deveria recusar (DoR): %s" % (args[1], txt))
@@ -1597,12 +1596,13 @@ class TestCA07(unittest.TestCase):
         """calibração: a saída de hoje (sem o item) e a vazia reprovam; a saída boa conhecida (a de hoje + o item
         com a forma do arquivo) passa; item com chave pt reprova."""
         dry, s0, s1, real, (zone, path, disk), rel = _dry("task")
-        self.assertTrue(dry_item_problems(dry, real, disk))
+        today = {k: v for k, v in dry.items() if k in CONTRACT}   # a saída da 0.14.0: só o contrato, sem o item
+        self.assertTrue(dry_item_problems(today, real, disk))
         self.assertTrue(dry_item_problems({}, real, disk))
-        good = dict(dry)
+        good = dict(today)
         good["item"] = {k: v for k, v in disk.items() if k not in ("_generated_by", "status")}
         self.assertEqual(dry_item_problems(good, real, disk), [])
-        bad = dict(dry)
+        bad = dict(today)
         bad["item"] = dict(good["item"])
         bad["item"]["tipo"] = bad["item"].pop("type")
         self.assertTrue(dry_item_problems(bad, real, disk))

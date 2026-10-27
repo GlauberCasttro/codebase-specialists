@@ -35,7 +35,7 @@ class Outside(Base):
         self.assertEqual(code, 3, out + err)
         self.assertIn("outside:", err)
         self.assertIn(".claude/agents/", err)
-        self.assertIn("--allow-outside", err)
+        self.assertIn("--include-emitted", err)
         self.assertEqual(outside_snap(), before)
         self.assertFalse(self.p(".swarm/emit/manifest.json5").exists())
 

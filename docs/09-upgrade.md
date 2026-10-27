@@ -37,17 +37,17 @@ harness estranho (esse é o caso de `cs.py init --replace-harness`, ver `02-harn
 
 ```
 python3 scripts/cs.py --target <repo> upgrade                          # PLANO: não escreve nada
-python3 scripts/cs.py --target <repo> upgrade --apply --allow-outside  # aplica
+python3 scripts/cs.py --target <repo> upgrade --apply --include-emitted  # aplica
 ```
 
 Pela skill: `/codebase-specialists upgrade` mostra o plano e pede OK antes do `--apply`.
 
 **Plano** (sem flags): versão do alvo × da skill, migrações no intervalo `(alvo, skill]`, ações consolidadas,
 o que muda dentro de `.swarm/` (dos `--dry-run` do `harness install` e do `emit`), o que fica **fora**
-de `.swarm/` (exige `--allow-outside`), o que é preservado, onde fica o backup e o comando seguinte.
+de `.swarm/` (exige `--include-emitted`), o que é preservado, onde fica o backup e o comando seguinte.
 
 **`--apply`**:
-1. recusa sem escrever nada (exit 3) se há escrita fora de `.swarm/` sem `--allow-outside`, ou se o
+1. recusa sem escrever nada (exit 3) se há escrita fora de `.swarm/` sem `--include-emitted`, ou se o
    `emit --dry-run` acusa conflito com conteúdo humano;
 2. backup em `.swarm/backups/upgrade-<de>-<para>/`: cópia de `.swarm/` (menos `backups/`) e das raízes
    fora que o harness/emit gerenciam (`.claude/`, `.cursor/`, `.codex/`, `.github/`, `AGENTS.md`, `CLAUDE.md`,
@@ -98,7 +98,7 @@ iteração 4 (`campanhas/iteration-4/ts-shop-setup-vague/with_skill/target`; out
 |---|---|
 | UPGRADE-1 | alvo na versão anterior → `--apply`: entrevista, roster (`team approved`), cartões, estágios intactos; histórico só com o intervalo |
 | UPGRADE-2 | board, `events.jsonl` (cadeia de hash válida) e memória byte a byte iguais |
-| UPGRADE-3 | plano sem `--apply` não muda nenhum byte da árvore (inclusive `.git`); `--apply` sem `--allow-outside` também não |
+| UPGRADE-3 | plano sem `--apply` não muda nenhum byte da árvore (inclusive `.git`); `--apply` sem `--include-emitted` também não |
 | UPGRADE-4 | migração que quebra artefato emitido → verificação falha, exit 1, árvore idêntica à de antes (fora `backups/`) |
 | UPGRADE-5 | `scan layers: [L2]` regrava só `architecture.json5`; demais fatos com o mesmo hash, índice com o mesmo conteúdo |
 | UPGRADE-6 | alvo legado → `--apply` sem reabrir entrevista nem roster; `upgrade_history[0].legacy = true` |
@@ -297,12 +297,39 @@ A entrada `to: "0.14.0"` do catálogo declara `harness` e `emit`. O que ela faz:
 
 - reinstala o motor do harness no alvo e reemite os artefatos: os textos emitidos passam a citar só as flags em
   inglês (`--type`, `--as-a`, `--i-want`, `--so-that`, `--reason`, `--failing-test`) e `new epic`;
-- os aliases em português (`--tipo`, `--como`, `--quero`, `--para`, `--motivo`, `--reproducao`, `new epico`)
-  seguem funcionando, depreciados, com aviso;
+- os aliases em português seguem funcionando, depreciados, com aviso (tabela abaixo);
 - o épico novo grava `kind: "epic"`; o valor `"epico"` dos itens antigos segue lido;
 - `repro_steps` fica separado de `failing_test`; a rejeição e o gate gravam histórico por tentativa
   (`rejections`, `gate_history`); os tokens por despacho vão em `delegation.usage` (`NOT_RUN` ou `ERROR` quando
   não medidos);
 - `cs-state verify` não acusa o caderno regravado pelo harness; saída do `close` orienta `git add .swarm` e o orquestrador emitido, `git add -A .swarm`;
 - campos mortos dos itens antigos são tolerados sem migração: o upgrade NÃO regrava nenhum item;
+- não refaz entrevista, roster, cartões, memória nem board.
+
+| Alias em português (depreciado) | Nome em inglês |
+|---|---|
+| `--tipo` | `--type` |
+| `--como` | `--as-a` |
+| `--quero` | `--i-want` |
+| `--para` | `--so-that` |
+| `--motivo` | `--reason` |
+| `--reproducao` | `--failing-test` |
+| `new epico` | `new epic` |
+
+## Migração 0.15.0: CLI e motor inteiros em inglês
+
+A entrada `to: "0.15.0"` do catálogo declara `harness`, `item-status` e `emit`, nessa ordem. O que ela faz:
+
+- reinstala o motor do harness no alvo (os aliases em português seguem aceitos, com aviso) e reemite os artefatos
+  com os textos citando só os nomes em inglês;
+- regrava os itens existentes com o `kind` do épico normalizado de `"epico"` para `"epic"` (`cs-state migrate
+  item-status`: só regrava o arquivo cujo texto difere, não anexa evento, não muda outro campo, idempotente);
+- `.swarm/events.jsonl` não é reescrito: segue byte a byte igual;
+- a escrita fora de `.swarm/` (os artefatos emitidos) exige `--include-emitted`; `--allow-outside` segue aceito como
+  alias depreciado, com aviso:
+
+```
+python3 scripts/cs.py --target <repo> upgrade --apply --include-emitted
+```
+
 - não refaz entrevista, roster, cartões, memória nem board.

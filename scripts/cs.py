@@ -61,6 +61,22 @@ def build_parser():
     return parser
 
 
+class DeprecatedAllowOutside(argparse.Action):
+    """`--allow-outside`: alias depreciado de `--include-emitted` (mesmo dest). Seta o dest e avisa no stderr UMA vez
+    por chamada, qualquer que seja a grafia aceita pelo argparse (inclusive abreviada) e mesmo repetido."""
+
+    def __init__(self, option_strings, dest, **kw):
+        kw.pop("nargs", None)
+        kw.setdefault("default", False)
+        super().__init__(option_strings, dest, nargs=0, **kw)
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        setattr(namespace, self.dest, True)
+        if not getattr(namespace, "_allow_outside_warned", False):
+            setattr(namespace, "_allow_outside_warned", True)
+            sys.stderr.write("aviso: --allow-outside está depreciado (alias); use --include-emitted\n")
+
+
 def _subparser(sub, *names):
     """Subparser aninhado por nome (ex.: ("harness", "install")) ou None."""
     sp = sub.choices.get(names[0]) if sub is not None else None
@@ -83,10 +99,13 @@ def _add_replace_flags(sub):
         if "--replace-harness" not in opts:
             sp.add_argument("--replace-harness", action="store_true",
                             help="substitui OUTRO harness detectado no alvo (backup fiel em "
-                                 ".swarm/backups/harness-anterior/; exige --allow-outside)")
-        if "--allow-outside" not in opts:
-            sp.add_argument("--allow-outside", action="store_true",
+                                 ".swarm/backups/harness-anterior/; exige --include-emitted)")
+        if "--include-emitted" not in opts:
+            sp.add_argument("--include-emitted", action="store_true", dest="allow_outside",
                             help="autoriza escrita fora de .swarm/ (exigido por --replace-harness)")
+        if "--allow-outside" not in opts:
+            sp.add_argument("--allow-outside", action=DeprecatedAllowOutside, dest="allow_outside",
+                            help=argparse.SUPPRESS)  # alias depreciado de --include-emitted (avisa no parser)
 
 
 def _harness_gate(args):

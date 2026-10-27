@@ -75,7 +75,7 @@ Um outcome (ACCEPTED/REJECTED por verify + review) treina **somente** se a proce
 `trainable_procedencia`: `declarada-no-despacho` (o hook `pre-agent` gravou o `model` do despacho) ou `medida`
 (o hook `SubagentStop` leu o modelo real da transcrição). Sem procedência → registra (`trains: false`), não
 treina. Abstenção não penaliza o tier. Correção de uma linha errada: `cs-route anular --at <timestamp>
---motivo "…"` — nunca apaga linha.
+--reason "…"` — nunca apaga linha.
 
 ## 5. Como declarar `model` no despacho
 
@@ -114,8 +114,8 @@ piso configurado em `.swarm/routing.json5` (`floors.<agente>`, `agents.<agente>.
 
 | Comando | Faz |
 |---|---|
-| `cs-route outcome <id> [--success] [--procedencia declarada-no-despacho\|medida]` | registra outcome manual (sem procedência treinável, não treina) |
-| `cs-route anular --at <timestamp> --motivo "…"` | anula uma linha do ledger (append de `anulacao`) |
+| `cs-route outcome <id> [--success] [--provenance declarada-no-despacho\|medida]` | registra outcome manual (sem procedência treinável, não treina) |
+| `cs-route anular --at <timestamp> --reason "…"` | anula uma linha do ledger (append de `anulacao`) |
 | `cs-route stats` | distribuição de recomendações, taxa de sucesso por faixa×tier, amostras, outcomes não treinados, custo estimado evitado vs. sempre-topo, priors |
 
 ## 7. Gate G14

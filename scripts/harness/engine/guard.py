@@ -86,7 +86,7 @@ def dispatched_for(board, agent_type):
     return out
 
 
-MIN_TASK_HINT = "cs-state new task --type FIX --avulsa"
+MIN_TASK_HINT = "cs-state new task --type FIX --standalone"
 
 
 def task_hint(board, rel, agent=None):
@@ -96,7 +96,7 @@ def task_hint(board, rel, agent=None):
     if flying:
         return "task em andamento: %s (despache pela ferramenta Agent; cs-state board)" % ", ".join(flying[:3])
     return ("sem task em andamento — crie a mínima: %s --agent %s --title '<o que muda>' --allowed-path %s "
-            "--verify-cmd '<prova>' --teste <test-id>; depois cs-state start <id>" % (MIN_TASK_HINT, agent or "<agente>", rel))
+            "--verify-cmd '<prova>' --proving-test <test-id>; depois cs-state start <id>" % (MIN_TASK_HINT, agent or "<agente>", rel))
 
 
 # ================================================================ caderno do agente (DEC-1, iter21)
