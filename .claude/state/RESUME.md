@@ -1,10 +1,10 @@
 <!-- resume-stamp
-FEATURES: iter28
+FEATURES: —
 BRANCH: release/desenv-mac
-HEAD: 3c67a3b
-PRODUTO: 143d37cd45f7595f206bec482ec377f6981ab8e6
-ESTADO: d11ba31812d75a3ae07ad99628d8132f3f48c07c
-GATE: VERDE
+HEAD: a97ee91
+PRODUTO: 3fcdf016c97ac92b488df42df17d5943026aea71
+ESTADO: a233e09efcf542ed5bc71bf2586f539b4b269f88
+GATE: —
 -->
 
 <!-- carimbo:inicio (gerado por tools/carimbo.sh --write; não edite à mão) -->
@@ -20,38 +20,36 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado: nada em execução — iter28 10/10 (modo autônomo, founder 2026-10-28), aguardando o aceite do founder;
-  depois, /fechar-feature. Campanha iter28 aprovada pelo founder no script local, oráculo e72dedcf2476.
-- NÃO autorizado: push; portar/commitar antes do aceite; publicar o pacote (B-08); rodar o script de aprovação ou
-  pedir a senha; mudar oráculo congelado fora de mudança oficial decidida pelo founder; rodar o portão dentro de
-  subagente (B-70); editar `.claude/CLAUDE.md` direto; amend de commit publicado; arquivo fora de Arquivos permitidos.
-- Aguardando decisão: (1) o ACEITE da iter28 — "sim" (→ /fechar-feature, 3 MENOR viram BACKLOG) ou "corrigir antes"
-  (reabre a 03 para os MENOR 1–2, novo portão ~1 h e nova revisão); pacote apresentado em 2026-10-29. (2) BACKLOG pré-existentes achados pelo oraculista (`plan` de task fechada sai 0 e a tira do archive,
-  `tree.py:1348-1352`; `reopen` com mensagem "pai fechado" enganosa, `tree.py:1258`) — candidatos, não adicionados.
+- Autorizado: nada em execução — IDLE. A iter28 (0.16.0) foi aceita pelo founder ("sim", 2026-10-29), fechada,
+  commitada e instalada. Próximo passo é do founder: escolher a próxima feature.
+- NÃO autorizado: push (10+ commits à frente do `origin`; é do founder); publicar o pacote (B-08); abrir feature sem a
+  escolha do founder; rodar o script de aprovação ou pedir a senha; editar `.claude/CLAUDE.md` direto; amend de commit
+  publicado; apagar `local/work/iter27|iter28` sem o founder pedir.
+- Aguardando decisão: a próxima feature. Candidatas P1 que dependem do founder: B-76 (+ B-77(a)) — `.swarm/state/` do
+  alvo em arquivos-chave JSON; B-80 (+ B-81) — lixo de criação e crescimento sem limite no alvo. Harness: B-17 (4ª
+  ocorrência — campanha chega ao fechamento parada no intake) e B-86(a) (`campanha.py fechar` sem `--grading`).
 
 ## Onde paramos
-- iter28 (B-79 + B-83, 0.16.0) 10/10 DONE/PASS em 2026-10-29, AGUARDANDO O ACEITE DO FOUNDER (gate aceite_humano).
-- Portão `local/portao-iter28/portao.out` VERDE·FIM: 17 suítes e 13 oráculos inteiros × 2 Pythons (iter28 48/48;
-  HEAD 27 FAIL); D-35 iter10/iter15 NOVAS 0; oracle verify intacto (iter28, iter26). QA sonnet ACCEPT; REVIEW opus
-  APPROVED com 3 MENOR (dica contraditória close × "inicie cada task" em story planejada com tasks descartadas; dica do
-  plan omite close/park da feature ativa; validate do alvo 0.15.0 antes do item-status diz "edição à mão?").
-- D-57: mudança oficial 02 do oráculo iter26 (recongelado 2f3edd5eb35b) — entra em commit à parte no fechamento.
-- Cópia `local/work/iter28/` com os 22 arquivos testados (lista em `local/portao-iter28/arquivos.txt`).
+- iter28 entregue em 2026-10-29: `53a1034` (feature, 0.16.0), `bfa17b8` (oráculo iter26, mudança oficial 02, D-57),
+  `a97ee91` (campanhas/README: iter28 GO). Campanha concluída (frase conferida pelo founder). Archive
+  `archive/iter28/iter28.md`; LAST_DELIVERY → iter28; IDLE.
+- `/install`: 0.16.0 instalada (link `~/.claude/skills/codebase-specialists` → `dist/codebase-specialists`, origem
+  a97ee91), `--check` em dia.
+- BACKLOG: B-79 e B-83 feitos; novos B-87 (3 MENOR do aceite) e B-88 (2 achados pré-existentes do oraculista);
+  B-17, B-84 e B-86 atualizados. PORTE-WINDOWS com a seção 0.16.0.
 
 ## Próximos passos
-1. Founder: aceite ("sim") ou pedir correção dos MENOR antes de fechar.
-2. `/fechar-feature`: portar.sh → gate → campanha.py fechar (o founder roda a frase conferir) → archive → LAST_DELIVERY
-   → IDLE → commit SÓ da feature (+ commit à parte do oráculo iter26 e da linha do campanhas/README); PORTE-WINDOWS
-   0.16.0; /install.
-3. Candidatos ao BACKLOG: os 3 MENOR da REVIEW, `plan` de task fechada (tree.py, pré-existente), `reopen` com mensagem
-   "pai fechado" enganosa, caixas de --help defasadas no docs/06 (B-84).
+1. Founder: escolher a próxima feature (topo do BACKLOG) → `/criar-feature`.
+2. Founder, quando quiser: `git push` da `release/desenv-mac`.
+3. Opcional: apagar `local/work/iter27`, `local/work/iter28`, `local/tech-lead/iter27|iter28`, `local/fechar-iter27`.
 
 ## Estado do ambiente
-- Git: `release/desenv-mac` @ 3c67a3b, 7 à frente do `origin` (push é do founder). Sujos: só estado, campanhas
-  (iter28 nova; iter26 mudança oficial 02) e `.vscode/` (não é do harness). Produto vivo intacto (tudo na cópia).
-- local/: `local/work/iter28/` (cópia), `local/tech-lead/iter28/`, o script local da iter28 (já rodado), iter27
-  (`local/work/iter27/`, `local/tech-lead/iter27/`, `local/fechar-iter27/`) apagável quando o founder quiser.
+- Git: `release/desenv-mac` @ a97ee91 (+ commit de estado deste save). Fora dos commits: só `.vscode/` (não é do
+  harness).
+- local/: cópias `local/work/iter27|iter28`, `local/tech-lead/iter27|iter28`, `local/fechar-iter27|iter28`,
+  `local/portao-iter28/` (VERDE) — apagáveis quando o founder quiser. Ledgers das campanhas em
+  `campanhas/*/.auto-correcao/` são locais.
 
 ## Ponteiros
-- features/iter28/ (FEATURE, TASKS, HISTORICO) · DECISIONS D-55..D-57 · campanhas/iter28/oraculo ·
-  campanhas/iter26/oraculo/mudanca-oficial/ · archive/iter27/iter27.md
+- archive/iter28/iter28.md · LAST_DELIVERY.md · DECISIONS D-55..D-57 · BACKLOG B-87, B-88, B-17, B-86 ·
+  PORTE-WINDOWS 0.16.0 · local/fechar-iter28/ (relatório, notas, montar.py, etapas.py)

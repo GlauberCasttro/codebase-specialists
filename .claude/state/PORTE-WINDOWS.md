@@ -161,6 +161,22 @@ escritas e `core.autocrlf` no alvo, senão a `item-status` regrava todos os iten
 `stderr.write` com acentos (console cp1252 — conferir `PYTHONIOENCODING`); o plano do upgrade cita
 `.swarm/events.jsonl` com `/`; os testes novos extraem o id com `criado (\S+) em` da saída do `new`.
 
+## 0.16.0 — iter28 · commit `53a1034` (+ oráculo `bfa17b8`) (2026-10-29) · B-79, B-83
+
+Rollup da story composta (TODO até a 1ª task iniciar, ACTIVE depois; feature/sprint/épico seguem ACTIVE; sem código de
+status novo); o `next` sugere `close` de story/feature/sprint/épico prontos (`ready_to_close`); o `plan` de story numa
+sprint deixa de ser beco (`planned_step` citado pelo `next` e pela recusa do `start`); os 15 comandos de nível do board
+plano num alvo em árvore recusam apontando o comando da árvore (`LEGACY_LEVEL_TO_TREE`, RC 1); `tree_transitions` na
+`machines.json5` (24 + 11) com teste de guardas por `ast`/`tokenize`; `new story` com DoR (`dor_us`); migração 0.16.0
+(harness, item-status, emit) regrava o status das stories.
+Arquivos para cherry-pick (22): lista em `.claude/state/archive/iter28/iter28.md` (seção Arquivos da feature).
+Riscos Windows: a `item-status` regrava o arquivo da story quando o status derivado muda — gravar com `\n` (conferir
+`newline` e `core.autocrlf`, senão todos os itens parecem divergentes no `validate --strict`); `test_iter28_rollup.py`
+monta o caminho do item com `"/"` (`tree_root(root) + "/" + it["path"]`) e os testes casam ids com `sid + "/"` (id da
+task, não caminho — ok); `test_iter28_transicoes.py` lê `tree.py` com `encoding="utf-8"` e tokeniza linhas unidas por
+`"\n"` (CRLF no checkout muda o texto do segmento, não o token — conferir); `aceite.ok` aberto sem `encoding`; as dicas
+e recusas novas têm acentos e crases (console cp1252 — `PYTHONIOENCODING`).
+
 ## Pendentes no BACKLOG que também afetarão o Windows
 
 B-19 (descarte de task não iniciada), B-21 (chaves do mandato em inglês), B-25, B-26, B-27, B-28 (`cs-state add` →
