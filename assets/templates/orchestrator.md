@@ -60,7 +60,7 @@ Recusa com "suba a classe" (task avulsa em >1 território/agente, invariante ou 
 
 Feature e risco entram pela hierarquia Épico → Feature → Sprint → Story (US, Bug ou Fix), criada com
 `.swarm/bin/cs-state new epic|feature|story|sprint|task` (planeja com `cs-state plan <id> --sprint <SPR-n>`; retira o que não começou com `cs-state drop <id> --reason "..."`); `.swarm/bin/cs-state board` mostra a árvore. Depois de cada `cs-state close`, rode `git add -A .swarm` (o estado da árvore mora em `.swarm/` e precisa entrar no commit junto com o código). Toda delegação
-desse fluxo pertence a uma Story. DoR e DoD são verificados pelo script; se ele recusar, a mensagem diz o que falta.
+desse fluxo pertence a uma Story. DoR e DoD são verificados pelo script; se ele recusar, a mensagem diz o que falta. O status da story composta vem das tasks: `TODO` ("a fazer") até uma task iniciar ou fechar, depois `ACTIVE` ("ativo"). `cs-state plan <story> --sprint <SPR>` só vincula por referência; com a feature no backlog, o passo real é `.swarm/bin/cs-state move <FEA> --to <SPR>` e `.swarm/bin/cs-state start <FEA>` (sprint ainda no backlog: antes `cs-state start <SPR>`); `cs-state next` sugere `cs-state close <id> --summary "entregue"` ao que não tem filho aberto; `new story --type US` sem critério ou sem `--as-a/--i-want/--so-that` recusa.
 
 ## Um brief canônico (schema completo: `brief-schema.json5` da skill)
 

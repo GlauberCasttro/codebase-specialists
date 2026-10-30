@@ -22,7 +22,7 @@
 // Nunca refeito num upgrade (salvo migração explícita): entrevista, roster aprovado, cartões aprovados,
 // memória de lições, board/eventos.
 {
- version: "0.15.0",
+ version: "0.16.0",
  migrations: [
   {
    to: "0.5.0",
@@ -140,6 +140,15 @@
   {
    to: "0.15.0",
    why: "CLI e motor inteiros em inglês (campanha-iter27): as flags em português da CLI do estado viram aliases depreciados com aviso e os textos emitidos citam só os nomes em inglês (`--type`, `--as-a`, `--i-want`, `--so-that`, `--reason`, `--failing-test`, `new epic`); o motor guarda o `kind` do épico em `epic` e `--include-emitted` substitui `--allow-outside`. Reinstala o motor, regrava os itens existentes com o `kind` normalizado (`cs-state migrate item-status`: só regrava o arquivo cujo texto difere, não anexa evento, idempotente) e reemite os artefatos em inglês. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
+    {kind: "item-status"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.16.0",
+   why: "status da story pelo rollup e plan de story sem beco (campanha-iter28): a story composta passa a gravar TODO enquanto nenhuma task foi iniciada ou fechada e ACTIVE quando alguma foi (feature, sprint e épico seguem ACTIVE); `next` sugere `close` de story, feature, sprint e épico prontos; o plan de story aponta `move <FEA> --to <SPR>` e `start <FEA>`; `new story --type US` traz o DoR da história; os comandos de nível do board plano recusam num alvo em árvore e apontam o da árvore; `machines.json5` declara `tree_transitions`. Reinstala o motor, regrava os itens cujo `status` difere pela regra nova (`cs-state migrate item-status`: só regrava o arquivo cujo texto difere, não anexa evento, idempotente) e reemite os artefatos com os textos novos. `.swarm/events.jsonl` não é reescrito. Rode o upgrade antes de `validate --strict`: com o motor novo, uma story composta gravada ACTIVE sem task iniciada aparece como status divergente até o `item-status` rodar. Sem refazer entrevista, roster, cartões, memória nem board",
    actions: [
     {kind: "harness"},
     {kind: "item-status"},

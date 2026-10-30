@@ -1,10 +1,10 @@
 <!-- resume-stamp
-FEATURES: —
+FEATURES: iter28
 BRANCH: release/desenv-mac
-HEAD: 65a4598
+HEAD: 3c67a3b
 PRODUTO: 143d37cd45f7595f206bec482ec377f6981ab8e6
-ESTADO: ec1a83f3bc58dfcbb527fb9b2351db851c758d8a
-GATE: —
+ESTADO: d11ba31812d75a3ae07ad99628d8132f3f48c07c
+GATE: VERDE
 -->
 
 <!-- carimbo:inicio (gerado por tools/carimbo.sh --write; não edite à mão) -->
@@ -20,39 +20,38 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado: nada em execução. A iter27 foi aceita pelo founder ("sim", 2026-10-27), fechada e instalada (0.15.0).
-  A próxima feature (iter28: B-79 + B-83, D-48) só abre por `/criar-feature`, com as aprovações E1–E5 do founder.
-- NÃO autorizado: abrir a iter28 ou qualquer feature sem o founder; implementar B-79..B-86 fora de feature; push;
-  publicar o pacote (B-08); rodar o script de aprovação ou pedir a senha; mudar oráculo congelado fora de mudança
-  oficial; `claude -p` sem confirmar custo (D-09); rodar o portão dentro de subagente (B-70); editar
-  `.claude/CLAUDE.md` direto (o autor muda pelo B-82); amend de commit publicado.
-- Aguardando decisão: (1) abrir a iter28 (B-79 P0 + B-83); (2) destino do B-80 (lixo/retenção no alvo) e do B-76;
-  (3) quando corrigir as ressalvas MENOR da iter27 (B-85) e o harness do fechamento (B-86).
+- Autorizado: nada em execução — iter28 10/10 (modo autônomo, founder 2026-10-28), aguardando o aceite do founder;
+  depois, /fechar-feature. Campanha iter28 aprovada pelo founder no script local, oráculo e72dedcf2476.
+- NÃO autorizado: push; portar/commitar antes do aceite; publicar o pacote (B-08); rodar o script de aprovação ou
+  pedir a senha; mudar oráculo congelado fora de mudança oficial decidida pelo founder; rodar o portão dentro de
+  subagente (B-70); editar `.claude/CLAUDE.md` direto; amend de commit publicado; arquivo fora de Arquivos permitidos.
+- Aguardando decisão: (1) o ACEITE da iter28 — "sim" (→ /fechar-feature, 3 MENOR viram BACKLOG) ou "corrigir antes"
+  (reabre a 03 para os MENOR 1–2, novo portão ~1 h e nova revisão); pacote apresentado em 2026-10-29. (2) BACKLOG pré-existentes achados pelo oraculista (`plan` de task fechada sai 0 e a tira do archive,
+  `tree.py:1348-1352`; `reopen` com mensagem "pai fechado" enganosa, `tree.py:1258`) — candidatos, não adicionados.
 
 ## Onde paramos
-- iter27 ENTREGUE em 2026-10-27: `362f3c7` (0.15.0, 63 arquivos) + mudanças oficiais dos oráculos em commits à
-  parte (`eb78812` iter10 D-52, `92bf0fc` iter19, `f54dcc9` iter25, `f5b2e51` iter26 — D-53). Portão VERDE nos 2
-  Pythons (12 oráculos; iter27 84/84, base 22/84); D-35 NOVAS 0; QA ACCEPT; REVIEW opus APPROVED (3 MENOR → B-85).
-  Campanha iter27 fechada com GO, depois da conferência do founder. Archive em `archive/iter27/iter27.md`. Instalado.
-- No fechamento: `test_iter19_estado.py` saiu dos Arquivos permitidos da 03 (permitido e não alterado; o
-  conferir-commit recusava); o `campanha.py fechar` apagava a nota de qualidade, e a remedição/decisão foram feitas
-  direto no motor (B-86).
-- Estado IDLE, 0 features ativas.
+- iter28 (B-79 + B-83, 0.16.0) 10/10 DONE/PASS em 2026-10-29, AGUARDANDO O ACEITE DO FOUNDER (gate aceite_humano).
+- Portão `local/portao-iter28/portao.out` VERDE·FIM: 17 suítes e 13 oráculos inteiros × 2 Pythons (iter28 48/48;
+  HEAD 27 FAIL); D-35 iter10/iter15 NOVAS 0; oracle verify intacto (iter28, iter26). QA sonnet ACCEPT; REVIEW opus
+  APPROVED com 3 MENOR (dica contraditória close × "inicie cada task" em story planejada com tasks descartadas; dica do
+  plan omite close/park da feature ativa; validate do alvo 0.15.0 antes do item-status diz "edição à mão?").
+- D-57: mudança oficial 02 do oráculo iter26 (recongelado 2f3edd5eb35b) — entra em commit à parte no fechamento.
+- Cópia `local/work/iter28/` com os 22 arquivos testados (lista em `local/portao-iter28/arquivos.txt`).
 
 ## Próximos passos
-1. Perguntar ao founder se abre a iter28 (`/criar-feature`, B-79 + B-83; prova antiga em `local/b79-prova/`).
-2. Alternativas no BACKLOG: B-86 (harness do fechamento), B-85 (MENOR da iter27), B-80/B-76 (cobaia .NET).
-3. Avisar a cobaia .NET da 0.15.0 (upgrade com `--include-emitted`) quando o founder quiser medir uso real.
+1. Founder: aceite ("sim") ou pedir correção dos MENOR antes de fechar.
+2. `/fechar-feature`: portar.sh → gate → campanha.py fechar (o founder roda a frase conferir) → archive → LAST_DELIVERY
+   → IDLE → commit SÓ da feature (+ commit à parte do oráculo iter26 e da linha do campanhas/README); PORTE-WINDOWS
+   0.16.0; /install.
+3. Candidatos ao BACKLOG: os 3 MENOR da REVIEW, `plan` de task fechada (tree.py, pré-existente), `reopen` com mensagem
+   "pai fechado" enganosa, caixas de --help defasadas no docs/06 (B-84).
 
 ## Estado do ambiente
-- Git: `release/desenv-mac` ahead 5 do `origin` e não está mais atrás (a divergência da sessão de 2026-10-19 não
-  aparece mais no `git status`). Push é do founder. Autor = `user.email` global (D-49).
-- Fora do commit do estado: `.vscode/` (não é do harness; intacto); `campanhas/README.md` (linha da iter27 → GO
-  `362f3c7`) em commit à parte.
-- local/: `local/work/iter27/` e `local/portao-iter27/` (cópia e portão da 0.15.0), `local/tech-lead/iter27/`
-  (evidências), `local/fechar-iter27/` (notas, relatório, gradings, mensagens), o script local de aprovação da iter27,
-  `local/frente-lixo-alvo/`, `local/b79-prova/`. Os da iter27 podem ser apagados quando o founder quiser.
+- Git: `release/desenv-mac` @ 3c67a3b, 7 à frente do `origin` (push é do founder). Sujos: só estado, campanhas
+  (iter28 nova; iter26 mudança oficial 02) e `.vscode/` (não é do harness). Produto vivo intacto (tudo na cópia).
+- local/: `local/work/iter28/` (cópia), `local/tech-lead/iter28/`, o script local da iter28 (já rodado), iter27
+  (`local/work/iter27/`, `local/tech-lead/iter27/`, `local/fechar-iter27/`) apagável quando o founder quiser.
 
 ## Ponteiros
-- archive/iter27/iter27.md · LAST_DELIVERY.md · BACKLOG B-76..B-86 (B-79 P0) · DECISIONS D-50..D-54 ·
-  PORTE-WINDOWS.md (0.15.0) · campanhas/README.md
+- features/iter28/ (FEATURE, TASKS, HISTORICO) · DECISIONS D-55..D-57 · campanhas/iter28/oraculo ·
+  campanhas/iter26/oraculo/mudanca-oficial/ · archive/iter27/iter27.md

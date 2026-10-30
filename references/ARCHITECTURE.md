@@ -352,7 +352,7 @@ Regras:
 - Story REJECTED volta ao BACKLOG com os achados; reabrir story DONE exige BUG novo, nunca editar a antiga.
 - Sprint fecha mesmo com stories não entregues — elas voltam ao backlog com motivo (sem "quase pronto").
 - `cs-state board` mostra a árvore com rollup (% DONE por nível, bloqueios, orçamento gasto).
-- O PO cria épicos/features/stories por `cs-state new epic|sprint|feature|story|task` (`--type US|BUG|FIX|CHORE`) e `cs-state plan <story|task> --sprint SPR-nnn` (nunca editando o JSON).
+- O PO cria épicos/features/stories por `cs-state new epic|sprint|feature|story|task` (`--type US|BUG|FIX|CHORE`) e `cs-state plan <story|task> --sprint SPR-nnn` (nunca editando o JSON). O plan da story só vincula por referência; com a feature no backlog o caminho é `cs-state move FEA-nnn --to SPR-nnn` e `cs-state start FEA-nnn`. O status da story composta em `state/` vem das tasks (`TODO` até uma iniciar ou fechar, depois `ACTIVE`).
 - Modo autônomo: mandato por **Feature** (ou Story); o loop percorre as stories da feature sprint a sprint.
 
 Gate **G12 processo**: DoR e DoD recusam com mensagem acionável quando faltam; Bug sem teste que falha

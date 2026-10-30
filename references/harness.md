@@ -107,13 +107,13 @@ cs-state new feature --title --accept-cmd <cmd> (--sprint SPR-n | --backlog)
 cs-state new story --type US|BUG|FIX|CHORE --feature F --agents A… --title [--as-a --i-want --so-that --criterion 'AC-1|Dado…Quando…Então…|<test>']
                    [--repro … --failing-test <test>] [--fixes BUG-n --proving-test <test>] [--reason …] [--allowed-path P… --verify-cmd C]
 cs-state new task --type … --agent A --title … (--story S | --standalone | --backlog) [--feature F --sprint SPR-n]   (mesmos campos da story)
-cs-state plan <story|task> --sprint SPR-n [--dry-run]         (move para a sprint; uma chamada por item)
+cs-state plan <story|task> --sprint SPR-n [--dry-run]         (vínculo por referência, não move a story; uma chamada por item)
 cs-state add task --story S --agent A --title --goal --allowed-path P… [--protected-path] --verify-cmd C --ac 'AC-1|crit|verified_by'…
                   --ref arq:linha… --out '…' [--in] [--wave --depends-on --class --hot-path --security-gate --type BE… --from brief.json5] [--ready]
 cs-state add task --quick --agent A --title '…' --allowed-path P… --verify-cmd C [--ac … --goal … --ref … --out … --work-type us|bug|fix]
 cs-state ask <agente> '<pergunta>' [--paths '<glob>'…]        (imprime Agent(... description='ASK-n: …'))
 cs-state consult cancel --id ASK-n --reason '…'
-cs-state epic|feature|story <transição> --id X [--reason]      (activate/done/drop | ready/start/done/drop | ready/start/review/done/reject/requeue)
+cs-state epic|feature|story <transição> --id X [--reason]      (activate/done/drop | ready/start/done/drop | ready/start/review/done/reject/requeue; só alvo plano: em árvore recusa e aponta o comando da árvore)
 cs-state sprint start|review|close [--id] [--reason]   (sprint plan só no modo legado; em árvore: new sprint + plan)
 cs-state session start --request '…' [--mode] | triage --class C --why '…' [--assume] | confirm --note | answer | plan | execute
                  | replan | verify | review --by G --verdict V --findings | report | close | status
@@ -134,6 +134,16 @@ make next|board|new-epic|new-sprint|new-feature|new-story|new-task|plan|…|brie
 cs.py harness install [--platforms cursor,copilot,codex --git-hook --no-settings --no-makefile --dry-run --include-emitted] | selftest [--drift] | validate | status
 cs.py memory <args do cs-mem>
 ```
+Caminho da story planejada: `plan <story> --sprint SPR-n` só vincula por referência. Com a feature no backlog, o passo real
+é `cs-state move FEA-nnn --to SPR-nnn` e depois `cs-state start FEA-nnn` (se a SPR ainda está no backlog, antes
+`cs-state start SPR-nnn`); com a feature em outra sprint o motor aponta o conflito (replanejar a story ou mover a
+feature). `cs-state next` sugere `cs-state close <id> --summary "entregue"` para story, feature, sprint ou épico sem filho
+aberto. `new story --type US` sem critério ou sem `--as-a/--i-want/--so-that` recusa (exit 1, nada criado).
+
+- Status da story composta em `state/`: vem das tasks dela — `TODO` ("a fazer") sem task iniciada nem fechada; `ACTIVE`
+  ("ativo") com ao menos uma task iniciada (M2) ou fechada. Em `backlog/` segue `BACKLOG`; em `archive/`, `DONE`/`DROPPED`.
+  Feature, sprint e épico seguem `ACTIVE` em `state/`. A story simples (um agente) é uma task.
+
 Flags globais/extras: `cs-state --actor <agente>` (simula o ator do payload em testes), `cs-mem check --no-run`
 (lista sem executar checks), `cs-mem consolidate --task T`, `cs.py harness install --path-env` (desligado
 por padrão: o `env` do settings só vale após trust do workspace — templates chamam `.swarm/bin/cs-*`

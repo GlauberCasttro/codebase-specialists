@@ -586,6 +586,11 @@ def new_story(tv, spec):
             raise Refused("agente %r não existe em team.json" % a)
     feat = _parent_folder(tv, spec.get("feature"), ("feature",))
     title = spec.get("title") or ""
+    if tipo == "US":  # DoR da história (B-83 c): recusa antes de criar qualquer coisa
+        P = dor_us(task_fields(dict(spec, type=tipo, agent=agents[0])))
+        if P:
+            raise Refused(["story não criada — DoR da história incompleto:"] + P,
+                          hint="complete os campos no cs-state new story (nada foi criado)")
     if len(agents) == 1:
         s = dict(spec)
         s["agent"] = agents[0]
@@ -609,15 +614,22 @@ def new_story(tv, spec):
 
 
 # ================================================================ DoR (check e start usam a MESMA regra)
+def dor_us(it):
+    """Parte US do DoR (critério de aceite + história); usada pelo task_dor e pelo `new story`."""
+    P = []
+    if not it.get("acceptance_criteria"):
+        P.append("US sem critério de aceite: --criterion 'AC-n|Dado … Quando … Então …|<test-id>'")
+    for k, flag in (("as_a", "--as-a"), ("i_want", "--i-want"), ("so_that", "--so-that")):
+        if not it.get(k):
+            P.append("US sem %s (história: como/quero/para)" % flag)
+    return P
+
+
 def task_dor(tv, it, run=True, territorio=True):
     P = []
     tipo = it.get("type")
     if tipo == "US":
-        if not it.get("acceptance_criteria"):
-            P.append("US sem critério de aceite: --criterion 'AC-n|Dado … Quando … Então …|<test-id>'")
-        for k, flag in (("as_a", "--as-a"), ("i_want", "--i-want"), ("so_that", "--so-that")):
-            if not it.get(k):
-                P.append("US sem %s (história: como/quero/para)" % flag)
+        P += dor_us(it)
     elif tipo == "BUG":
         r = it.get("failing_test")
         if not r:
@@ -881,11 +893,38 @@ def _wave(tv, it):
     return w + 1
 
 
+def planned_step(tv, it):
+    """Task/story no backlog cuja story foi planejada em sprint por referência, com a feature ainda no backlog: o passo
+    real é mover a feature para a sprint e iniciá-la (a task vem junto). '' quando não se aplica."""
+    st = it if it["kind"] == "story" else tv.container_of(it)
+    if not st or st["kind"] != "story" or not st.get("sprint") or zone_of(st["path"]) != "backlog":
+        return ""
+    fea = tv.container_of(st)
+    if not fea or fea["kind"] != "feature" or zone_of(fea["path"]) != "backlog":
+        return ""
+    spr, fsp = st["sprint"], fea.get("sprint")
+    if fsp and fsp != spr:  # a feature já está noutra sprint: não redireciona, aponta o conflito e as duas saídas
+        return ("conflito: a feature %s está na %s e a story %s foi planejada na %s: replaneje a story (`cs-state plan %s --sprint %s`) "
+                "ou mova a feature (`cs-state move %s --to %s`)" % (fea["id"], fsp, st["id"], spr, st["id"], fsp,
+                                                                      fea["id"], spr))
+    sp = tv.items.get(spr)
+    passos = []
+    if sp and zone_of(sp["path"]) == "backlog":
+        passos.append("`cs-state start %s`" % spr)
+    if fsp != spr:
+        passos.append("`cs-state move %s --to %s`" % (fea["id"], spr))
+    passos.append("`cs-state start %s`" % fea["id"])
+    return "falta " + " e ".join(passos)
+
+
 def start_task(tv, it):
     z = zone_of(it["path"])
     if z == "archive":
         raise Refused("%s está fechada: cs-state reopen %s --reason ..." % (it["id"], it["id"]))
     if z == "backlog":
+        hint = planned_step(tv, it)
+        if hint:
+            raise Refused("%s está no backlog: a story dela já está planejada; %s" % (it["id"], hint))
         raise Refused("%s está no backlog: planeje antes (cs-state plan %s --sprint SPR-nnn | cs-state move %s --standalone)"
                       % (it["id"], it["id"], it["id"]))
     st, _ = tv.m2_status(it)
@@ -1164,6 +1203,30 @@ def close(tv, ident, summary, devolver=False, reason=None):
     raise Refused("close não se aplica a %s" % k)
 
 
+def ready_to_close(tv, it):
+    """Item de state/ que o `close` aceita sem devolver nada (mesmas guardas) e que já teve trabalho: story com task
+    feita e nenhuma aberta; feature/sprint/épico com filho e nenhum aberto. Vazio (nada feito) não é pronto."""
+    k = it["kind"]
+    if zone_of(it["path"]) != "state" or k not in ("story", "feature", "sprint", "epic"):
+        return False
+    if k == "story":
+        return not _open_tasks_under(tv, it) and any(
+            zone_of(x["path"]) == "archive" or tv.m2_status(x)[0] is not None for x in tv.same_rest(it, "task"))
+    if not tv.same_rest(it) and not (k == "sprint" and [x for x in tv.by_kind("story") if x.get("sprint") == it["id"]]):
+        return False
+    if k == "feature":
+        return not _open_tasks_under(tv, it) and not [x for x in tv.descendants(it)
+                                                      if x["kind"] == "story" and not x.get("closed")]
+    if k == "sprint":
+        opened = [x for x in tv.descendants(it) if x["kind"] == "feature" and not x.get("closed")]
+        opened += [x for x in tv.by_kind("feature", "backlog") if x.get("sprint") == it["id"]]
+        opened += [x for x in tv.descendants(it) if x["kind"] == "task" and not x.get("closed")
+                   and tv.container_of(x) and tv.container_of(x)["id"] == it["id"] and tv.m2_status(x)[0] != "DROPPED"]
+        return not opened and not _planned_stories(tv, it)
+    return not [x for x in tv.descendants(it) if x["kind"] == "sprint" and not x.get("closed")] and not [
+        x for x in tv.by_kind("sprint", "backlog") if x.get("epic") == it["id"]]
+
+
 def _planned_stories(tv, sp):
     """Stories (fora da pasta da sprint) planejadas nela por `cs-state plan <story> --sprint` e ainda abertas."""
     return [x for x in tv.by_kind("story") if x.get("sprint") == sp["id"] and zone_of(x["path"]) != "archive"
@@ -1422,6 +1485,11 @@ def status_code(tv, it):
         return "DONE"
     if z == "backlog":
         return "BACKLOG"
+    if it["kind"] == "story":  # rollup (CA-01): TODO até alguma task dela ser iniciada (M2) ou fechada (archive/)
+        for x in tv.same_rest(it, "task"):
+            if zone_of(x["path"]) == "archive" or tv.m2_status(x)[0] is not None:
+                return "ACTIVE"
+        return "TODO"
     if it["kind"] != "task":
         return "ACTIVE"
     st, ds = tv.m2_status(it)
@@ -1997,6 +2065,11 @@ def planned_lines(tv):
         if zone_of(sp["path"]) == "archive":
             continue
         for st in _planned_stories(tv, sp):
+            hint = planned_step(tv, st)
+            if hint:
+                out.append("planejada na %s: %s (%s) — a feature está no backlog: %s" % (
+                    sp["id"], st["id"], st.get("title") or "", hint))
+                continue
             out.append("planejada na %s: %s (%s) — inicie cada task da story (cs-state show %s)"
                        % (sp["id"], st["id"], st.get("title") or "", st["id"]))
     return out

@@ -3,7 +3,7 @@
 <!-- features:inicio (gerado por .claude/tools/feature.py; não edite à mão) -->
 **Estado:** IDLE
 **Features ativas:** nenhuma
-**Última entrega:** iter27 (2026-10-27T20:17:47-0300) — .claude/state/archive/iter27/iter27.md
+**Última entrega:** iter28 (2026-10-29T22:56:05-0300) — .claude/state/archive/iter28/iter28.md
 <!-- features:fim -->
 
 Feature = campanha no motor embutido, em `campanhas/<feature>/` (oráculo versionado; `.auto-correcao/` local).

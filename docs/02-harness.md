@@ -310,7 +310,7 @@ roda o mesmo validador (só leitura; exit 1 se reprovar).
 ## 6. Processo — Épico → Feature → Sprint → Story
 
 Toda task pertence a uma Story; toda transição de processo é feita por `cs-state` (o PO cria com `cs-state new
-epico|sprint|feature|story|task` e planeja com `cs-state plan <id> --sprint`, nunca editando o JSON). `cs-state board` mostra a árvore com rollup.
+epico|sprint|feature|story|task` e planeja com `cs-state plan <id> --sprint`, nunca editando o JSON). `cs-state board` mostra a árvore com rollup. O plan da story só vincula por referência (não move a story): com a feature no backlog, o caminho é `cs-state move FEA-nnn --to SPR-nnn` e depois `cs-state start FEA-nnn`.
 
 ```text
  Épico   PROPOSED ──activate──▶ ACTIVE ──done──▶ DONE          drop ─▶ DROPPED (de PROPOSED/ACTIVE)

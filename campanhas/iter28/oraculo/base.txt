@@ -1,0 +1,147 @@
+# base iter28 — HEAD 3c67a3b (produto = 362f3c7, VERSION 0.15.0; commits depois só de estado/oráculos)
+# alvos em TMPDIR do sistema (<TMP>); skill 0.15.0 = git archive 362f3c7 (CA-04 board plano, CA-07)
+# D = defeito (falha no HEAD por asserção: FAIL, 0 ERROR); R = controle/calibração (passa no HEAD)
+# caminhos saneados: raiz do projeto = <PROJETO>, temporário = <TMP>
+
+## python3 — classificação (rodada completa -v)
+# comando: cd campanhas/iter28/oraculo && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_iter28
+# data (date -u): 2026-10-28T00:20:28Z · Python 3.13.3
+CA-01 R ok    TestCA01.test_ca01_controle_backlog_e_archive
+CA-01 R ok    TestCA01.test_ca01_controle_feature_sprint_epico_seguem_ACTIVE
+CA-01 R ok    TestCA01.test_ca01_controle_story_com_task_fechada_e_ACTIVE
+CA-01 R ok    TestCA01.test_ca01_controle_story_com_task_iniciada_e_ACTIVE_sem_evento_da_story
+CA-01 D FAIL  TestCA01.test_ca01_story_sem_task_iniciada_e_TODO_a_fazer
+CA-02 R ok    TestCA02.test_ca02_controle_feature_pronta_ja_sugere_close
+CA-02 R ok    TestCA02.test_ca02_controle_nada_sugerido_com_filho_aberto
+CA-02 D FAIL  TestCA02.test_ca02_epico_pronto_sugere_close
+CA-02 D FAIL  TestCA02.test_ca02_sprint_pronta_sugere_close
+CA-02 D FAIL  TestCA02.test_ca02_story_pronta_sugere_close
+CA-03 R ok    TestCA03.test_ca03_controle_caminho_real_funciona_hoje
+CA-03 D FAIL  TestCA03.test_ca03_next_nao_manda_iniciar_task_recusada
+CA-03 D FAIL  TestCA03.test_ca03_next_nomeia_move_e_start_da_feature
+CA-03 D FAIL  TestCA03.test_ca03_recusa_do_start_da_task_cita_o_passo
+CA-03 D FAIL  TestCA03.test_ca03_seguir_a_dica_inicia_a_task
+CA-04 R ok    TestCA04.test_ca04_controle_board_plano_segue_como_hoje
+CA-04 R ok    TestCA04.test_ca04_controle_feature_drop_segue_comando_da_arvore
+CA-04 R ok    TestCA04.test_ca04_controle_sprint_plan_ja_desvia
+CA-04 D FAIL  TestCA04.test_ca04_epic_activate_done_drop_apontam_a_arvore
+CA-04 D FAIL  TestCA04.test_ca04_feature_ready_start_done_apontam_a_arvore
+CA-04 D FAIL  TestCA04.test_ca04_sprint_start_review_close_apontam_a_arvore
+CA-04 D FAIL  TestCA04.test_ca04_story_6_transicoes_apontam_a_arvore
+CA-05 R ok    TestCA05.test_ca05_controle_matriz_medida_no_head
+CA-05 R ok    TestCA05.test_ca05_controle_recusados_recusam_hoje
+CA-05 D FAIL  TestCA05.test_ca05_from_declarado_bate_com_a_sonda
+CA-05 D FAIL  TestCA05.test_ca05_par_recusado_nao_e_declarado_executavel
+CA-05 D FAIL  TestCA05.test_ca05_recusa_declarada_recusa_sem_gravar
+CA-05 D FAIL  TestCA05.test_ca05_tabela_existe_com_formato
+CA-05 D FAIL  TestCA05.test_ca05_to_declarado_bate_com_a_sonda
+CA-05 D FAIL  TestCA05.test_ca05_todo_par_executado_esta_declarado
+CA-06 R ok    TestCA06.test_ca06_controle_fixes_nao_validado
+CA-06 R ok    TestCA06.test_ca06_controle_referencia_do_task_dor
+CA-06 R ok    TestCA06.test_ca06_controle_us_completa_segue_criada
+CA-06 D FAIL  TestCA06.test_ca06_us_sem_criterio_nem_historia_dry_run
+CA-06 D FAIL  TestCA06.test_ca06_us_sem_criterio_um_agente
+CA-06 D FAIL  TestCA06.test_ca06_us_sem_criterio_varios_agentes_dry_run
+CA-06 D FAIL  TestCA06.test_ca06_us_sem_historia_varios_agentes
+CA-07 R ok    TestCA07.test_ca07_controle_alvo_0150_tem_story_ACTIVE_sem_task_iniciada
+CA-07 R ok    TestCA07.test_ca07_controle_events_jsonl_intacto
+CA-07 R ok    TestCA07.test_ca07_controle_feature_sprint_epico_seguem_ACTIVE
+CA-07 R ok    TestCA07.test_ca07_controle_validate_strict_e_reaplicar_nao_muda
+CA-07 D FAIL  TestCA07.test_ca07_story_passa_a_TODO
+CA-07 D FAIL  TestCA07.test_ca07_versao_e_uma_entrada_nova_no_catalogo
+CA-08 D FAIL  TestCA08.test_ca08_caminho_move_e_start_da_feature
+CA-08 R ok    TestCA08.test_ca08_controle_doctest_de_comandos
+CA-08 R ok    TestCA08.test_ca08_controle_textos_existem_e_sonda_reconhece
+CA-08 D FAIL  TestCA08.test_ca08_rollup_da_story_descrito
+CA-08 D FAIL  TestCA08.test_ca08_sem_contradicao_com_o_fluxo
+# total 48: D 27 (FAIL 27, ok 0, ERROR 0) · R 21 (ok 21, FAIL 0, ERROR 0)
+# fim da saída:
+#   Ran 48 tests in 86.989s
+#   
+#   FAILED (failures=27)
+
+## /usr/bin/python3 — classificação (rodada completa -v)
+# comando: cd campanhas/iter28/oraculo && PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m unittest -v test_iter28
+# data (date -u): 2026-10-28T00:21:55Z · Python 3.9.6
+CA-01 R ok    TestCA01.test_ca01_controle_backlog_e_archive
+CA-01 R ok    TestCA01.test_ca01_controle_feature_sprint_epico_seguem_ACTIVE
+CA-01 R ok    TestCA01.test_ca01_controle_story_com_task_fechada_e_ACTIVE
+CA-01 R ok    TestCA01.test_ca01_controle_story_com_task_iniciada_e_ACTIVE_sem_evento_da_story
+CA-01 D FAIL  TestCA01.test_ca01_story_sem_task_iniciada_e_TODO_a_fazer
+CA-02 R ok    TestCA02.test_ca02_controle_feature_pronta_ja_sugere_close
+CA-02 R ok    TestCA02.test_ca02_controle_nada_sugerido_com_filho_aberto
+CA-02 D FAIL  TestCA02.test_ca02_epico_pronto_sugere_close
+CA-02 D FAIL  TestCA02.test_ca02_sprint_pronta_sugere_close
+CA-02 D FAIL  TestCA02.test_ca02_story_pronta_sugere_close
+CA-03 R ok    TestCA03.test_ca03_controle_caminho_real_funciona_hoje
+CA-03 D FAIL  TestCA03.test_ca03_next_nao_manda_iniciar_task_recusada
+CA-03 D FAIL  TestCA03.test_ca03_next_nomeia_move_e_start_da_feature
+CA-03 D FAIL  TestCA03.test_ca03_recusa_do_start_da_task_cita_o_passo
+CA-03 D FAIL  TestCA03.test_ca03_seguir_a_dica_inicia_a_task
+CA-04 R ok    TestCA04.test_ca04_controle_board_plano_segue_como_hoje
+CA-04 R ok    TestCA04.test_ca04_controle_feature_drop_segue_comando_da_arvore
+CA-04 R ok    TestCA04.test_ca04_controle_sprint_plan_ja_desvia
+CA-04 D FAIL  TestCA04.test_ca04_epic_activate_done_drop_apontam_a_arvore
+CA-04 D FAIL  TestCA04.test_ca04_feature_ready_start_done_apontam_a_arvore
+CA-04 D FAIL  TestCA04.test_ca04_sprint_start_review_close_apontam_a_arvore
+CA-04 D FAIL  TestCA04.test_ca04_story_6_transicoes_apontam_a_arvore
+CA-05 R ok    TestCA05.test_ca05_controle_matriz_medida_no_head
+CA-05 R ok    TestCA05.test_ca05_controle_recusados_recusam_hoje
+CA-05 D FAIL  TestCA05.test_ca05_from_declarado_bate_com_a_sonda
+CA-05 D FAIL  TestCA05.test_ca05_par_recusado_nao_e_declarado_executavel
+CA-05 D FAIL  TestCA05.test_ca05_recusa_declarada_recusa_sem_gravar
+CA-05 D FAIL  TestCA05.test_ca05_tabela_existe_com_formato
+CA-05 D FAIL  TestCA05.test_ca05_to_declarado_bate_com_a_sonda
+CA-05 D FAIL  TestCA05.test_ca05_todo_par_executado_esta_declarado
+CA-06 R ok    TestCA06.test_ca06_controle_fixes_nao_validado
+CA-06 R ok    TestCA06.test_ca06_controle_referencia_do_task_dor
+CA-06 R ok    TestCA06.test_ca06_controle_us_completa_segue_criada
+CA-06 D FAIL  TestCA06.test_ca06_us_sem_criterio_nem_historia_dry_run
+CA-06 D FAIL  TestCA06.test_ca06_us_sem_criterio_um_agente
+CA-06 D FAIL  TestCA06.test_ca06_us_sem_criterio_varios_agentes_dry_run
+CA-06 D FAIL  TestCA06.test_ca06_us_sem_historia_varios_agentes
+CA-07 R ok    TestCA07.test_ca07_controle_alvo_0150_tem_story_ACTIVE_sem_task_iniciada
+CA-07 R ok    TestCA07.test_ca07_controle_events_jsonl_intacto
+CA-07 R ok    TestCA07.test_ca07_controle_feature_sprint_epico_seguem_ACTIVE
+CA-07 R ok    TestCA07.test_ca07_controle_validate_strict_e_reaplicar_nao_muda
+CA-07 D FAIL  TestCA07.test_ca07_story_passa_a_TODO
+CA-07 D FAIL  TestCA07.test_ca07_versao_e_uma_entrada_nova_no_catalogo
+CA-08 D FAIL  TestCA08.test_ca08_caminho_move_e_start_da_feature
+CA-08 R ok    TestCA08.test_ca08_controle_doctest_de_comandos
+CA-08 R ok    TestCA08.test_ca08_controle_textos_existem_e_sonda_reconhece
+CA-08 D FAIL  TestCA08.test_ca08_rollup_da_story_descrito
+CA-08 D FAIL  TestCA08.test_ca08_sem_contradicao_com_o_fluxo
+# total 48: D 27 (FAIL 27, ok 0, ERROR 0) · R 21 (ok 21, FAIL 0, ERROR 0)
+# fim da saída:
+#   Ran 48 tests in 89.415s
+#   
+#   FAILED (failures=27)
+
+## motivo de cada D no HEAD (primeira linha da asserção, python3)
+TestCA01.test_ca01_story_sem_task_iniciada_e_TODO_a_fazer: 'ACTIVE' != 'TODO'
+TestCA02.test_ca02_epico_pronto_sugere_close: 'EPC-001' not found in {} : épico EPC-001 sem sprint aberta: o `next` deveria sugerir o close (sugestões: {})
+TestCA02.test_ca02_sprint_pronta_sugere_close: 'SPR-001' not found in {} : sprint SPR-001 sem filho aberto: o `next` deveria sugerir o close (sugestões: {})
+TestCA02.test_ca02_story_pronta_sugere_close: 'US-001' not found in {} : story US-001 sem task aberta: o `next` deveria sugerir `cs-state close US-001 --summary …` (sugestões: {})
+TestCA03.test_ca03_next_nao_manda_iniciar_task_recusada: Lists differ: ['manda iniciar task da story planejada co[115 chars]01)'] != []
+TestCA03.test_ca03_next_nomeia_move_e_start_da_feature: Regex didn't match: 'cs-state move FEA-001 --to SPR-001' not found in "sem sessão ativa → cs-state session start --request '<pedido do usuário>'\n1. `cs-state board` — nada em execução: escolher a próxima frente no backlog\nplanejada na SPR
+TestCA03.test_ca03_recusa_do_start_da_task_cita_o_passo: Regex didn't match: 'cs-state move FEA-001 --to SPR-001' not found in 'RECUSADO:\n  - US-001/01 está no backlog: planeje antes (cs-state plan US-001/01 --sprint SPR-nnn | cs-state move US-001/01 --standalone)\n' : a recusa deveria citar o m
+TestCA03.test_ca03_seguir_a_dica_inicia_a_task: None is not true : o `next` deveria trazer o move e o start da feature para seguir:
+TestCA04.test_ca04_epic_activate_done_drop_apontam_a_arvore: Lists differ: ['epic activate: diz "inexistente" para EP[674 chars]nte'] != []
+TestCA04.test_ca04_feature_ready_start_done_apontam_a_arvore: Lists differ: ['feature ready: diz "inexistente" para FE[706 chars]nte'] != []
+TestCA04.test_ca04_sprint_start_review_close_apontam_a_arvore: Lists differ: ['sprint start: diz "inexistente" para SPR[698 chars]nte'] != []
+TestCA04.test_ca04_story_6_transicoes_apontam_a_arvore: Lists differ: ['story ready: diz "inexistente" para US-0[1533 chars]nte'] != []
+TestCA05.test_ca05_from_declarado_bate_com_a_sonda: machines.json5 sem a tabela `tree_transitions` (as transições da árvore não estão declaradas; chaves de topo: ['abstain_kinds', 'autonomy', 'classes', 'limits', 'machines', 'severities', 'story_types', 'verdict_enum', 'version'])
+TestCA05.test_ca05_par_recusado_nao_e_declarado_executavel: machines.json5 sem a tabela `tree_transitions` (as transições da árvore não estão declaradas; chaves de topo: ['abstain_kinds', 'autonomy', 'classes', 'limits', 'machines', 'severities', 'story_types', 'verdict_enum', 'version'])
+TestCA05.test_ca05_recusa_declarada_recusa_sem_gravar: machines.json5 sem a tabela `tree_transitions` (as transições da árvore não estão declaradas; chaves de topo: ['abstain_kinds', 'autonomy', 'classes', 'limits', 'machines', 'severities', 'story_types', 'verdict_enum', 'version'])
+TestCA05.test_ca05_tabela_existe_com_formato: machines.json5 sem a tabela `tree_transitions` (as transições da árvore não estão declaradas; chaves de topo: ['abstain_kinds', 'autonomy', 'classes', 'limits', 'machines', 'severities', 'story_types', 'verdict_enum', 'version'])
+TestCA05.test_ca05_to_declarado_bate_com_a_sonda: machines.json5 sem a tabela `tree_transitions` (as transições da árvore não estão declaradas; chaves de topo: ['abstain_kinds', 'autonomy', 'classes', 'limits', 'machines', 'severities', 'story_types', 'verdict_enum', 'version'])
+TestCA05.test_ca05_todo_par_executado_esta_declarado: machines.json5 sem a tabela `tree_transitions` (as transições da árvore não estão declaradas; chaves de topo: ['abstain_kinds', 'autonomy', 'classes', 'limits', 'machines', 'severities', 'story_types', 'verdict_enum', 'version'])
+TestCA06.test_ca06_us_sem_criterio_nem_historia_dry_run: Lists differ: ['RC 0 (esperado 1)', 'sem a mensagem do t[237 chars]\']'] != []
+TestCA06.test_ca06_us_sem_criterio_um_agente: Lists differ: ['RC 0 (esperado 1)', 'sem a mensagem do t[260 chars]l']"] != []
+TestCA06.test_ca06_us_sem_criterio_varios_agentes_dry_run: Lists differ: ['RC 0 (esperado 1)', 'sem a mensagem do t[91 chars]'"]'] != []
+TestCA06.test_ca06_us_sem_historia_varios_agentes: Lists differ: ['RC 0 (esperado 1)', "sem a mensagem do t[539 chars]n']"] != []
+TestCA07.test_ca07_story_passa_a_TODO: 'ACTIVE' != 'TODO'
+TestCA07.test_ca07_versao_e_uma_entrada_nova_no_catalogo: (0, 15, 0) not greater than (0, 15, 0) : VERSION 0.15.0 não é maior que a do alvo (0.15.0)
+TestCA08.test_ca08_caminho_move_e_start_da_feature: Lists differ: ['assets/templates/orchestrator.md', 'asse[160 chars].md'] != []
+TestCA08.test_ca08_rollup_da_story_descrito: Lists differ: ['docs/10-arvore-de-estado.md', 'reference[86 chars].md'] != []
+TestCA08.test_ca08_sem_contradicao_com_o_fluxo: Lists differ: ['references/harness.md:110 (o plan da sto[377 chars]t`.'] != []

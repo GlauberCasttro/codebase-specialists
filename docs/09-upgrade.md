@@ -333,3 +333,30 @@ python3 scripts/cs.py --target <repo> upgrade --apply --include-emitted
 ```
 
 - não refaz entrevista, roster, cartões, memória nem board.
+
+## Migração 0.16.0: status da story pelo rollup e plan de story sem beco
+
+A entrada `to: "0.16.0"` do catálogo declara `harness`, `item-status` e `emit`, nessa ordem. O que muda:
+
+- o status gravado da story composta segue o rollup das tasks: `TODO` enquanto nenhuma task foi iniciada ou fechada,
+  `ACTIVE` quando alguma foi; feature, sprint e épico seguem `ACTIVE`;
+- `next` sugere `close` de story, feature, sprint e épico prontos; o `plan` de story aponta `move <FEA> --to <SPR>` e
+  `start <FEA>`; `new story --type US` traz o DoR da história; os comandos de nível do board plano recusam num alvo
+  em árvore e apontam o da árvore; `machines.json5` declara `tree_transitions`.
+
+O que o upgrade regrava:
+
+- reinstala o motor do harness e reemite os artefatos com os textos novos;
+- a ação `item-status` regrava só o arquivo cujo `status` difere da regra nova (uma story composta gravada `ACTIVE`
+  sem task iniciada passa a `TODO`), sem anexar evento, sem mudar outro campo, idempotente;
+- `.swarm/events.jsonl` não é reescrito: segue byte a byte igual;
+- a escrita fora de `.swarm/` (os artefatos emitidos) exige `--include-emitted`:
+
+```
+python3 scripts/cs.py --target <repo> upgrade --apply --include-emitted
+```
+
+Aviso ao dono do alvo: rode o upgrade ANTES de `validate --strict`. Com o motor novo, uma story composta gravada
+`ACTIVE` sem task iniciada aparece como "status divergente" até o `item-status` rodar.
+
+Não refaz entrevista, roster, cartões, memória nem board.

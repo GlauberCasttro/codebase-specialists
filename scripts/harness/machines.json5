@@ -225,6 +225,69 @@
       active_gap_cap_min: 10,
     },
   },
+  // Transições da ÁRVORE (cs-state start|close|park|drop|reopen|move|plan × epic|sprint|feature|story|task), declaradas
+  // aqui e conferidas por scripts/harness/tests/test_iter28_transicoes.py (cobertura nos dois sentidos, por sonda).
+  // A tabela DECLARA; as guardas seguem no código (engine/tree.py): `guards` são NOMES estáveis, cada um mapeado no teste
+  // a um marcador do tree.py (função ou texto da recusa). Zonas: backlog | state | archive. `to`: uma zona, "=" (a mesma
+  // de origem), "origin" (a zona de onde o item foi fechado) ou "parent" (a zona do destino: --to / --sprint).
+  // `refused` = par que o motor recusa por desenho. `drop × feature` é `cs-state feature drop --id ... --reason ...`.
+  tree_transitions: {
+    start: {
+      epic: {from: ["backlog"], to: "state", guards: ["only_from_backlog", "epic_objective_dor"]},
+      sprint: {from: ["backlog"], to: "state", guards: ["only_from_backlog", "sprint_goal_dor", "parent_epic_in_state", "one_open_sprint_per_epic"]},
+      feature: {from: ["backlog"], to: "state", guards: ["only_from_backlog", "one_feature_active", "feature_has_sprint", "sprint_in_state", "feature_dor"]},
+      story: {refused: "story composta não inicia sozinha: inicia-se cada task"},
+      task: {from: ["state"], to: "=", guards: ["task_not_closed", "task_planned_first", "task_not_started_in_m2", "task_dor", "dag_collision"]},
+    },
+    close: {
+      epic: {from: ["backlog", "state"], to: "archive", guards: ["not_already_closed", "return_needs_reason", "no_open_sprints_under_epic"]},
+      sprint: {from: ["backlog", "state"], to: "archive", guards: ["not_already_closed", "return_needs_reason", "no_open_items_under_sprint"]},
+      feature: {from: ["backlog", "state"], to: "archive", guards: ["not_already_closed", "return_needs_reason", "no_open_items_under_feature", "acceptance_green"]},
+      story: {from: ["backlog", "state"], to: "archive", guards: ["not_already_closed", "return_needs_reason", "no_open_tasks_under_story"]},
+      task: {from: ["state"], to: "archive", guards: ["not_already_closed", "return_needs_reason", "m2_accepted_or_dropped", "fix_test_green", "chore_verify_green"]},
+    },
+    park: {
+      epic: {refused: "só feature estaciona"},
+      sprint: {refused: "só feature estaciona"},
+      feature: {from: ["state"], to: "backlog", guards: ["feature_in_state", "no_task_in_progress"]},
+      story: {refused: "só feature estaciona"},
+      task: {refused: "só feature estaciona"},
+    },
+    drop: {
+      epic: {refused: "épico não se descarta: feche-o"},
+      sprint: {from: ["backlog"], to: "archive", guards: ["reason_required", "not_already_closed", "sprint_never_started", "no_open_items_under_sprint_drop"]},
+      feature: {from: ["backlog", "state"], to: "archive", guards: ["not_already_closed", "no_task_in_progress_drop"]},
+      story: {refused: "story não se descarta: descarte as tasks e feche a story"},
+      task: {from: ["backlog", "state"], to: "archive", guards: ["reason_required", "not_already_closed", "task_never_started_in_m2"]},
+    },
+    reopen: {
+      epic: {from: ["archive"], to: "origin", guards: ["only_from_archive"]},
+      sprint: {from: ["archive"], to: "origin", guards: ["only_from_archive", "parent_not_closed"]},
+      feature: {from: ["archive"], to: "origin", guards: ["only_from_archive", "parent_not_closed"]},
+      story: {from: ["archive"], to: "origin", guards: ["only_from_archive", "parent_not_closed"]},
+      task: {from: ["archive"], to: "origin", guards: ["only_from_archive", "parent_not_closed"]},
+    },
+    move: {
+      epic: {refused: "épico é a raiz da árvore"},
+      sprint: {from: ["backlog", "state"], to: "=", guards: ["not_closed_move", "standalone_only_task", "move_target_given", "move_target_not_closed", "sprint_goes_in_epic", "one_open_sprint_per_epic", "epic_in_state_for_running_sprint"]},
+      feature: {from: ["backlog", "state"], to: "=", guards: ["not_closed_move", "standalone_only_task", "move_target_given", "move_target_not_closed", "feature_goes_in_sprint", "no_task_in_progress_move", "sprint_in_state_for_running_feature"]},
+      story: {from: ["backlog", "state"], to: "parent", guards: ["not_closed_move", "standalone_only_task", "move_target_given", "move_target_not_closed", "story_goes_in_feature", "no_task_in_progress_move"]},
+      // `move <task> --standalone` (sem --to) é a variante que vai para state/tasks: `to` do par é "parent" (o caso --to);
+      // a variante fica em `variants` (chave extra, tolerada pelo formato mínimo; conferida por sonda no teste da 06).
+      task: {from: ["backlog", "state"], to: "parent", guards: ["not_closed_move", "move_target_given", "move_target_not_closed", "task_goes_in_feature_sprint_or_story", "task_not_in_progress"],
+             variants: {standalone: {flag: "--standalone", from: ["backlog", "state"], to: "state", guards: ["not_closed_move", "task_not_in_progress"]}}},
+    },
+    plan: {
+      epic: {refused: "plan vale para task e story"},
+      sprint: {refused: "plan vale para task e story"},
+      feature: {refused: "plan vale para task e story"},
+      story: {from: ["backlog", "state"], to: "=", guards: ["story_not_closed_plan", "plan_target_is_sprint"]},
+      // ATENÇÃO — `archive` em `from` é o comportamento ATUAL, não desenho: `cs-state plan <task fechada> --sprint SPR` sai 0 e
+      // devolve a task de archive/ a state/ (o `plan` não confere archive/). Defeito pré-existente registrado (candidato ao
+      // BACKLOG); quando corrigido, `archive` sai desta lista.
+      task: {from: ["backlog", "state", "archive"], to: "parent", guards: ["task_not_in_progress", "plan_target_is_sprint"]},
+    },
+  },
   autonomy: {
     states: ["ACTIVE", "ESCALATED", "DONE", "STOPPED"],
     terminal: ["DONE", "STOPPED"],

@@ -1092,7 +1092,7 @@ options:
 
 #### `cs-state new story`
 
-Story US, BUG, FIX ou CHORE numa feature.
+Story US, BUG, FIX ou CHORE numa feature. `--type US` sem critério ou sem `--as-a`/`--i-want`/`--so-that` recusa (exit 1, nada criado) com as linhas `US sem …`.
 
 ```text
 usage: cs-state new story [-h] --type {US,BUG,FIX,CHORE} --title TITLE
@@ -1106,6 +1106,7 @@ usage: cs-state new story [-h] --type {US,BUG,FIX,CHORE} --title TITLE
                           --agents AGENTS [--dry-run]
 
 options:
+  -h, --help            show this help message and exit
   --type {US,BUG,FIX,CHORE}
   --title TITLE
   --allowed-path ALLOWED_PATH
@@ -1166,7 +1167,7 @@ options:
 
 #### `cs-state plan`
 
-Move uma story ou task para a sprint (uma chamada por item). `sprint plan` em alvo em árvore é recusado e aponta `new sprint` + `plan <id> --sprint`.
+Vincula uma story ou task à sprint por referência, sem mover a story (uma chamada por item). `sprint plan` em alvo em árvore é recusado e aponta `new sprint` + `plan <id> --sprint`. Com a feature no backlog, o passo real é `cs-state move FEA-nnn --to SPR-nnn` e depois `cs-state start FEA-nnn` (se a SPR ainda está no backlog, antes `cs-state start SPR-nnn`); com a feature em outra sprint o motor aponta o conflito (replanejar a story ou mover a feature).
 
 ```text
 usage: cs-state plan [-h] --sprint SPRINT [--dry-run] id
@@ -1323,45 +1324,61 @@ não conta. `--verify-cmd` com checagem crua da árvore sobre protected (`git st
 
 #### `cs-state epic`
 
+Comando do board plano: num alvo em árvore recusa (exit 1) e aponta o comando da árvore (`start`, `close`, `move`, `plan`).
+
 ```text
-usage: cs-state epic [-h] --id ID [--reason REASON] {activate,done,drop}
+usage: cs-state epic [-h] --id ID [--reason REASON] [--dry-run]
+                     {activate,done,drop}
 
 positional arguments:
   {activate,done,drop}
 
 options:
+  -h, --help            show this help message and exit
   --id ID
   --reason REASON
+  --dry-run
 ```
 
 #### `cs-state feature`
 
+Comando do board plano: num alvo em árvore recusa (exit 1) e aponta o comando da árvore (`start`, `close`, `move`, `plan`).
+
 ```text
-usage: cs-state feature [-h] --id ID [--reason REASON] {ready,start,done,drop}
+usage: cs-state feature [-h] --id ID [--reason REASON] [--dry-run]
+                        {ready,start,done,drop}
 
 positional arguments:
   {ready,start,done,drop}
 
 options:
+  -h, --help            show this help message and exit
   --id ID
   --reason REASON
+  --dry-run
 ```
 
 #### `cs-state story`
 
+Comando do board plano: num alvo em árvore recusa (exit 1) e aponta o comando da árvore (`start`, `close`, `move`, `plan`).
+
 ```text
-usage: cs-state story [-h] --id ID [--reason REASON]
+usage: cs-state story [-h] --id ID [--reason REASON] [--dry-run]
                       {ready,start,review,done,reject,requeue}
 
 positional arguments:
   {ready,start,review,done,reject,requeue}
 
 options:
+  -h, --help            show this help message and exit
   --id ID
   --reason REASON
+  --dry-run
 ```
 
 #### `cs-state sprint`
+
+Comando do board plano: num alvo em árvore recusa (exit 1) e aponta o comando da árvore (`start`, `close`, `move`, `plan`).
 
 ```text
 usage: cs-state sprint [-h] [--id ID] [--goal GOAL] [--budget BUDGET]
@@ -1372,6 +1389,7 @@ positional arguments:
   {plan,start,review,close}
 
 options:
+  -h, --help            show this help message and exit
   --id ID
   --goal GOAL
   --budget BUDGET
@@ -1757,8 +1775,13 @@ usage: cs-state board [-h]
 
 #### `cs-state next`
 
+Sugere o próximo passo do estado; para story, feature, sprint ou épico sem filho aberto (contêiner vazio não entra), sugere `cs-state close <id> --summary "entregue"`. Para story planejada com a feature no backlog, aponta `cs-state move FEA-nnn --to SPR-nnn` e `cs-state start FEA-nnn`.
+
 ```text
 usage: cs-state next [-h]
+
+options:
+  -h, --help  show this help message and exit
 ```
 
 #### `cs-state why`

@@ -6,8 +6,20 @@ Resumo para humanos do que a campanha iter10 entregou; o passo a passo de uso es
   `.swarm/archive/` (fechado, mesma árvore). `events.jsonl` na raiz de `.swarm/`; `INDEX.md` gerado. Só o `cs-state`
   escreve nas zonas; o guard bloqueia o modelo e `cs-state validate` pega edição à mão e órfãos.
 - **Stories**: 1 agente = task tipada; 2 ou mais = story composta (pasta + uma task por agente); `promote` converte.
+- **Status da story composta**: o `status` gravado em `state/` vem das tasks dela: `TODO` ("a fazer") enquanto nenhuma
+  task foi iniciada nem fechada; `ACTIVE` ("ativo") assim que uma task inicia (M2) ou fecha. Em `backlog/` segue
+  `BACKLOG`; em `archive/`, `DONE` ou `DROPPED`. Feature, sprint e épico seguem `ACTIVE` em `state/` (não têm rollup).
+  A story simples (um agente) é uma task.
+- **Fechar o que está pronto**: `cs-state next` sugere `cs-state close <id> --summary "entregue"` para story, feature,
+  sprint ou épico sem filho aberto (contêiner vazio não é sugerido).
+- **Planejar uma story**: `cs-state plan <story> --sprint SPR-nnn` vincula por referência e não move a story. Com a feature no backlog, o passo real é `cs-state move FEA-nnn --to SPR-nnn` e depois `cs-state start FEA-nnn` (se a sprint ainda está no backlog, antes `cs-state start SPR-nnn`); se a feature já está em outra sprint, o motor aponta o conflito: replanejar a story ou mover a feature. O `start` de uma task
+  dessa story recusa e cita o mesmo passo.
 - **Tipos e DoR** (`cs-state check <id>`): US (como/quero/para + critério), BUG (teste de reprodução que falha),
-  FIX (`--fixes` + `--proving-test`), CHORE (`--reason` + `--verify-cmd`).
+  FIX (`--fixes` + `--proving-test`), CHORE (`--reason` + `--verify-cmd`). `new story --type US` sem critério ou sem
+  `--as-a`/`--i-want`/`--so-that` recusa (exit 1, nada é criado) com as linhas `US sem …`.
+- **Board plano num alvo em árvore**: `epic|feature|story|sprint <transição>` recusam (exit 1) e apontam o comando da
+  árvore. As transições da árvore (7 comandos × 5 níveis, com `from`, `to` e `guards`) estão declaradas em
+  `scripts/harness/machines.json5`, na chave `tree_transitions`; as guardas seguem no código.
 - **Regras**: uma feature ativa por vez; tasks que colidem em arquivo ficam em ondas (`wave`) diferentes.
 - **Subcomandos**: new, start, plan, move, park, promote, close, reopen, feature drop, find, tree, board, validate,
   check, migrate state-tree. `--dry-run` nos que mudam estado; `--json` em `tree` e `board`.

@@ -363,6 +363,10 @@ def _steps(tv):
         S.append(("cs-state board", "aguardar o retorno de %s (subagente em voo)" % ids))
     if front and not tasks and not [x for x in tv.descendants(front) if not x.get("closed")]:
         S.append(('cs-state close %s --summary "feature entregue"' % front["id"], "fechar a feature %s" % front["id"]))
+    for k in ("story", "feature", "sprint", "epic"):  # CA-02: o que já está pronto para fechar (a mesma guarda do close)
+        for x in tv.by_kind(k, "state"):
+            if tree.ready_to_close(tv, x) and not any(c.startswith("cs-state close %s " % x["id"]) for c, _ in S):
+                S.append(('cs-state close %s --summary "entregue"' % x["id"], "fechar %s %s (sem filho aberto)" % (k, x["id"])))
     if not S:
         S.append(("cs-state board", "nada em execução: escolher a próxima frente no backlog"))
     seen, out = set(), []

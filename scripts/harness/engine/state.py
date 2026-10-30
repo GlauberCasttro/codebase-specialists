@@ -501,6 +501,55 @@ def _value(s):
 TREE_CMDS = ("new", "start", "plan", "move", "park", "promote", "close", "reopen", "find", "show", "tree", "check", "migrate")
 
 
+# Transições de nível do board plano -> o comando da árvore equivalente (só aponta; não executa). Cada comando vai
+# entre crases, com as flags obrigatórias; placeholders entre <>. Story simples é a própria task (FEA-nnn/nn,
+# SPR-nnn/nn, BKL/nn); story composta (US-nnn) tem uma task por agente (US-nnn/01, /02 …).
+_TASK_M2 = "a revisão é da task, na M2 (depois de submit e verify):"
+_REVIEW = "`cs-state review <id da task> --by <agente gate> --verdict <PASS|FAIL|NEEDS_SPECIALIST> --findings '<achados>'`"
+_REJECT = "`cs-state reject <id da task> --reason '<motivo>'`"
+_RETRY = "`cs-state retry <id da task> --findings '<achados>'`"
+_CLOSE_RETURN = "`cs-state close %s --summary '<resumo>' --return --reason '<motivo>'`"
+LEGACY_LEVEL_TO_TREE = {
+    ("epic", "activate"): ["iniciar o épico: `cs-state start <EPC-nnn>`"],
+    ("epic", "done"): ["encerrar o épico (as sprints dele fechadas antes): `cs-state close <EPC-nnn> --summary '<resumo>'`"],
+    ("epic", "drop"): [
+        "a árvore não tem descarte de épico (o `drop` vale só para task e sprint); o caminho que existe:",
+        "sprint do épico nunca iniciada: `cs-state drop <SPR-nnn> --reason '<motivo>'`",
+        "sprint do épico já iniciada: " + _CLOSE_RETURN % "<SPR-nnn>",
+        "depois, encerrar o épico registrando o motivo: `cs-state close <EPC-nnn> --summary 'descartado: <motivo>'`"],
+    ("feature", "ready"): ["o DoR da feature é conferido no início: `cs-state check <FEA-nnn>` (só leitura); "
+                           "depois `cs-state start <FEA-nnn>`"],
+    ("feature", "start"): ["iniciar a feature: `cs-state start <FEA-nnn>`"],
+    ("feature", "done"): ["encerrar a feature (aceite verde, itens fechados): `cs-state close <FEA-nnn> --summary '<resumo>'`"],
+    ("story", "ready"): ["o DoR é de cada task, conferido no início: `cs-state check <id da task>` (só leitura); "
+                         "depois `cs-state start <id da task>`"],
+    ("story", "start"): ["iniciar cada task da story (story composta não inicia sozinha): `cs-state start <id da task>`"],
+    ("story", "review"): [_TASK_M2 + " " + _REVIEW,
+                          "aceite: `cs-state accept <id da task>`; depois `cs-state close <id da task> --summary '<resumo>'`"],
+    ("story", "done"): ["encerrar cada task aceita: `cs-state close <id da task> --summary '<resumo>'`",
+                        "story composta, depois das tasks: `cs-state close <id da story> --summary '<resumo>'`"],
+    ("story", "reject"): ["a rejeição é da entrega da task, na M2 (depois do submit): " + _REJECT,
+                          "refazer: " + _RETRY + "; ou descartar a task rejeitada: "
+                          "`cs-state drop <id da task> --reason '<motivo>'`"],
+    ("story", "requeue"): [
+        "a árvore não tem requeue por story: devolve ao backlog o que NÃO está em andamento, pelo contêiner —",
+        "a story para uma feature do backlog: `cs-state move <id da story> --to <FEA-nnn do backlog>`",
+        "a feature ativa inteira, com as stories: `cs-state park <FEA-nnn> --reason '<motivo>'`",
+        "ao fechar a feature (as tasks abertas voltam como BKL/nn): " + _CLOSE_RETURN % "<FEA-nnn>",
+        "task já iniciada não volta ao backlog: depois do submit, " + _REJECT + " e " + _RETRY + "; antes do submit, "
+        "`cs-state escalate <id da task> --reason '<motivo>'` e depois `cs-state retry <id da task> --decision '<decisão>'` "
+        "ou `cs-state drop <id da task> --reason '<motivo>'` (despachada sem entrega: `cs-state return --task <id da task> "
+        "--reason '<motivo>'` e depois retry)"],
+    ("sprint", "start"): ["iniciar a sprint: `cs-state start <SPR-nnn>`"],
+    ("sprint", "review"): [
+        "a árvore não tem revisão de sprint; " + _TASK_M2 + " " + _REVIEW,
+        "a sprint fecha direto: `cs-state close <SPR-nnn> --summary '<resumo>'`",
+        "itens abertos que não estão em andamento voltam ao backlog: " + _CLOSE_RETURN % "<SPR-nnn>"],
+    ("sprint", "close"): ["encerrar a sprint: `cs-state close <SPR-nnn> --summary '<resumo>'`",
+                          "itens abertos que não estão em andamento voltam ao backlog: " + _CLOSE_RETURN % "<SPR-nnn>"],
+}
+
+
 def run(a):
     root = hcore.resolve_root(a.root)
     actor = a.actor
@@ -517,6 +566,9 @@ def run(a):
         raise hcore.Refused(["`sprint plan` é do estado plano (legado); este alvo está em árvore:",
                              "criar a sprint: cs-state new sprint --goal '<meta>' [--epic EPC-nnn]",
                              "planejar: cs-state plan <story|task> --sprint SPR-nnn (uma chamada por item)"])
+    if tree_mode and (c, getattr(a, "transition", None)) in LEGACY_LEVEL_TO_TREE:
+        raise hcore.Refused(["`%s %s` é do estado plano (legado); este alvo está em árvore:" % (c, a.transition)]
+                            + LEGACY_LEVEL_TO_TREE[(c, a.transition)])
     if tree_mode and c == "amend":
         r = _tree_amend(root, actor, a)
         if r is not None:
