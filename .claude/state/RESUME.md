@@ -1,10 +1,10 @@
 <!-- resume-stamp
-FEATURES: —
+FEATURES: iter29
 BRANCH: release/desenv-mac
-HEAD: a97ee91
+HEAD: 3031e73
 PRODUTO: 3fcdf016c97ac92b488df42df17d5943026aea71
-ESTADO: a233e09efcf542ed5bc71bf2586f539b4b269f88
-GATE: —
+ESTADO: 341c326f2586ec4796ebeb75194c5da6bc617cb1
+GATE: PENDENTE
 -->
 
 <!-- carimbo:inicio (gerado por tools/carimbo.sh --write; não edite à mão) -->
@@ -20,36 +20,30 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado: nada em execução — IDLE. A iter28 (0.16.0) foi aceita pelo founder ("sim", 2026-10-29), fechada,
-  commitada e instalada. Próximo passo é do founder: escolher a próxima feature.
-- NÃO autorizado: push (10+ commits à frente do `origin`; é do founder); publicar o pacote (B-08); abrir feature sem a
-  escolha do founder; rodar o script de aprovação ou pedir a senha; editar `.claude/CLAUDE.md` direto; amend de commit
-  publicado; apagar `local/work/iter27|iter28` sem o founder pedir.
-- Aguardando decisão: a próxima feature. Candidatas P1 que dependem do founder: B-76 (+ B-77(a)) — `.swarm/state/` do
-  alvo em arquivos-chave JSON; B-80 (+ B-81) — lixo de criação e crescimento sem limite no alvo. Harness: B-17 (4ª
-  ocorrência — campanha chega ao fechamento parada no intake) e B-86(a) (`campanha.py fechar` sem `--grading`).
+- Autorizado: iter29 (0.17.0; B-50 + B-81(a) + B-48), escolhida pelo founder ("Sigo com sua recomenacao", 2026-10-29)
+  e aberta com E1–E5 aprovadas ("ok") em 2026-10-30. Em curso: 01-TASK-ORACULO pelo oraculista (agente separado, /rh,
+  opus), escrevendo só em `campanhas/iter29/oraculo/`.
+- NÃO autorizado: corrigir produto antes da aprovação do founder na campanha (`ac.py check intake.3`); rodar o script
+  de aprovação ou pedir a senha; push (11+ commits à frente do `origin`); publicar o pacote (B-08); B-81(b), B-80, B-76
+  e outras stacks no runner (fora da iter29); editar `.claude/CLAUDE.md` direto; rodar o portão dentro de subagente.
+- Aguardando decisão: — (o modo do /tech-lead — autônomo ou iterativo — será perguntado depois da aprovação).
 
 ## Onde paramos
-- iter28 entregue em 2026-10-29: `53a1034` (feature, 0.16.0), `bfa17b8` (oráculo iter26, mudança oficial 02, D-57),
-  `a97ee91` (campanhas/README: iter28 GO). Campanha concluída (frase conferida pelo founder). Archive
-  `archive/iter28/iter28.md`; LAST_DELIVERY → iter28; IDLE.
-- `/install`: 0.16.0 instalada (link `~/.claude/skills/codebase-specialists` → `dist/codebase-specialists`, origem
-  a97ee91), `--check` em dia.
-- BACKLOG: B-79 e B-83 feitos; novos B-87 (3 MENOR do aceite) e B-88 (2 achados pré-existentes do oraculista);
-  B-17, B-84 e B-86 atualizados. PORTE-WINDOWS com a seção 0.16.0.
+- iter29 aberta 0/9 tasks; campanha `campanhas/iter29/` na etapa intake. D-58 (escolha + E1) e D-59 (desenho da E3) no
+  DECISIONS; B-50, B-48 e B-81(a) "em feature iter29" no BACKLOG.
+- Oraculista despachado em 2026-10-30 (ficha `local/tech-lead/iter29/ficha-oraculista.txt`).
 
 ## Próximos passos
-1. Founder: escolher a próxima feature (topo do BACKLOG) → `/criar-feature`.
-2. Founder, quando quiser: `git push` da `release/desenv-mac`.
-3. Opcional: apagar `local/work/iter27`, `local/work/iter28`, `local/tech-lead/iter27|iter28`, `local/fechar-iter27`.
+1. Conferir o retorno do oraculista (snapshot: só os 3 arquivos), reproduzir o base.txt nos 2 Pythons e congelar:
+   `python3 .claude/tools/ac/ac.py --work campanhas/iter29 oracle freeze --file campanhas/iter29/oraculo/ESPEC.md --file campanhas/iter29/oraculo/test_iter29.py --file campanhas/iter29/oraculo/base.txt`
+2. `bash .claude/tools/script-aprovacao.sh iter29` → o founder roda `local/aprovar-iter29.sh` no terminal dele.
+3. Registrar intake → plano na campanha (B-17) e `/tech-lead` (pergunta o modo).
 
 ## Estado do ambiente
-- Git: `release/desenv-mac` @ a97ee91 (+ commit de estado deste save). Fora dos commits: só `.vscode/` (não é do
-  harness).
-- local/: cópias `local/work/iter27|iter28`, `local/tech-lead/iter27|iter28`, `local/fechar-iter27|iter28`,
-  `local/portao-iter28/` (VERDE) — apagáveis quando o founder quiser. Ledgers das campanhas em
-  `campanhas/*/.auto-correcao/` são locais.
+- Git: `release/desenv-mac` @ 3031e73. Fora dos commits: estado da iter29 (features/iter29, DECISIONS, BACKLOG,
+  WORKFLOW, features.json, campanhas/README, campanhas/iter29) e `.vscode/` (não é do harness).
+- local/: `local/criar-iter29/` (E1, E2, E5 e as 5 provas), `local/tech-lead/iter29/`; cópias antigas iter27/iter28
+  apagáveis quando o founder quiser.
 
 ## Ponteiros
-- archive/iter28/iter28.md · LAST_DELIVERY.md · DECISIONS D-55..D-57 · BACKLOG B-87, B-88, B-17, B-86 ·
-  PORTE-WINDOWS 0.16.0 · local/fechar-iter28/ (relatório, notas, montar.py, etapas.py)
+- features/iter29/ (FEATURE, TASKS, CHECKLIST, propostas) · DECISIONS D-58, D-59 · archive/iter28/iter28.md

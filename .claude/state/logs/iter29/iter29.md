@@ -1,0 +1,9 @@
+# log da feature iter29
+
+## 2026-10-30T13:06:51-0300 — abertura
+- Sessão e lições sem perda no modo árvore, consolidate da árvore e teste .NET de verdade no DoR (B-50 + B-81(a) + B-48)
+- campanha campanhas/iter29 · 9 tasks · primeira 01-TASK-ORACULO
+
+## 2026-10-30T13:08:18-0300 — sessão salva
+- Resumo: iter29 aberta (E1–E5 ok); oraculista despachado
+- Feito: criação E0–E5 aprovada pelo founder; abertura; D-58, D-59; BACKLOG em feature; oraculista contratado e despachado
