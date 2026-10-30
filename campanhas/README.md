@@ -41,4 +41,4 @@ preencha commit/decisão no `close-front`.
 | iter25 | Hotfix 0.13.1 — o arquivo JSON de cada item da árvore carrega o próprio `status`, sempre em dia, conferido pelo validate e preenchido pelo upgrade nos itens existentes | — | em andamento |
 | iter26 | Canonização do modelo de itens (inglês por dentro e na CLI, com aliases), remoção dos campos gravados e nunca lidos, histórico de rejeição e de gate por tentativa, custo real (tokens) por despacho, verify sem culpar a task pela escrita do próprio harness (B-49) e aviso do git add depois do close (B-67) | — | em andamento |
 | iter27 | CLI e motor inteiros em inglês (B-72 + B-68 + B-71): flags en com alias pt e um aviso por chamada, `--include-emitted`, textos sem flag pt, memória interna en, kind `epic` normalizado no upgrade | 362f3c7 | GO |
-| iter28 | Ciclo de vida de story/feature/épico no modo árvore (B-79 + B-83) | — | em andamento |
+| iter28 | Ciclo de vida de story/feature/épico no modo árvore (B-79 + B-83): rollup da story composta, `next` sugere fechar o que está pronto, `plan` sem beco, board plano aponta o comando da árvore, transições declaradas, `new story` com DoR | 53a1034 | GO |
