@@ -615,6 +615,14 @@ def _shown_kind_en(r):
     return code, re.sub(r"(?m)^(- tipo: )epico$", r"\1epic", out)
 
 
+def _board_story_rollup(r, story):
+    """mudança oficial 02 (D-57, iter28): a story COMPOSTA sem task iniciada nem fechada passa a TODO ("a fazer")
+    pelo rollup das tasks (CA-01 da iter28). Só a linha dessa story troca `[ativo]` por `[a fazer]`; o resto do
+    board segue igual."""
+    code, out = _shown(r)
+    return code, re.sub(r"(?m)^(\s*%s) \[ativo\]" % re.escape(story), r"\1 [a fazer]", out)
+
+
 class TestCA02(unittest.TestCase):
     def test_ca02_new_epic_grava_kind_epic(self):
         root, _ = fresh("ca02a")
@@ -636,7 +644,8 @@ class TestCA02(unittest.TestCase):
         root, ids = r["root"], r["ids"]
         self.assertEqual(r["items0"][ids["epc"]][2].get("kind"), "epico", "pré-condição: arquivo antigo")
         self.assertIn(item(root, ids["epc"])[2].get("kind"), ("epico", "epic"))
-        self.assertEqual(_shown(st(root, "board")), _shown(r["board0"]), "board mudou depois do upgrade")
+        self.assertEqual(_board_story_rollup(st(root, "board"), ids["story"]),
+                         _board_story_rollup(r["board0"], ids["story"]), "board mudou depois do upgrade")
         self.assertEqual(_shown_kind_en(st(root, "show", ids["epc"])), _shown_kind_en(r["show0"]["epc"]),
                          "show do épico mudou")
         code, out, err = st(root, "validate", "--strict")
@@ -657,6 +666,8 @@ class TestCA02(unittest.TestCase):
             for d in (a, b):
                 if d.get("kind") in ("epico", "epic"):
                     d["kind"] = "epic"
+            if k == "story" and (a.get("status"), b.get("status")) == ("ACTIVE", "TODO"):
+                a["status"] = "TODO"  # mudança oficial 02 (D-57, iter28): rollup da story composta sem task iniciada
             if a != b:
                 ks = sorted(x for x in set(a) | set(b) if a.get(x) != b.get(x))
                 bad.append("%s (%s): %s" % (ids[k], k, ks))
