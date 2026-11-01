@@ -1,0 +1,183 @@
+# base iter29 — HEAD 1dcd789 (produto = 53a1034, VERSION 0.16.0; commits depois só de estado/oráculos)
+# alvos em TMPDIR do sistema (<TMP>); skill 0.16.0 = git archive a97ee91 (CA-09)
+# D = defeito (falha no HEAD por asserção: FAIL, 0 ERROR); R = controle/calibração (passa no HEAD)
+# dotnet: só o FALSO do oráculo (PATH sem dotnet real — RNF-03)
+# caminhos saneados: raiz do projeto = <PROJETO>, temporário = <TMP>; sha = <SHA>; instante = <T>
+
+## python3 — classificação (rodada completa -v)
+# comando: cd campanhas/iter29/oraculo && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v test_iter29
+# data (date -u): 2026-10-30T16:31:38Z · Python 3.13.3 · 62 testes em 38.483s · FAILED (failures=40)
+CA-01 R ok    TestCA01.test_ca01_controle_8_blocos_e_check_com_argumentos
+CA-01 R ok    TestCA01.test_ca01_controle_save_sem_argumentos_igual_a_hoje
+CA-01 D FAIL  TestCA01.test_ca01_episodio_sessao_salva
+CA-01 D FAIL  TestCA01.test_ca01_load_mostra_antes_dos_8_blocos
+CA-01 D FAIL  TestCA01.test_ca01_recusa_como_no_board_plano
+CA-01 D FAIL  TestCA01.test_ca01_save_grava_os_4_valores_no_carimbo
+CA-02 D FAIL  TestCA02.test_ca02_checkpoint_grava_carimbo_da_arvore
+CA-02 D FAIL  TestCA02.test_ca02_checkpoint_nao_grava_resume_do_board_plano
+CA-02 D FAIL  TestCA02.test_ca02_commit_leva_so_o_carimbo_novo
+CA-02 R ok    TestCA02.test_ca02_controle_board_plano_checkpoint_grava_resume
+CA-02 R ok    TestCA02.test_ca02_controle_save_sem_commit_nao_commita
+CA-03 D FAIL  TestCA03.test_ca03_add
+CA-03 D FAIL  TestCA03.test_ca03_archive
+CA-03 D FAIL  TestCA03.test_ca03_check
+CA-03 R ok    TestCA03.test_ca03_controle_arquivo_ausente_e_lista_vazia
+CA-03 R ok    TestCA03.test_ca03_controle_arquivo_valido_ganha_a_licao
+CA-03 D FAIL  TestCA03.test_ca03_correct_com_arquivo_truncado
+CA-03 D FAIL  TestCA03.test_ca03_correct_com_arquivo_vazio_0_bytes
+CA-03 D FAIL  TestCA03.test_ca03_inject
+CA-03 D FAIL  TestCA03.test_ca03_retract
+CA-03 D FAIL  TestCA03.test_ca03_revalidate
+CA-04 R ok    TestCA04.test_ca04_controle_promocoes_validas
+CA-04 D FAIL  TestCA04.test_ca04_descartar_promocao
+CA-04 D FAIL  TestCA04.test_ca04_registrar_promocao
+CA-04 D FAIL  TestCA04.test_ca04_reincidencia_atualiza_a_proposta
+CA-05 D FAIL  TestCA05.test_ca05_backfill_le_o_log_da_arvore
+CA-05 D FAIL  TestCA05.test_ca05_consolidate_aprende_a_licao_da_task_rejeitada
+CA-05 R ok    TestCA05.test_ca05_controle_board_plano_igual_a_hoje
+CA-05 R ok    TestCA05.test_ca05_controle_log_vazio_zero_sem_erro
+CA-05 R ok    TestCA05.test_ca05_controle_premissa_da_arvore
+CA-06 D FAIL  TestCA06.test_ca06_arvore_bug_id_sem_runner_recusa
+CA-06 D FAIL  TestCA06.test_ca06_arvore_bug_nao_executavel_126_recusa
+CA-06 D FAIL  TestCA06.test_ca06_arvore_bug_nenhum_caso_executado_recusa
+CA-06 D FAIL  TestCA06.test_ca06_arvore_bug_programa_ausente_127_recusa
+CA-06 D FAIL  TestCA06.test_ca06_arvore_fix_roda_o_proving_test
+CA-06 R ok    TestCA06.test_ca06_controle_arvore_bug_verde_recusa_por_passar
+CA-06 R ok    TestCA06.test_ca06_controle_arvore_bug_vermelho_de_verdade_aceito
+CA-06 R ok    TestCA06.test_ca06_controle_arvore_fix_com_teste_que_roda_aceito
+CA-06 R ok    TestCA06.test_ca06_controle_plano_bug_e_fix_vermelhos_aceitos
+CA-06 D FAIL  TestCA06.test_ca06_plano_bug_recusa_com_motivo_e_formatos
+CA-06 D FAIL  TestCA06.test_ca06_plano_fix_roda_o_proving_test
+CA-07 D FAIL  TestCA07.test_ca07_config_json5_antigo_tambem_roda_dotnet
+CA-07 R ok    TestCA07.test_ca07_controle_alvo_python_id_pontilhado_e_unittest
+CA-07 R ok    TestCA07.test_ca07_controle_cmd_explicito_vence
+CA-07 R ok    TestCA07.test_ca07_controle_dotnet_falso_e_sonda
+CA-07 D FAIL  TestCA07.test_ca07_dor_id_pontilhado_roda_dotnet_test_filter
+CA-07 D FAIL  TestCA07.test_ca07_dor_nenhum_caso_recusa
+CA-07 D FAIL  TestCA07.test_ca07_dor_teste_net_verde_recusa_por_passar
+CA-07 D FAIL  TestCA07.test_ca07_dotnet_ausente_recusa_nunca_vermelho
+CA-07 D FAIL  TestCA07.test_ca07_duas_stacks_id_pontilhado_pede_cmd
+CA-07 D FAIL  TestCA07.test_ca07_verify_test_id_roda_dotnet
+CA-08 R ok    TestCA08.test_ca08_controle_doctest_de_comandos
+CA-08 R ok    TestCA08.test_ca08_controle_textos_existem_e_sonda_reconhece
+CA-08 D FAIL  TestCA08.test_ca08_referencia_do_save_na_arvore
+CA-08 D FAIL  TestCA08.test_ca08_textos_do_test_id_ensinam_os_formatos
+CA-09 R ok    TestCA09.test_ca09_controle_alvo_0160_nao_roda_dotnet
+CA-09 R ok    TestCA09.test_ca09_controle_events_e_licoes_intactos
+CA-09 R ok    TestCA09.test_ca09_controle_reaplicar_nao_muda
+CA-09 D FAIL  TestCA09.test_ca09_id_pontilhado_net_sem_mudar_o_config
+CA-09 D FAIL  TestCA09.test_ca09_sessao_da_arvore_no_alvo_atualizado
+CA-09 D FAIL  TestCA09.test_ca09_textos_emitidos_novos
+CA-09 D FAIL  TestCA09.test_ca09_versao_e_uma_entrada_nova_no_catalogo
+# total: 40 D (40 FAIL) · 22 R (22 ok) · ERROR 0
+
+## /usr/bin/python3 — classificação (rodada completa -v)
+# comando: cd campanhas/iter29/oraculo && PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m unittest -v test_iter29
+# data (date -u): 2026-10-30T16:32:16Z · Python 3.9.6 · 62 testes em 39.551s · FAILED (failures=40)
+CA-01 R ok    TestCA01.test_ca01_controle_8_blocos_e_check_com_argumentos
+CA-01 R ok    TestCA01.test_ca01_controle_save_sem_argumentos_igual_a_hoje
+CA-01 D FAIL  TestCA01.test_ca01_episodio_sessao_salva
+CA-01 D FAIL  TestCA01.test_ca01_load_mostra_antes_dos_8_blocos
+CA-01 D FAIL  TestCA01.test_ca01_recusa_como_no_board_plano
+CA-01 D FAIL  TestCA01.test_ca01_save_grava_os_4_valores_no_carimbo
+CA-02 D FAIL  TestCA02.test_ca02_checkpoint_grava_carimbo_da_arvore
+CA-02 D FAIL  TestCA02.test_ca02_checkpoint_nao_grava_resume_do_board_plano
+CA-02 D FAIL  TestCA02.test_ca02_commit_leva_so_o_carimbo_novo
+CA-02 R ok    TestCA02.test_ca02_controle_board_plano_checkpoint_grava_resume
+CA-02 R ok    TestCA02.test_ca02_controle_save_sem_commit_nao_commita
+CA-03 D FAIL  TestCA03.test_ca03_add
+CA-03 D FAIL  TestCA03.test_ca03_archive
+CA-03 D FAIL  TestCA03.test_ca03_check
+CA-03 R ok    TestCA03.test_ca03_controle_arquivo_ausente_e_lista_vazia
+CA-03 R ok    TestCA03.test_ca03_controle_arquivo_valido_ganha_a_licao
+CA-03 D FAIL  TestCA03.test_ca03_correct_com_arquivo_truncado
+CA-03 D FAIL  TestCA03.test_ca03_correct_com_arquivo_vazio_0_bytes
+CA-03 D FAIL  TestCA03.test_ca03_inject
+CA-03 D FAIL  TestCA03.test_ca03_retract
+CA-03 D FAIL  TestCA03.test_ca03_revalidate
+CA-04 R ok    TestCA04.test_ca04_controle_promocoes_validas
+CA-04 D FAIL  TestCA04.test_ca04_descartar_promocao
+CA-04 D FAIL  TestCA04.test_ca04_registrar_promocao
+CA-04 D FAIL  TestCA04.test_ca04_reincidencia_atualiza_a_proposta
+CA-05 D FAIL  TestCA05.test_ca05_backfill_le_o_log_da_arvore
+CA-05 D FAIL  TestCA05.test_ca05_consolidate_aprende_a_licao_da_task_rejeitada
+CA-05 R ok    TestCA05.test_ca05_controle_board_plano_igual_a_hoje
+CA-05 R ok    TestCA05.test_ca05_controle_log_vazio_zero_sem_erro
+CA-05 R ok    TestCA05.test_ca05_controle_premissa_da_arvore
+CA-06 D FAIL  TestCA06.test_ca06_arvore_bug_id_sem_runner_recusa
+CA-06 D FAIL  TestCA06.test_ca06_arvore_bug_nao_executavel_126_recusa
+CA-06 D FAIL  TestCA06.test_ca06_arvore_bug_nenhum_caso_executado_recusa
+CA-06 D FAIL  TestCA06.test_ca06_arvore_bug_programa_ausente_127_recusa
+CA-06 D FAIL  TestCA06.test_ca06_arvore_fix_roda_o_proving_test
+CA-06 R ok    TestCA06.test_ca06_controle_arvore_bug_verde_recusa_por_passar
+CA-06 R ok    TestCA06.test_ca06_controle_arvore_bug_vermelho_de_verdade_aceito
+CA-06 R ok    TestCA06.test_ca06_controle_arvore_fix_com_teste_que_roda_aceito
+CA-06 R ok    TestCA06.test_ca06_controle_plano_bug_e_fix_vermelhos_aceitos
+CA-06 D FAIL  TestCA06.test_ca06_plano_bug_recusa_com_motivo_e_formatos
+CA-06 D FAIL  TestCA06.test_ca06_plano_fix_roda_o_proving_test
+CA-07 D FAIL  TestCA07.test_ca07_config_json5_antigo_tambem_roda_dotnet
+CA-07 R ok    TestCA07.test_ca07_controle_alvo_python_id_pontilhado_e_unittest
+CA-07 R ok    TestCA07.test_ca07_controle_cmd_explicito_vence
+CA-07 R ok    TestCA07.test_ca07_controle_dotnet_falso_e_sonda
+CA-07 D FAIL  TestCA07.test_ca07_dor_id_pontilhado_roda_dotnet_test_filter
+CA-07 D FAIL  TestCA07.test_ca07_dor_nenhum_caso_recusa
+CA-07 D FAIL  TestCA07.test_ca07_dor_teste_net_verde_recusa_por_passar
+CA-07 D FAIL  TestCA07.test_ca07_dotnet_ausente_recusa_nunca_vermelho
+CA-07 D FAIL  TestCA07.test_ca07_duas_stacks_id_pontilhado_pede_cmd
+CA-07 D FAIL  TestCA07.test_ca07_verify_test_id_roda_dotnet
+CA-08 R ok    TestCA08.test_ca08_controle_doctest_de_comandos
+CA-08 R ok    TestCA08.test_ca08_controle_textos_existem_e_sonda_reconhece
+CA-08 D FAIL  TestCA08.test_ca08_referencia_do_save_na_arvore
+CA-08 D FAIL  TestCA08.test_ca08_textos_do_test_id_ensinam_os_formatos
+CA-09 R ok    TestCA09.test_ca09_controle_alvo_0160_nao_roda_dotnet
+CA-09 R ok    TestCA09.test_ca09_controle_events_e_licoes_intactos
+CA-09 R ok    TestCA09.test_ca09_controle_reaplicar_nao_muda
+CA-09 D FAIL  TestCA09.test_ca09_id_pontilhado_net_sem_mudar_o_config
+CA-09 D FAIL  TestCA09.test_ca09_sessao_da_arvore_no_alvo_atualizado
+CA-09 D FAIL  TestCA09.test_ca09_textos_emitidos_novos
+CA-09 D FAIL  TestCA09.test_ca09_versao_e_uma_entrada_nova_no_catalogo
+# total: 40 D (40 FAIL) · 22 R (22 ok) · ERROR 0
+
+## igualdade teste a teste python3 × /usr/bin/python3: IGUAL
+
+## motivo de cada D no HEAD (1ª linha da asserção, python3)
+TestCA01.test_ca01_episodio_sessao_salva: False is not true : a memória deveria ganhar o episódio 'sessão salva: fez FEZ-ANA-111; próximo PROXIMO-ANA-222' (.swarm/memory/episodes.jsonl: 0 linhas)
+TestCA01.test_ca01_load_mostra_antes_dos_8_blocos: Lists differ: ['load: --did (FEZ-ANA-111) não aparece an[501 chars]cos'] != [] — 1º: 'load: --did (FEZ-ANA-111) não aparece antes dos 8 blocos'
+TestCA01.test_ca01_recusa_como_no_board_plano: Lists differ: ['--next vazio: árvore RC 0 ≠ board plano [178 chars]C 1'] != [] — 1º: '--next vazio: árvore RC 0 ≠ board plano RC 1'
+TestCA01.test_ca01_save_grava_os_4_valores_no_carimbo: Lists differ: ['--did', '--next', '--blocked', '--decision'] != [] — 1º: '--did'
+TestCA02.test_ca02_checkpoint_grava_carimbo_da_arvore: None is not true : o checkpoint (accept com mandato ativo) deveria gravar um carimbo em .swarm/state/sessoes/
+TestCA02.test_ca02_checkpoint_nao_grava_resume_do_board_plano: True is not false : no modo árvore o checkpoint não pode gravar .swarm/session/resume.json5
+TestCA02.test_ca02_commit_leva_so_o_carimbo_novo: '<SHA>' == '<SHA>' : save --commit na árvore não commitou nada
+TestCA03.test_ca03_add: Lists differ: ['RC 0 (esperado 1)', 'a saída não nomeia [210 chars]e"}'] != [] — 1º: 'RC 0 (esperado 1)'
+TestCA03.test_ca03_archive: Lists differ: ['RC 0 (esperado 1)', 'a saída não nomeia [89 chars] 0}'] != [] — 1º: 'RC 0 (esperado 1)'
+TestCA03.test_ca03_check: Lists differ: ['RC 0 (esperado 1)', 'a saída não nomeia [127 chars]O>>'] != [] — 1º: 'RC 0 (esperado 1)'
+TestCA03.test_ca03_correct_com_arquivo_truncado: Lists differ: ['RC 0 (esperado 1)', 'a saída não nomeia [252 chars]t"}'] != [] — 1º: 'RC 0 (esperado 1)'
+TestCA03.test_ca03_correct_com_arquivo_vazio_0_bytes: Lists differ: ['RC 0 (esperado 1)', 'a saída não nomeia [249 chars]t"}'] != [] — 1º: 'RC 0 (esperado 1)'
+TestCA03.test_ca03_inject: Lists differ: ['RC 0 (esperado 1)', 'a saída não nomeia [112 chars]O>>'] != [] — 1º: 'RC 0 (esperado 1)'
+TestCA03.test_ca03_retract: Lists differ: ['a saída não nomeia o arquivo dev-billing[122 chars]ing'] != [] — 1º: 'a saída não nomeia o arquivo dev-billing.json5'
+TestCA03.test_ca03_revalidate: Lists differ: ['RC 0 (esperado 1)', 'a saída não nomeia [143 chars]\n}'] != [] — 1º: 'RC 0 (esperado 1)'
+TestCA04.test_ca04_descartar_promocao: Lists differ: ['RC 0 (esperado 1)', 'a saída não nomeia [238 chars]ões'] != [] — 1º: 'RC 0 (esperado 1)'
+TestCA04.test_ca04_registrar_promocao: Lists differ: ['RC 0 (esperado 1)', 'a saída não nomeia [259 chars]ões'] != [] — 1º: 'RC 0 (esperado 1)'
+TestCA04.test_ca04_reincidencia_atualiza_a_proposta: Lists differ: ['RC 0 (esperado 1)', 'a saída não nomeia [215 chars]ões'] != [] — 1º: 'RC 0 (esperado 1)'
+TestCA05.test_ca05_backfill_le_o_log_da_arvore: 0 not greater than 0 : sem episodes.jsonl, o backfill deveria reconstruir episódios do log da árvore: {
+TestCA05.test_ca05_consolidate_aprende_a_licao_da_task_rejeitada: 0 not greater than or equal to 1 : a lição da task rejeitada deveria entrar no conhecimento: {
+TestCA06.test_ca06_arvore_bug_id_sem_runner_recusa: Lists differ: ['RC 0 (esperado 1: o DoR deveria recusar)[328 chars]net"] != [] — 1º: 'RC 0 (esperado 1: o DoR deveria recusar) no start'
+TestCA06.test_ca06_arvore_bug_nao_executavel_126_recusa: Lists differ: ['RC 0 (esperado 1: o DoR deveria recusar)[328 chars]net"] != [] — 1º: 'RC 0 (esperado 1: o DoR deveria recusar) no start'
+TestCA06.test_ca06_arvore_bug_nenhum_caso_executado_recusa: Lists differ: ['a recusa não diz o motivo (nenhum caso d[576 chars]es)'] != [] — 1º: 'a recusa não diz o motivo (nenhum caso de teste executado)'
+TestCA06.test_ca06_arvore_bug_programa_ausente_127_recusa: Lists differ: ['RC 0 (esperado 1: o DoR deveria recusar)[328 chars]net"] != [] — 1º: 'RC 0 (esperado 1: o DoR deveria recusar) no start'
+TestCA06.test_ca06_arvore_fix_roda_o_proving_test: Lists differ: ['FIX sem runner: RC 0 (esperado 1: o DoR [1162 chars]net"] != [] — 1º: 'FIX sem runner: RC 0 (esperado 1: o DoR deveria recusar) no start'
+TestCA06.test_ca06_plano_bug_recusa_com_motivo_e_formatos: Lists differ: ['BUG sem runner: a recusa não cita os for[761 chars]ho)'] != [] — 1º: 'BUG sem runner: a recusa não cita os formatos aceitos (`arq.py::nome`, `cmd:<comando>`, .NET)'
+TestCA06.test_ca06_plano_fix_roda_o_proving_test: Lists differ: ['FIX sem runner: a recusa não cita os for[406 chars]ady'] != [] — 1º: 'FIX sem runner: a recusa não cita os formatos aceitos (`arq.py::nome`, `cmd:<comando>`, .NET)'
+TestCA07.test_ca07_config_json5_antigo_tambem_roda_dotnet: False is not true : com o config.json5 da 0.16.0 o id pontilhado num alvo .NET deveria rodar o dotnet (chamadas: [])
+TestCA07.test_ca07_dor_id_pontilhado_roda_dotnet_test_filter: Lists differ: ['o DoR não chamou `dotnet test --filter F[85 chars][])'] != [] — 1º: 'o DoR não chamou `dotnet test --filter FullyQualifiedName~Contoso.Billing.Tests.DiscountTests.TotalNuncaNegativo` (chamadas: [])'
+TestCA07.test_ca07_dor_nenhum_caso_recusa: Lists differ: ['o DoR não chamou o dotnet test com o fil[390 chars]net"] != [] — 1º: 'o DoR não chamou o dotnet test com o filtro (chamadas: [])'
+TestCA07.test_ca07_dor_teste_net_verde_recusa_por_passar: False is not true : chamadas: []
+TestCA07.test_ca07_dotnet_ausente_recusa_nunca_vermelho: Lists differ: ['RC 0 (esperado 1: o DoR deveria recusar)[328 chars]net"] != [] — 1º: 'RC 0 (esperado 1: o DoR deveria recusar) no start'
+TestCA07.test_ca07_duas_stacks_id_pontilhado_pede_cmd: Lists differ: ['RC 0 (esperado 1: o DoR deveria recusar)[365 chars]guo'] != [] — 1º: 'RC 0 (esperado 1: o DoR deveria recusar) no start'
+TestCA07.test_ca07_verify_test_id_roda_dotnet: False is not true : o verify (test:<id>) deveria rodar `dotnet test --filter FullyQualifiedName~Contoso.Billing.Tests.DiscountTests.TotalNuncaNegativo` (chamadas: [])
+TestCA08.test_ca08_referencia_do_save_na_arvore: False is not true : docs/06-referencia-cli.md (#### `cs-session save`) deveria dizer que na árvore did/next/blocked/decision aparecem no `load`
+TestCA08.test_ca08_textos_do_test_id_ensinam_os_formatos: Lists differ: ['assets/templates/product-process.md: sem[1479 chars]et)'] != [] — 1º: 'assets/templates/product-process.md: sem `cmd:<comando>`'
+TestCA09.test_ca09_id_pontilhado_net_sem_mudar_o_config: False is not true : alvo atualizado com o config.json5 de antes: o id pontilhado deveria rodar o dotnet (chamadas: [])
+TestCA09.test_ca09_sessao_da_arvore_no_alvo_atualizado: False is not true : depois do upgrade, o load da árvore deveria mostrar did/next: 'carimbo de <T> (<T>.json)\n\n'
+TestCA09.test_ca09_textos_emitidos_novos: Lists differ: ['.claude/skills/new-task/SKILL.md: sem ex[438 chars]et)'] != [] — 1º: '.claude/skills/new-task/SKILL.md: sem exemplo pytest `arq.py::nome`'
+TestCA09.test_ca09_versao_e_uma_entrada_nova_no_catalogo: (0, 16, 0) not greater than (0, 16, 0) : VERSION 0.16.0 não é maior que a do alvo (0.16.0)
