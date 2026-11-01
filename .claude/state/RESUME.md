@@ -1,7 +1,7 @@
 <!-- resume-stamp
 FEATURES: iter29
 BRANCH: release/desenv-mac
-HEAD: af7a657
+HEAD: 13f848c
 PRODUTO: 3fcdf016c97ac92b488df42df17d5943026aea71
 ESTADO: 33352e26f7c656f3cf5e168219fcfae993bb35fb
 GATE: PENDENTE

@@ -29,3 +29,4 @@
 {"evento": "sessao-salva", "data": "2026-10-30T13:08:49-0300", "resumo": "iter29 aberta; oraculista em curso", "branch": "release/desenv-mac", "head": "3031e73", "features": ["iter29"]}
 {"evento": "sessao-salva", "data": "2026-11-01T13:10:33-0300", "resumo": "iter29 5/9 DONE (modo autônomo); 06 em conferência", "branch": "release/desenv-mac", "head": "1dcd789", "features": ["iter29"], "feature": "iter29"}
 {"evento": "sessao-salva", "data": "2026-11-01T19:14:49-0300", "resumo": "iter29 6/9 DONE; 07 revisada (APPROVED), régua completa rodando; D-60", "branch": "release/desenv-mac", "head": "af7a657", "features": ["iter29"], "feature": "iter29"}
+{"evento": "sessao-salva", "data": "2026-11-01T19:18:27-0300", "resumo": "D-61: seguir até o commit da feature; oráculo iter29 commitado (13f848c)", "branch": "release/desenv-mac", "head": "13f848c", "features": ["iter29"]}
