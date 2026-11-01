@@ -1,9 +1,9 @@
 <!-- resume-stamp
 FEATURES: iter29
 BRANCH: release/desenv-mac
-HEAD: 3031e73
+HEAD: 1dcd789
 PRODUTO: 3fcdf016c97ac92b488df42df17d5943026aea71
-ESTADO: 341c326f2586ec4796ebeb75194c5da6bc617cb1
+ESTADO: 23c42604e8de3d3e7b02ae6a673a92bd96a41489
 GATE: PENDENTE
 -->
 
@@ -20,30 +20,40 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado: iter29 (0.17.0; B-50 + B-81(a) + B-48), escolhida pelo founder ("Sigo com sua recomenacao", 2026-10-29)
-  e aberta com E1–E5 aprovadas ("ok") em 2026-10-30. Em curso: 01-TASK-ORACULO pelo oraculista (agente separado, /rh,
-  opus), escrevendo só em `campanhas/iter29/oraculo/`.
-- NÃO autorizado: corrigir produto antes da aprovação do founder na campanha (`ac.py check intake.3`); rodar o script
-  de aprovação ou pedir a senha; push (11+ commits à frente do `origin`); publicar o pacote (B-08); B-81(b), B-80, B-76
-  e outras stacks no runner (fora da iter29); editar `.claude/CLAUDE.md` direto; rodar o portão dentro de subagente.
-- Aguardando decisão: — (o modo do /tech-lead — autônomo ou iterativo — será perguntado depois da aprovação).
+- Autorizado: iter29 (0.17.0; B-50 + B-81(a) + B-48) em MODO AUTÔNOMO ("automomo", founder, 2026-10-30), depois de E1–E5
+  "ok" e da aprovação da campanha pelo founder no script local ("aprovado", 2026-10-30). O tech-lead executa as tasks
+  até o gate `aceite_humano`, parando só em gates humanos, IMPASSE ou decisão de desenho fora das tasks.
+- NÃO autorizado: portar/commitar produto antes do aceite do founder; push (11+ commits à frente do `origin`); publicar o
+  pacote (B-08); B-81(b), B-80, B-76 e stacks além de .NET; mudar o oráculo congelado (`497b1ef2b8ec`) fora de mudança
+  oficial decidida pelo founder; rodar o portão dentro de subagente (B-70); editar `.claude/CLAUDE.md` direto; arquivo
+  fora dos Arquivos permitidos; rodar o script de aprovação ou pedir a senha.
+- Aguardando decisão: — (candidatos ao BACKLOG, para o fechamento: `cs-state autonomy start` da árvore sai "inexistente";
+  teste inexistente em formato válido num alvo Python conta como vermelho; erro de build/coleta conta como execução;
+  MENOR das revisões nos Handoffs).
 
 ## Onde paramos
-- iter29 aberta 0/9 tasks; campanha `campanhas/iter29/` na etapa intake. D-58 (escolha + E1) e D-59 (desenho da E3) no
-  DECISIONS; B-50, B-48 e B-81(a) "em feature iter29" no BACKLOG.
-- Oraculista despachado em 2026-10-30 (ficha `local/tech-lead/iter29/ficha-oraculista.txt`).
+- iter29 5/9 DONE/PASS: 01 oráculo (62 testes, congelado), 02 sessão, 03 lições, 04 consolidate, 05 teste no DoR (3 ciclos:
+  2 CHANGES_REQUESTED com decisão técnica do tech-lead em `local/tech-lead/iter29/05-TASK-TESTE-DOR/findings-ciclo*.md`).
+  Campanha na etapa `correcao` (intake → plano registrados na ABERTURA — B-17 aplicado).
+- 06 textos IN_PROGRESS: executor DONE, revisor sonnet APPROVED com 1 MENOR a corrigir antes de marcar — `docs/02-harness.md:341`
+  o parágrafo "Formatos do test-id" está no MEIO da tabela de DoR (entre as linhas 339 e 342) e quebra o Markdown; mover
+  para depois da linha `story_dod`. Régua completa da cópia rodando (`local/tech-lead/iter29/regua-06/`).
+- Oráculo iter29 na cópia: 56/62 (faltam CA-08 — feito pela 06, a medir — e CA-09 da 07).
 
 ## Próximos passos
-1. Conferir o retorno do oraculista (snapshot: só os 3 arquivos), reproduzir o base.txt nos 2 Pythons e congelar:
-   `python3 .claude/tools/ac/ac.py --work campanhas/iter29 oracle freeze --file campanhas/iter29/oraculo/ESPEC.md --file campanhas/iter29/oraculo/test_iter29.py --file campanhas/iter29/oraculo/base.txt`
-2. `bash .claude/tools/script-aprovacao.sh iter29` → o founder roda `local/aprovar-iter29.sh` no terminal dele.
-3. Registrar intake → plano na campanha (B-17) e `/tech-lead` (pergunta o modo).
+1. Ler `local/tech-lead/iter29/regua-06/{suites,iter29,d35}.txt`; despachar o ajuste do `docs/02` (executor novo, só esse
+   arquivo, na cópia); conferir; Handoff e `python3 .claude/tools/feature.py task marcar iter29 06-TASK-TEXTOS --status DONE --gate PASS --nota "…"`.
+2. 07-TASK-VERSAO (VERSION 0.17.0, migração harness + emit, docs/09, teste de upgrade) → revisão → régua.
+3. 08-TASK-QA: portão sob o tech-lead (`caffeinate -i bash .claude/tools/portao.sh iter29 --lista <arquivos> --oraculo campanhas/iter29/oraculo:test_iter29 …`), depois 09-TASK-REVIEW e o pacote de aceite ao founder.
 
 ## Estado do ambiente
-- Git: `release/desenv-mac` @ 3031e73. Fora dos commits: estado da iter29 (features/iter29, DECISIONS, BACKLOG,
-  WORKFLOW, features.json, campanhas/README, campanhas/iter29) e `.vscode/` (não é do harness).
-- local/: `local/criar-iter29/` (E1, E2, E5 e as 5 provas), `local/tech-lead/iter29/`; cópias antigas iter27/iter28
-  apagáveis quando o founder quiser.
+- Git: `release/desenv-mac` @ 1dcd789 (+ commit de estado deste save). Fora dos commits: `campanhas/iter29/` (oráculo e
+  ledger local), a linha da iter29 em `campanhas/README.md` e `.vscode/` (não é do harness). Produto vivo intacto: todo o
+  produto está na cópia `local/work/iter29/codebase-specialists`.
+- local/: `local/tech-lead/iter29/` (fichas, diffs, réguas, findings, `agentes.txt` com os ids para custo),
+  `local/criar-iter29/` (E1/E2/E5 e as provas), cópias antigas iter27/iter28 apagáveis quando o founder quiser.
+- Custo medido até aqui (`custo.py resumo`): opus 7 despachos/253 turnos, sonnet 8/110, NOT_RUN 0.
 
 ## Ponteiros
-- features/iter29/ (FEATURE, TASKS, CHECKLIST, propostas) · DECISIONS D-58, D-59 · archive/iter28/iter28.md
+- features/iter29/ (FEATURE, TASKS com Handoffs, HISTORICO) · DECISIONS D-58, D-59 · campanhas/iter29/oraculo ·
+  local/tech-lead/iter29/ · archive/iter28/iter28.md

@@ -7,8 +7,8 @@ grupo: G1
 agente: corretor (papel; o executor real e o model passado vão para o Handoff)
 CA: CA-01, CA-02
 depends: 01-TASK-ORACULO (o oráculo congelado é a régua da correção)
-status: PENDENTE
-gate: PENDENTE
+status: DONE
+gate: PASS
 
 ## Goal
 No modo árvore, `cs-session save` passa os 4 campos ao carimbo (fora dos 8 blocos), grava o episódio "sessão salva",
@@ -52,3 +52,22 @@ cd campanhas/iter29/oraculo && CS_SKILL_DIR=../../../local/work/iter29/codebase-
 ```
 
 ## Handoff
+- Executor: Claude Code `general-purpose` · sonnet (ciclo 1, roteamento), 2026-10-30, na cópia `local/work/iter29/`, em
+  paralelo com a 03 e a 05 (arquivos disjuntos). Retorno em `local/tech-lead/iter29/agentes.txt` (ids) e no chat.
+- Arquivos (snapshot conferido: só os permitidos; produto vivo intacto): `scripts/harness/engine/session.py`
+  (`tree_save` recebe did/next/blocked/decision/commit/auto — helpers `_tree_fields`, `_tree_episode`; campos no
+  carimbo FORA dos 8 blocos; episódio "sessão salva"; `--commit` só do carimbo novo; `tree_load` mostra
+  fez/próximo/bloqueio/decisão antes dos blocos, também no `--brief`), `scripts/harness/engine/autonomy.py`
+  (`checkpoint` na árvore chama `tree_save`, sem `resume.json5`), `scripts/harness/tests/test_iter29_sessao.py` (novo, 5).
+- Resultado por CA: CA-01 PASS (TestCA01 6/6), CA-02 PASS (TestCA02 5/5), python3 3.13 e /usr/bin/python3 3.9. RED: não
+  observado pelo executor; o vermelho do HEAD é o do base.txt (6+5 → 4+3 D FAIL).
+- Régua (tech-lead, `local/tech-lead/iter29/regua-020305/`, cópia 02+03+05): harness 513 OK (16 skip) e memory 66 OK nos
+  2 Pythons; oráculo iter29 54/62 (restam só CA-05/08/09, das tasks 04/06/07); D-35 antecipado: 15 oráculos antigos
+  IGUAIS ao HEAD. Privacidade 0; nenhum `def` removido.
+- Revisor: Claude Code `general-purpose` · opus (área sensível), instância isolada que não executou → APPROVED (testou
+  à parte: save sem argumentos com as chaves de hoje; `--commit` com outro arquivo em stage leva só o carimbo; recusa
+  sem gravar; `load --brief` JSON válido). Snapshot pós-revisor: nada escrito.
+- MENOR (ressalvas): (1) na árvore, `save --commit` SEM did/next grava e commita carimbo sem campos (o board plano
+  recusa) — desenho "sem argumentos = como hoje"; (2) RC do `git commit` ignorado (paridade com o board plano; sem aviso).
+- Limites: o checkpoint na árvore só dispara com mandato escrito à mão (nenhuma CLI o cria — achado do oráculo); o
+  `_tree_episode` não faz `makedirs` (alvo sem `.swarm/memory/` perde o episódio em silêncio, como o try do plano).

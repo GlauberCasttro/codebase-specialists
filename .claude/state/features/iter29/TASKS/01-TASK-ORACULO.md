@@ -7,8 +7,8 @@ grupo: —
 agente: oraculista (persona via /rh; agente SEPARADO de qualquer corretor)
 CA: CA-01, CA-02, CA-03, CA-04, CA-05, CA-06, CA-07, CA-08, CA-09
 depends: —
-status: PENDENTE
-gate: PENDENTE
+status: DONE
+gate: PASS
 
 ## Goal
 Escrever a ESPEC e os testes que provam CA-01..CA-09 contra a CLI do alvo (como as provas da E2), com defeitos (D) que
@@ -52,3 +52,32 @@ cd campanhas/iter29/oraculo && CS_SKILL_DIR=../../.. python3 -m unittest -v test
 ```
 
 ## Handoff
+- Oraculista: Claude Code `general-purpose` · opus, contratado pelo /rh (ficha `local/tech-lead/iter29/ficha-oraculista.txt`,
+  conferida), 2026-10-30; agente separado de qualquer corretor. Escreveu só os 3 arquivos permitidos (snapshot: `git
+  status` só com `campanhas/iter29/` novo e a linha da abertura no `campanhas/README.md`; produto sem diff).
+- Arquivos: `ESPEC.md` (cenário/motivo/classe por teste; formato do `dotnet` falso: vermelho exit 1, "No test matches"
+  exit 0, verde exit 0), `test_iter29.py` (TestCA01..TestCA09, 62 testes; alvos emitidos em árvore + board plano pelo
+  fixture; PATH sem nenhum `dotnet` real), `base.txt`.
+- Medida no HEAD (reprodução do tech-lead, `local/tech-lead/iter29/01-TASK-ORACULO/verif-*.txt`): `python3` 3.13 → Ran 62,
+  failures=40, 0 ERROR; `/usr/bin/python3` 3.9 → Ran 62, failures=40, 0 ERROR; os 40 FAIL são os mesmos nos 2 Pythons e
+  iguais aos 40 D do base.txt; 22 R ok.
+- Congelado pelo tech-lead com os 3 arquivos → `497b1ef2b8ec`; `oracle verify` intacto.
+- Achados do oraculista (CONFIRMADOS por ele):
+  1. CA-01 × medida: o board plano NÃO recusa quebra de linha — `_one_line` (`session.py:112-118`) junta as linhas; só
+     recusa vazio/ausente e > 240 caracteres. O teste trava "mesmo RC do board plano, medido ao vivo" (a frase "recusa"
+     do CA-01 vale como "igual ao board plano").
+  2. CA-02 × medida: na árvore, `cs-state autonomy start --feature|--story` sai RC 1 "inexistente" (`autonomy.py:60`); o
+     checkpoint (`engine.py:1659-1662`) só dispara com `.swarm/.engine/autonomy.json` ativo, que nenhuma CLI cria na
+     árvore. O D do checkpoint usa o mandato escrito à mão na forma do `autonomy.start` (o F2 se reproduz pela CLI do
+     accept). Candidato ao BACKLOG: o `autonomy start` da árvore.
+  3. CA-04: nenhum código grava `applied: true` (só `applied: False`, `mem.py:884`); cobertas as 3 escritas da E2.
+  4. PRÉ-EXISTENTE (CA-05): o `backfill_episodes` passa o evento cru ao `episode_from_event`, que só reconhece a forma de
+     episódio — mesmo no board plano, sem `episodes.jsonl`, o backfill reconstrói 0. O D da árvore exige > 0 quando faltam
+     (a correção precisa converter o evento como o `_episode_view`).
+  5. Os textos emitidos `.claude/skills/new-task|new-story/SKILL.md` repetem a linha `--failing-test` dos templates.
+  6. PRÉ-EXISTENTE fora do escopo: `guard-privacidade.sh` do projeto acusa 22 achados em
+     `evals/fixtures/py-billing/repo/tests/fixtures/legacy-dotnet/obj/` (gitignored, não versionados).
+- Limites e lacunas declarados: os D verdes com uma entrega correta são desenho, não medida; a saída do `dotnet test` real
+  não foi medida (MTP pode sair 8 em "nenhum caso"); o CA-08 exige os formatos nos 7 textos do Escopo, inclusive o
+  `docs/06` (dump do `--help`); o alvo .NET "sem marcador Python" apaga os `.py` fora de `.swarm/` e `.claude/`.
+- Custo: `custo.py registrar` → 79 turnos (opus).

@@ -7,7 +7,7 @@ grupo: G3
 agente: corretor (papel; o executor real e o model passado vão para o Handoff)
 CA: CA-08
 depends: 05-TASK-TESTE-DOR (os textos citam os formatos e as recusas que a 05 entrega), 02-TASK-SESSAO (os textos dizem onde o load mostra did/next na árvore)
-status: PENDENTE
+status: IN_PROGRESS
 gate: PENDENTE
 
 ## Goal

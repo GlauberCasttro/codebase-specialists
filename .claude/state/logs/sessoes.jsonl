@@ -27,3 +27,4 @@
 {"evento": "sessao-salva", "data": "2026-10-29T22:58:17-0300", "resumo": "iter28 entregue (0.16.0, 53a1034) e instalada; IDLE; aguardando a escolha da próxima feature", "branch": "release/desenv-mac", "head": "a97ee91", "features": []}
 {"evento": "sessao-salva", "data": "2026-10-30T13:08:18-0300", "resumo": "iter29 aberta (E1–E5 ok); oraculista despachado", "branch": "release/desenv-mac", "head": "3031e73", "features": ["iter29"], "feature": "iter29"}
 {"evento": "sessao-salva", "data": "2026-10-30T13:08:49-0300", "resumo": "iter29 aberta; oraculista em curso", "branch": "release/desenv-mac", "head": "3031e73", "features": ["iter29"]}
+{"evento": "sessao-salva", "data": "2026-11-01T13:10:33-0300", "resumo": "iter29 5/9 DONE (modo autônomo); 06 em conferência", "branch": "release/desenv-mac", "head": "1dcd789", "features": ["iter29"], "feature": "iter29"}

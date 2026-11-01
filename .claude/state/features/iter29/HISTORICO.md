@@ -111,3 +111,46 @@
     - Teste no DoR: `test_iter26_modelo.py` e o oráculo iter26 (`test_iter26.py:688-694`) gravam `failing_test`
       `tests.test_red` (Python); `test_iter19_estado.py` e `test_machines.py` passam por `resolve_test` com ids Python. Nenhum
       cobre id não resolvível, exit 127 ou alvo .NET — e os controles Python precisam continuar iguais.
+
+## [PASS] 01-TASK-ORACULO — 2026-10-30T13:37:06-0300
+- status: DONE · gate: PASS
+- oráculo 62 testes (40 D FAIL / 22 R ok nos 2 Pythons, 0 ERROR), congelado 497b1ef2b8ec
+
+## [NOTA] 02-TASK-SESSAO — 2026-10-30T21:03:53-0300
+- status: IN_PROGRESS · gate: PENDENTE
+
+## [NOTA] 03-TASK-LICOES — 2026-10-30T21:03:53-0300
+- status: IN_PROGRESS · gate: PENDENTE
+
+## [NOTA] 05-TASK-TESTE-DOR — 2026-10-30T21:03:53-0300
+- status: IN_PROGRESS · gate: PENDENTE
+
+## [REJECT] 05-TASK-TESTE-DOR — 2026-10-30T21:43:28-0300
+- status: IN_PROGRESS · gate: FAIL
+- revisor opus CHANGES_REQUESTED: F1 regex 'nenhum caso' casa saída com teste executado (dotnet multi-projeto; 'Subtotal: 0' Python); F2 ambíguo rebaixa AC da US a verification_command em silêncio; ciclo 2
+
+## [PASS] 02-TASK-SESSAO — 2026-10-31T14:02:15-0300
+- status: DONE · gate: PASS
+- régua PASS 2 Pythons (harness 513, memory 66; D-35 igual); revisor opus APPROVED
+
+## [PASS] 03-TASK-LICOES — 2026-10-31T14:02:15-0300
+- status: DONE · gate: PASS
+- régua PASS 2 Pythons (harness 513, memory 66; D-35 igual); revisor sonnet APPROVED
+
+## [NOTA] 04-TASK-CONSOLIDATE — 2026-10-31T14:02:24-0300
+- status: IN_PROGRESS · gate: PENDENTE
+
+## [REJECT] 05-TASK-TESTE-DOR — 2026-10-31T14:33:20-0300
+- status: IN_PROGRESS · gate: FAIL
+- ciclo 2: revisor opus CHANGES_REQUESTED: prova de execução só nos últimos 1500 bytes (dotnet 4+ projetos volta a 'nenhum caso'); MENOR pytest exit 5 '-k'; MENOR .csproj de fixture deixa alvo Python ambíguo; ciclo 3
+
+## [PASS] 04-TASK-CONSOLIDATE — 2026-10-31T15:05:17-0300
+- status: DONE · gate: PASS
+- régua PASS 2 Pythons (harness 524, memory 73; D-35 igual); revisor sonnet APPROVED
+
+## [PASS] 05-TASK-TESTE-DOR — 2026-11-01T12:46:01-0300
+- status: DONE · gate: PASS
+- ciclo 3: régua PASS 2 Pythons (harness 536; D-35 igual); revisor opus APPROVED
+
+## [NOTA] 06-TASK-TEXTOS — 2026-11-01T12:46:09-0300
+- status: IN_PROGRESS · gate: PENDENTE
