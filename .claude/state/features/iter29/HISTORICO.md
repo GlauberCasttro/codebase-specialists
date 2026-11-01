@@ -154,3 +154,10 @@
 
 ## [NOTA] 06-TASK-TEXTOS — 2026-11-01T12:46:09-0300
 - status: IN_PROGRESS · gate: PENDENTE
+
+## [PASS] 06-TASK-TEXTOS — 2026-11-01T15:56:20-0300
+- status: DONE · gate: PASS
+- régua completa VERDE 2 Pythons; revisor sonnet APPROVED; MENOR do docs/02 corrigido
+
+## [NOTA] 07-TASK-VERSAO — 2026-11-01T15:56:20-0300
+- status: IN_PROGRESS · gate: PENDENTE

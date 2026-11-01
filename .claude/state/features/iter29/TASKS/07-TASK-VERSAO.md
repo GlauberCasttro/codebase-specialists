@@ -7,7 +7,7 @@ grupo: G1
 agente: corretor (papel; o executor real e o model passado vão para o Handoff)
 CA: CA-09
 depends: 02-TASK-SESSAO (motor da sessão entra na versão), 04-TASK-CONSOLIDATE (memória entra na versão; fim da série G2), 06-TASK-TEXTOS (textos entram na versão; fim da série G3)
-status: PENDENTE
+status: IN_PROGRESS
 gate: PENDENTE
 
 ## Goal
@@ -38,6 +38,10 @@ IN: versão, migração, docs do upgrade. OUT: motor, memória, textos de uso (0
 - `references/migrations.json5`
 - `docs/09-upgrade.md`
 - `scripts/upgrade/tests/test_iter29_upgrade.py`
+- `scripts/upgrade/tests/test_iter28_upgrade.py`
+
+Nota (2026-11-01): `test_iter28_upgrade.py` entrou por autorização do founder ("Autorizar", D-60): 2 testes comparavam com
+a VERSION atual e quebram em qualquer subida de versão; o ajuste só os ancora na 0.16.0, sem mudar asserção.
 
 ## AC
 - TestCA09 passa e o oráculo iter29 inteiro passa nos 2 Pythons.

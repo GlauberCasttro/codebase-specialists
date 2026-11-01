@@ -7,8 +7,8 @@ grupo: G3
 agente: corretor (papel; o executor real e o model passado vão para o Handoff)
 CA: CA-08
 depends: 05-TASK-TESTE-DOR (os textos citam os formatos e as recusas que a 05 entrega), 02-TASK-SESSAO (os textos dizem onde o load mostra did/next na árvore)
-status: IN_PROGRESS
-gate: PENDENTE
+status: DONE
+gate: PASS
 
 ## Goal
 Os textos que mostram `--failing-test`/`--proving-test` dizem os formatos aceitos (pytest `arq.py::nome`, unittest
@@ -58,3 +58,27 @@ cd campanhas/iter29/oraculo && CS_SKILL_DIR=../../../local/work/iter29/codebase-
 ```
 
 ## Handoff
+- Executor: Claude Code `general-purpose` · sonnet (ciclo 1, roteamento), 2026-11-01, na cópia `local/work/iter29/`.
+  Ajuste do MENOR da revisão: instância NOVA `general-purpose` · sonnet, só `docs/02-harness.md`.
+- Mudou (snapshot conferido: só estes 9; produto vivo intacto): `assets/templates/product-process.md` (linha com os 4
+  formatos após o exemplo FIX), `assets/templates/state/new-story.md` e `new-task.md` (3 linhas de formatos sob o FIX),
+  `assets/templates/session-save.md` (+1 linha: na árvore did/next/blocked/decision aparecem no `load`),
+  `references/harness.md` (formatos de `<test>`), `docs/02-harness.md` (parágrafo de formatos, stack, ambíguo ⇒ `cmd:` e
+  recusas, DEPOIS da tabela de DoR), `docs/05-sessao-e-retomada.md` (save da árvore), `docs/06-referencia-cli.md` (formatos
+  em `new story`; parágrafo da árvore em `cs-session save`; caixas de `--help` intactas — a CLI não mudou),
+  `docs/10-arvore-de-estado.md`. `orchestrator.md` não tocado.
+- Resultado por CA: CA-08 PASS (TestCA08 4/4 nos 2 Pythons). RED observado (2 D FAIL: 20 problemas nos 7 textos; seção do
+  save sem árvore/load).
+- Régua completa (tech-lead, `local/tech-lead/iter29/regua-06/`): 17 suítes × 2 Pythons VERDE (harness 536, emit 78,
+  doctests 19, upgrade 68, harness-dev 76, evals 10…); oráculo iter29 58/62 (restam só os 4 D do CA-09, da 07); D-35: 15
+  oráculos antigos IGUAIS ao HEAD. Depois do ajuste: TestCA08 4/4 e doctests 19 nos 2 Pythons; diff do `docs/02` × HEAD =
+  só a inserção do parágrafo depois da tabela. Privacidade 0.
+- Revisor: Claude Code `general-purpose` · sonnet (texto; área não sensível), instância isolada → APPROVED; conferiu na CLI
+  da cópia num alvo em árvore: save/load com fez/próximo antes dos 8 blocos (também no `--brief`); BUG com id não resolvido
+  e com `cmd:` inexistente (127) recusando com os formatos; flags citadas existem. MENOR (CORRIGIDO no ajuste): o parágrafo
+  do `docs/02` estava no meio da tabela de DoR. Snapshot pós-revisor: nada escrito.
+- Observação do revisor (PRÉ-EXISTENTE, candidato ao BACKLOG): num alvo Python, teste inexistente em formato válido
+  (`tests.test_nada.X.y`, `tests/test_nada.py::t`) é aceito como vermelho no DoR (o import/arquivo ausente executa e falha);
+  nenhum texto promete recusar isso.
+- Para a 07: a 0.17.0 troca os textos emitidos (`new-story`/`new-task` SKILL.md com os formatos; `session-save` com a linha
+  da árvore) — a migração leva a ação `emit` (CA-09 `test_ca09_textos_emitidos_novos`).

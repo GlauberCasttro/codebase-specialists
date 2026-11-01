@@ -122,6 +122,7 @@ promessas falham em silêncio: o dono perde trabalho registrado e o DoR aceita B
 - `scripts/harness/tests/test_iter29_*.py`
 - `scripts/memory/tests/test_iter29_*.py`
 - `scripts/upgrade/tests/test_iter29_*.py`
+- `scripts/upgrade/tests/test_iter28_upgrade.py`
 - `assets/templates/product-process.md`
 - `assets/templates/session-save.md`
 - `assets/templates/state/new-story.md`
