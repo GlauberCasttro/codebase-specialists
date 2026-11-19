@@ -1307,11 +1307,17 @@ class TestCA07(unittest.TestCase):
         self.assertGreater(vtuple(v), OLD_VERSION, "VERSION %s não é maior que a do alvo (0.15.0)" % v)
         cat = load_any(os.path.join(SKILL, "references", "migrations.json5"))
         news = [m for m in cat.get("migrations") or [] if vtuple(m.get("to")) > OLD_VERSION]
-        self.assertEqual(len(news), 1, "o catálogo deveria ter UMA entrada nova acima da 0.15.0: %s"
+        # mudança oficial 01 (D-62, iter29): a entrada da iter28 é a `to: "0.16.0"` — UMA, a primeira acima da 0.15.0 —
+        # e a cadeia acima dela chega à VERSION; versões seguintes acrescentam entradas sem quebrar este teste.
+        tos = [vtuple(m.get("to")) for m in news]
+        self.assertEqual(len(tos), len(set(tos)), "entradas repetidas acima da 0.15.0: %s" % [m.get("to") for m in news])
+        ent = [m for m in news if vtuple(m.get("to")) == (0, 16, 0)]
+        self.assertEqual(len(ent), 1, "o catálogo deveria ter UMA entrada to 0.16.0: %s" % [m.get("to") for m in news])
+        self.assertEqual(min(tos), (0, 16, 0), "a 0.16.0 deveria ser a primeira acima da 0.15.0: %s"
                          % [m.get("to") for m in news])
-        self.assertEqual(vtuple(news[0]["to"]), vtuple(v), "a entrada nova deveria levar à VERSION %s" % v)
+        self.assertEqual(max(tos), vtuple(v), "a última entrada deveria levar à VERSION %s" % v)
         self.assertEqual(vtuple(cat.get("version")), vtuple(v), "version do catálogo ≠ VERSION")
-        kinds = [a.get("kind") for a in news[0].get("actions") or []]
+        kinds = [a.get("kind") for a in ent[0].get("actions") or []]
         for k in ("harness", "item-status", "emit"):
             self.assertIn(k, kinds, "a entrada nova deveria ter a ação %s (tem %s)" % (k, kinds))
         run = read_text(os.path.join(self._applied()["root"], SD, "run.json5"))
