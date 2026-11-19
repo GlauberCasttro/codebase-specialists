@@ -360,3 +360,30 @@ Aviso ao dono do alvo: rode o upgrade ANTES de `validate --strict`. Com o motor 
 `ACTIVE` sem task iniciada aparece como "status divergente" até o `item-status` rodar.
 
 Não refaz entrevista, roster, cartões, memória nem board.
+
+## Migração 0.17.0: sessão na árvore, runner .NET e textos emitidos
+
+A entrada `to: "0.17.0"` do catálogo declara `harness` e `emit`, nessa ordem. Nenhum arquivo de item muda, por isso não
+há `item-status`. O que muda no alvo:
+
+- a sessão lê a árvore: o carimbo e o `load` trazem `did`, `next`, `blocked` e `decision`; o `--commit` leva só o
+  carimbo; o checkpoint do M5 grava na árvore;
+- o `cs-mem` recusa lição e promoção ilegíveis; `consolidate` e `backfill` leem a árvore;
+- a resolução de teste pela stack usa o runner .NET (`dotnet test --filter FullyQualifiedName~<id>`) em alvo .NET; se
+  a stack é ambígua, o DoR pede `cmd:`; teste que não executou não conta como vermelho;
+- `new-story`, `new-task` (formatos do id de teste) e `session-save` (linha da árvore) emitem os textos novos.
+
+O que o upgrade regrava:
+
+- reinstala o motor do harness e reemite os artefatos com os textos novos;
+- `.swarm/events.jsonl` e os arquivos de lições não são reescritos: seguem byte a byte iguais;
+- a escrita fora de `.swarm/` (os artefatos emitidos) exige `--include-emitted`:
+
+```
+python3 scripts/cs.py --target <repo> upgrade --apply --include-emitted
+```
+
+O `config.json5` do alvo NÃO precisa mudar para o runner .NET: a stack é lida do alvo pelo motor. Reaplicar o upgrade
+não muda nada.
+
+Não refaz entrevista, roster, cartões, memória nem board.

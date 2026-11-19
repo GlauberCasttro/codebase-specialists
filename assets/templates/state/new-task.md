@@ -5,6 +5,9 @@ DoR por tipo (o texto orienta; a DECISÃO é do `cs-state check`):
   `--criterion 'AC-1|Dado…Quando…Então…|<test-id>'`.
 - BUG: `--repro <steps>` e `--failing-test <test-id>`: o teste de reprodução precisa FALHAR hoje.
 - FIX: `--fixes <id do BUG>` (fixes) e `--proving-test <test-id>`; o close exige o teste do BUG verde.
+  Formatos de `<test-id>`: pytest `tests/test_x.py::test_total`; unittest pontilhado `tests.test_x.XTest.test_total`;
+  .NET pontilhado (só em alvo .NET; roda `dotnet test --filter`) `Contoso.Billing.Tests.DiscountTests.TotalNuncaNegativo`;
+  ou `cmd:<comando>`. O teste tem de executar (não resolvido, exit 127/126 ou "nenhum caso" recusam).
 - CHORE: manutenção sem valor de usuário: `--reason "<why>"` e `--verify-cmd "<cmd>"`; sem as-a/i-want/so-that.
 Todos: `--agent <agente> --title "<título>" --allowed-path <glob>... --verify-cmd "<cmd>"` e UM pai:
 `--feature <FEA>` | `--sprint <SPR>` | `--story <US>` | `--standalone` | `--backlog`.

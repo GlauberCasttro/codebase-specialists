@@ -16,14 +16,15 @@ Resumo para humanos do que a campanha iter10 entregou; o passo a passo de uso es
   dessa story recusa e cita o mesmo passo.
 - **Tipos e DoR** (`cs-state check <id>`): US (como/quero/para + critério), BUG (teste de reprodução que falha),
   FIX (`--fixes` + `--proving-test`), CHORE (`--reason` + `--verify-cmd`). `new story --type US` sem critério ou sem
-  `--as-a`/`--i-want`/`--so-that` recusa (exit 1, nada é criado) com as linhas `US sem …`.
+  `--as-a`/`--i-want`/`--so-that` recusa (exit 1, nada é criado) com as linhas `US sem …`. O test-id de `--failing-test`/`--proving-test`
+  tem de executar: pytest `tests/test_x.py::test_total`, unittest pontilhado, .NET pontilhado (só em alvo .NET) `Contoso.Billing.Tests.DiscountTests.TotalNuncaNegativo` ou `cmd:<comando>`.
 - **Board plano num alvo em árvore**: `epic|feature|story|sprint <transição>` recusam (exit 1) e apontam o comando da
   árvore. As transições da árvore (7 comandos × 5 níveis, com `from`, `to` e `guards`) estão declaradas em
   `scripts/harness/machines.json5`, na chave `tree_transitions`; as guardas seguem no código.
 - **Regras**: uma feature ativa por vez; tasks que colidem em arquivo ficam em ondas (`wave`) diferentes.
 - **Subcomandos**: new, start, plan, move, park, promote, close, reopen, feature drop, find, tree, board, validate,
   check, migrate state-tree. `--dry-run` nos que mudam estado; `--json` em `tree` e `board`.
-- **Sessão**: `cs-session save` grava o carimbo de 8 blocos; `save --check` o valida.
+- **Sessão**: `cs-session save` grava o carimbo de 8 blocos; `save --check` o valida. Na árvore, `--did`/`--next`/`--blocked`/`--decision` ficam no carimbo (fora dos 8 blocos) e o `cs-session load` os mostra antes dos blocos.
 - **Skills (14)**: `/board` e `/new-*` o modelo chama sozinho; `/close-*`, `/reopen`, `/park`, `/move` só o humano.
 - **Upgrade**: migração `state-tree` automática; correções U-1 (alvo pausado) e U-2 (backup sem `.git`/`tmp`).
 

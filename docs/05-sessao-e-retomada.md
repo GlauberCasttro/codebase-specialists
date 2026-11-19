@@ -53,6 +53,7 @@ execução (`run.json5`), e o comando do próximo passo.
   o `resume.json5` abaixo continua JSON5.
 - Grava `.swarm/session/resume.json5` com **carimbo** = sha256(board + hash do último evento + HEAD +
   fase).
+- Na árvore de estado, `--did`/`--next`/`--blocked`/`--decision` são gravados no carimbo (fora dos 8 blocos) e o `cs-session load` (e o `load --brief` do SessionStart) os mostra ANTES dos 8 blocos; sem argumentos o save é o de sempre.
 - Apensa um episódio na memória ("sessão salva: fez …; próximo …").
 - `--commit` faz commit **só** de `.swarm/session` e `.swarm/state` — nunca de produto.
 - `--check` (usado em approve.3) só confere que o save existe e o carimbo bate (exit 0/1), e **reprova** se o

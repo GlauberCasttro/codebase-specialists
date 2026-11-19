@@ -1,4 +1,4 @@
-"""iter28 (0.16.0): entrada do catálogo (harness + item-status + emit) e seção do docs; versão relativa à VERSION."""
+"""iter28 (0.16.0): entrada do catálogo (harness + item-status + emit) e seção do docs; ancorado na 0.16.0; só o que é 'VERSION atual' é relativo à VERSION."""
 import os
 import re
 import unittest
@@ -35,15 +35,15 @@ class TestCatalogo0160(unittest.TestCase):
         self.assertGreater(_vt(_version()), OLD)
 
     def test_uma_entrada_nova_acima_da_0150_e_leva_a_version(self):
-        novas = [t for t in _tos(_txt()) if _vt(t) > OLD]
-        self.assertEqual(novas, [_version()])
+        novas = [t for t in _tos(_txt()) if OLD < _vt(t) <= (0, 16, 0)]
+        self.assertEqual(novas, ["0.16.0"])
 
     def test_catalogo_version_igual_a_version(self):
         m = re.search(r'^\s*version:\s*"([\d.]+)"', _txt(), re.M)
         self.assertEqual(m.group(1), _version())
 
     def test_actions_na_ordem(self):
-        blk = _bloco(_txt(), _version())
+        blk = _bloco(_txt(), "0.16.0")
         self.assertEqual(re.findall(r'kind:\s*"([\w-]+)"', blk), ["harness", "item-status", "emit"])
 
     def test_entradas_antigas_intactas(self):
@@ -53,7 +53,7 @@ class TestCatalogo0160(unittest.TestCase):
 
     def test_doc_do_upgrade_tem_a_secao(self):
         d = open(os.path.join(SKILL, "docs", "09-upgrade.md"), encoding="utf-8").read()
-        self.assertIn("## Migração %s" % _version(), d)
+        self.assertIn("## Migração 0.16.0", d)
         self.assertIn("--include-emitted", d)
         self.assertIn("validate --strict", d)
 

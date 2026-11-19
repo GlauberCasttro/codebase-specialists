@@ -1092,7 +1092,7 @@ options:
 
 #### `cs-state new story`
 
-Story US, BUG, FIX ou CHORE numa feature. `--type US` sem critério ou sem `--as-a`/`--i-want`/`--so-that` recusa (exit 1, nada criado) com as linhas `US sem …`.
+Story US, BUG, FIX ou CHORE numa feature. `--type US` sem critério ou sem `--as-a`/`--i-want`/`--so-that` recusa (exit 1, nada criado) com as linhas `US sem …`. O test-id de `--failing-test`/`--proving-test` tem de executar: pytest `tests/test_x.py::test_total`, unittest pontilhado `tests.test_x.XTest.test_total`, .NET pontilhado (só em alvo .NET) `Contoso.Billing.Tests.DiscountTests.TotalNuncaNegativo` ou `cmd:<comando>`.
 
 ```text
 usage: cs-state new story [-h] --type {US,BUG,FIX,CHORE} --title TITLE
@@ -1993,6 +1993,8 @@ options:
   --commit
   --check              só confere se o save existe e o carimbo bate (exit 0/1)
 ```
+
+Na árvore de estado, `--did`, `--next`, `--blocked` e `--decision` ficam no carimbo (fora dos 8 blocos) e o `cs-session load` (e o `load --brief`) mostra did, next, blocked e decision antes dos 8 blocos; sem argumentos o save é o de sempre.
 
 #### `cs-session load`
 

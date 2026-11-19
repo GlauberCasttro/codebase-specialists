@@ -43,6 +43,7 @@ for _p in (_HERE, os.path.join(os.path.dirname(_HERE), "harness", "engine")):
     if os.path.isfile(os.path.join(_p, "j5.py")) and _p not in sys.path:
         sys.path.insert(0, _p)
 import j5  # noqa: E402  (subconjunto JSON5; no alvo fica ao lado deste arquivo)
+import hcore  # noqa: E402
 from hcore import STATE_DIR  # noqa: E402  (espelho de cslib.paths.STATE_DIR; no alvo fica ao lado)
 
 NOT_KNOWLEDGE = ("gaps",)  # facts/gaps.json5 (contrato `gap`): lacuna não vira conhecimento
@@ -214,6 +215,23 @@ def _read_json(path, default=None):
             return json.loads(f.read().decode("utf-8"))
     except (OSError, ValueError):
         return default
+
+
+def _read_json_strict(path):
+    """Arquivo AUSENTE = {}; ILEGÍVEL (parse, 0 bytes, não-objeto) = ValueError com caminho e motivo (nunca vira vazio)."""
+    if not os.path.exists(path):
+        return {}
+    try:
+        if path.endswith(".json5"):
+            d = j5.load(path)
+        else:
+            with open(path, "rb") as f:
+                d = json.loads(f.read().decode("utf-8"))
+    except (OSError, ValueError) as e:
+        raise ValueError("arquivo ilegível (%s): %s" % (path, e))
+    if not isinstance(d, dict):
+        raise ValueError("arquivo ilegível (%s): inválido, esperado um objeto, veio %s" % (path, type(d).__name__))
+    return d
 
 
 # ---------------------------------------------------------------- globs (mesma semântica do hcore)
@@ -664,12 +682,49 @@ def lessons_from_task(root, task):
     return entries
 
 
+def _episode_view(rec, task=None):
+    """Evento cru do motor (type `delegation.dispatch`, `ops`) -> forma de episódio (espelho do engine._episode_view)."""
+    typ = str(rec.get("type") or "").split(".")[-1]
+    args = (rec.get("data") or {}).get("args") or {}
+    data = {"reason": args.get("reason"), "verdict": args.get("verdict"), "by": args.get("by"),
+            "findings": args.get("findings"), "kind": args.get("abstain_kind"), "submission": args.get("submission")}
+    for op in rec.get("ops") or []:
+        try:
+            if op[0] == "create" and op[1] == "task":
+                typ, data["task"] = "add", op[3]
+            if op[0] == "set" and op[2] == "gate_report":
+                b = op[3]["build"]
+                data["verification"] = {"exit": b["exit_code"], "duration_s": b["duration_s"], "cmd": b["cmd"]}
+            if op[0] == "set" and op[2] in ("state", "status"):
+                data["to"] = op[3]
+        except (IndexError, KeyError, TypeError):
+            continue
+    if task and typ == "dispatch":
+        data["attempt"] = task.get("attempts")
+    return {"seq": rec.get("seq"), "at": rec.get("at"), "type": typ, "task": (task or {}).get("id") or rec.get("entity"),
+            "actor": rec.get("actor"), "data": data}
+
+
+def _board_tasks(root, mp):
+    """Tasks do estado: árvore -> projeção (hcore.load_board); board plano -> o caminho de sempre."""
+    if hcore.tree_mode(root):
+        try:
+            board = hcore.load_board(root)
+        except hcore.StateError:
+            return []
+        return [t for t in board.get("tasks") or [] if isinstance(t, dict)]
+    board = _read_json(mp["board"], {}) or {}
+    return [t for t in board.get("tasks") or [] if isinstance(t, dict)]
+
+
 def backfill_episodes(root):
     mp = mem_paths(root)
-    board = _read_json(mp["board"], {}) or {}
-    tasks = {t.get("id"): t for t in board.get("tasks") or [] if isinstance(t, dict)}
+    tasks = {t.get("id"): t for t in _board_tasks(root, mp)}
     n = 0
-    for ev in read_jsonl(mp["events"]):
+    for ev in read_jsonl(hcore.state_paths(root)["events"]):
+        if "ops" in ev:  # evento cru do motor: converte como o engine faz
+            tk = tasks.get(ev.get("entity")) or tasks.get(ev.get("task"))
+            ev = _episode_view(ev, tk)
         if record_episode(root, ev, tasks.get(ev.get("task"))):
             n += 1
     return n
@@ -679,10 +734,9 @@ def consolidate(root, task_ids=None):
     """Episódica → semântica: lições de tasks fechadas; ≥2 tasks com lição similar → promote."""
     mp = mem_paths(root)
     eps = backfill_episodes(root)
-    board = _read_json(mp["board"], {}) or {}
     added = 0
-    for t in board.get("tasks") or []:
-        if not isinstance(t, dict) or t.get("status") not in ("ACCEPTED", "REJECTED", "BLOCKED"):
+    for t in _board_tasks(root, mp):
+        if t.get("status") not in ("ACCEPTED", "REJECTED", "BLOCKED"):
             continue
         if task_ids and t.get("id") not in task_ids:
             continue
@@ -798,7 +852,7 @@ def lessons_path(root, agent):
 def load_lessons(root, agent):
     if os.path.isdir(mem_paths(root)["old_agents"]):
         migrate_old_agents(root)
-    d = _read_json(lessons_path(root, agent), None) or {}
+    d = _read_json_strict(lessons_path(root, agent))
     return list(d.get("lessons") or [])
 
 
@@ -886,8 +940,8 @@ def _promote(root, agent, l):
 
 
 def _load_promotions(root):
-    cur = _read_json(mem_paths(root)["promotions"], {}) or {}
-    return [x for x in (cur.get("promotions") or []) if isinstance(x, dict)] if isinstance(cur, dict) else []
+    cur = _read_json_strict(mem_paths(root)["promotions"])
+    return [x for x in (cur.get("promotions") or []) if isinstance(x, dict)]
 
 
 def _save_promotions(root, items):
@@ -990,6 +1044,7 @@ def _add_lesson_locked(root, agent, rule, why, paths, kinds, check, source, evid
             raise ValueError("--supersedes %s: lição inexistente em %s" % (supersedes, agent))
         if old.get("status") in INACTIVE_FOREVER:
             raise ValueError("--supersedes %s: lição já está %s" % (supersedes, old.get("status")))
+        _load_promotions(root)  # ilegível recusa ANTES de gravar as lições (o descarte vem depois do save)
     text = rule + " " + (why or "")
     best, bs = None, 0.0
     if old is None and merge:  # correção humana do mesmo erro com o mesmo right: reincidência dessa lição
@@ -1214,6 +1269,7 @@ def retract(root, lid, reason, agent=None):
             raise ValueError("retract: lição %s inexistente em %s" % (lid, agent))
         if l.get("status") in INACTIVE_FOREVER:
             raise ValueError("retract: lição %s já está %s" % (lid, l.get("status")))
+        _load_promotions(root)  # ilegível recusa ANTES de gravar as lições (o descarte vem depois do save)
         now = now_iso()
         prev = l.get("status")
         l["status"], l["retracted_reason"], l["retracted_at"] = "retracted", " ".join(reason.split()), now
@@ -1315,12 +1371,14 @@ def check(root, agent, files, run=True, timeout=120):
     return out
 
 
-def inject_lessons(root, agent, paths, title="", max_items=5, max_chars=1500):
+def inject_lessons(root, agent, paths, title="", max_items=5, max_chars=1500, strict=False):
     """Só lições entregues (active, ou promoted com proposta ainda não aplicada no cartão; nunca stale/archived/
     superseded/retracted); relevância ao escopo; ≤5 e ≤1.500 chars."""
     try:
         lessons = load_lessons(root, agent)
     except ValueError:
+        if strict:  # CLI: lição ilegível recusa em vez de entregar lista vazia (o brief do engine segue tolerante)
+            raise
         return []
     act = delivered_lessons(root, agent, lessons)
     scored = []
@@ -2073,7 +2131,7 @@ def main(argv=None):
             print(json.dumps({"ok": True, "id": l["id"], "agent": ag, "status": l["status"],
                               "reason": l["retracted_reason"]}, ensure_ascii=False))
         elif args.cmd == "inject":
-            ls = inject_lessons(root, args.agent, _csv(args.paths), args.title)
+            ls = inject_lessons(root, args.agent, _csv(args.paths), args.title, strict=True)
             if args.json:
                 print(json.dumps({"lessons": ls}, ensure_ascii=False, indent=1))
             else:

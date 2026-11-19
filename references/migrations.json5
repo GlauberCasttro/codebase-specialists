@@ -22,7 +22,7 @@
 // Nunca refeito num upgrade (salvo migração explícita): entrevista, roster aprovado, cartões aprovados,
 // memória de lições, board/eventos.
 {
- version: "0.16.0",
+ version: "0.17.0",
  migrations: [
   {
    to: "0.5.0",
@@ -152,6 +152,14 @@
    actions: [
     {kind: "harness"},
     {kind: "item-status"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.17.0",
+   why: "sessão na árvore, runner .NET e textos emitidos (campanha-iter29): o carimbo e o `load` da sessão passam a trazer did/next/blocked/decision da árvore, o `--commit` leva só o carimbo e o checkpoint do M5 grava na árvore; o `cs-mem` recusa lição e promoção ilegíveis e o consolidate/backfill leem a árvore; a resolução de teste pela stack usa `dotnet test --filter FullyQualifiedName~<id>` em alvo .NET (id pontilhado), pede `cmd:` no DoR quando ambígua e não trata teste que não executou como vermelho; `new-story`, `new-task` e `session-save` emitem os formatos novos. Reinstala o motor e reemite os artefatos com os textos novos. O `config.json5` do alvo não muda: a stack é lida do alvo pelo motor. Nenhum arquivo de item muda; `.swarm/events.jsonl` e os arquivos de lições não são reescritos. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
     {kind: "emit"}
    ]
   }

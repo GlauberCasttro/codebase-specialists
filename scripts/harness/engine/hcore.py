@@ -971,6 +971,7 @@ def load_config(root):
         if not isinstance(user, dict):
             raise StateError("config.json5 não é objeto")
         cfg.update(user)
+    cfg["_root"] = root  # iter29: o motor resolve o runner pela stack do alvo (engine.resolve_test), não pelo config.json5
     return cfg
 
 

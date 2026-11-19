@@ -7,6 +7,7 @@ estimados por chars/3,5) e nada mais; não bate → só o DELTA + briefing anter
 próximo passo e o comando exato.
 """
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -451,7 +452,37 @@ def render_blocks(blocks):
     return "\n".join(out).rstrip() + "\n"
 
 
-def tree_save(root):
+def _tree_fields(did, next_, blocked, decision):
+    """Campos da sessão no save da árvore (mesma validação de 1 linha do board plano). Sem nenhum: carimbo de hoje."""
+    if did is None and next_ is None and blocked is None and decision is None:
+        return {}
+    did, next_ = _one_line(did, "did"), _one_line(next_, "next")
+    blocked, decision = _one_line(blocked, "blocked"), _one_line(decision, "decision")
+    if not did or not next_:
+        raise hcore.Refused("save exige --did e --next (1 linha cada)")
+    f = {"did": did, "next": next_}
+    if blocked:
+        f["blocked"] = blocked
+    if decision:
+        f["decision"] = decision
+    return f
+
+
+def _tree_episode(root, stamp12, saved_at, f):
+    try:
+        import mem
+        with open(mem.mem_paths(root)["episodes"], "ab") as fh:
+            fh.write((mem.dumps_line({
+                "seq": "session:%s" % stamp12, "at": saved_at, "type": "session", "task": None,
+                "summary": "sessão salva: fez %s; próximo %s%s" % (
+                    f["did"], f["next"], ("; bloqueio: %s" % f["blocked"]) if f.get("blocked") else ""),
+                "scope_paths": []}) + "\n").encode("utf-8"))
+    except Exception:
+        pass
+
+
+def tree_save(root, did=None, next_=None, blocked=None, decision=None, commit=False, auto=False):
+    fields = _tree_fields(did, next_, blocked, decision)
     blocks, info = tree_blocks(root)
     text = render_blocks(blocks)
     if estimate_tokens(text) > MAX_TOKENS:
@@ -468,7 +499,17 @@ def tree_save(root):
         n += 1
         path = os.path.join(d, "%s-%d.json" % (name, n))
     rec = dict(info, saved_at=ts, blocks=blocks)
+    if fields:
+        rec.update(fields)
+        if auto:
+            rec["auto"] = True
     hcore.write_json(path, hcore.session_to_en(rec), "carimbo de sessão (cs-session save) — 8 blocks; não editar")
+    if fields:
+        _tree_episode(root, hashlib.sha256(os.path.basename(path).encode()).hexdigest()[:12], ts, fields)
+    if commit:
+        rel = os.path.relpath(path, root)
+        _git(root, ["add", "--", rel])
+        _git(root, ["commit", "-m", "chore(session): save %s" % os.path.basename(path), "--", rel])
     return text, path
 
 
@@ -544,6 +585,9 @@ def tree_load(root):
     events, _, lh = hcore.read_chain(p["events"])
     match = rec.get("last_event_hash") == lh
     L.append("carimbo de %s (%s)" % (rec.get("saved_at", "?")[:19], os.path.basename(path)))
+    for k, lab in (("did", "fez"), ("next", "próximo"), ("blocked", "bloqueio"), ("decision", "decisão")):
+        if rec.get(k):
+            L.append("%s: %s" % (lab, rec[k]))
     if not match:
         new = events[int(rec.get("event_count") or 0):]
         L.append("DELTA desde o carimbo — %d evento(s) novo(s):" % len(new))
@@ -583,7 +627,7 @@ def main(argv=None):
                 print("carimbo íntegro (8 blocos)")
                 return 0
             if a.cmd == "save":
-                text, path = tree_save(root)
+                text, path = tree_save(root, a.did, a.next_, a.blocked, a.decision, a.commit)
                 print(text.rstrip())
                 sys.stderr.write("(carimbo gravado em %s)\n" % os.path.relpath(path, root))
                 return 0

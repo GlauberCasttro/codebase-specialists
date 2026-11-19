@@ -106,6 +106,7 @@ cs-state new sprint --goal [--epic EPC-n]
 cs-state new feature --title --accept-cmd <cmd> (--sprint SPR-n | --backlog)
 cs-state new story --type US|BUG|FIX|CHORE --feature F --agents A… --title [--as-a --i-want --so-that --criterion 'AC-1|Dado…Quando…Então…|<test>']
                    [--repro … --failing-test <test>] [--fixes BUG-n --proving-test <test>] [--reason …] [--allowed-path P… --verify-cmd C]
+        <test>: pytest `arq.py::nome` | unittest `pacote.mod.Classe.teste` | .NET `Contoso.Billing.Tests.DiscountTests.TotalNuncaNegativo` (só alvo .NET) | `cmd:<comando>`; tem de executar
 cs-state new task --type … --agent A --title … (--story S | --standalone | --backlog) [--feature F --sprint SPR-n]   (mesmos campos da story)
 cs-state plan <story|task> --sprint SPR-n [--dry-run]         (vínculo por referência, não move a story; uma chamada por item)
 cs-state add task --story S --agent A --title --goal --allowed-path P… [--protected-path] --verify-cmd C --ac 'AC-1|crit|verified_by'…

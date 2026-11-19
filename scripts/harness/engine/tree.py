@@ -89,9 +89,18 @@ def disk_items(root):
     return out
 
 
-def run_test(root, cfg, test_id, timeout=600):
-    cmd = engine.resolve_test(cfg, test_id) or test_id
-    return engine.run_cmd(root, cmd, timeout)
+def run_test(root, cfg, test_id, timeout=600, ambiguous_ok=False):
+    """Roda o teste pelo runner da stack. Id que nenhum runner resolve NUNCA roda cru como shell (iter29): devolve
+    exit_code None + `unresolved` com o motivo. O DoR (padrão) recusa o id ambíguo (Python e .NET) pedindo `cmd:`;
+    fora do DoR (`ambiguous_ok=True`, ex.: close do FIX) roda o comando de hoje, como na 0.16.0."""
+    cmd, why = engine.resolve_test_why(cfg, test_id, root)
+    if not cmd and ambiguous_ok:
+        cmd = engine.resolve_test(cfg, test_id, root)
+    if not cmd:
+        return {"cmd": None, "exit_code": None, "unresolved": why, "tail": "", "timed_out": False}
+    res = engine.run_cmd(root, cmd, timeout)
+    res["resolved_cmd"] = cmd
+    return res
 
 
 def run_shell(root, cmd, timeout=900):
@@ -630,13 +639,21 @@ def task_dor(tv, it, run=True, territorio=True):
     tipo = it.get("type")
     if tipo == "US":
         P += dor_us(it)
+        for c in it.get("acceptance_criteria") or []:  # AC `test:<id>` ambíguo: pede `cmd:`, nunca rebaixa em silêncio
+            amb = c.get("test") and engine.ambiguous_test_problem(tv.ctx.cfg, c["test"], tv.root)
+            if amb:
+                P.append("critério %s: %s" % (c.get("id"), amb))
     elif tipo == "BUG":
         r = it.get("failing_test")
         if not r:
             P.append("BUG sem --failing-test <test-id> (reproducao): o teste de reprodução precisa FALHAR hoje")
         elif run:
             res = run_test(tv.root, tv.ctx.cfg, r)
-            if res["exit_code"] == 0:
+            if res.get("unresolved"):
+                P.append("--failing-test %s: %s" % (r, res["unresolved"]))
+            elif engine.not_executed_problem(res["resolved_cmd"], res):
+                P.append("o teste de reprodução %s não executou: %s" % (r, engine.not_executed_problem(res["resolved_cmd"], res)))
+            elif res["exit_code"] == 0:
                 P.append("o teste de reprodução %s já passa hoje: o BUG não reproduz (exige teste vermelho)" % r)
     elif tipo == "FIX":
         fx = it.get("fixes")
@@ -648,8 +665,15 @@ def task_dor(tv, it, run=True, territorio=True):
             bug = tv.get(fx)
             if bug is None or bug.get("kind") != "task" or bug.get("type") != "BUG":
                 P.append("fixes %s não é um BUG da árvore (cs-state find %s)" % (fx, fx))
-        if not it.get("proving_test"):
+        pt = it.get("proving_test")
+        if not pt:
             P.append("FIX sem --proving-test <test-id> (o teste que prova a correção)")
+        elif run:
+            res = run_test(tv.root, tv.ctx.cfg, pt)
+            if res.get("unresolved"):
+                P.append("--proving-test %s: %s" % (pt, res["unresolved"]))
+            elif engine.not_executed_problem(res["resolved_cmd"], res):
+                P.append("o teste que prova o FIX %s não executou: %s" % (pt, engine.not_executed_problem(res["resolved_cmd"], res)))
     elif tipo == "CHORE":
         if not it.get("reason"):
             P.append("CHORE sem motivo: --reason '<por que a manutenção técnica é necessária>'")
@@ -1102,7 +1126,7 @@ def close(tv, ident, summary, devolver=False, reason=None):
                 tests.append(bug["failing_test"])
             if it.get("proving_test") and it["proving_test"] not in tests:
                 tests.append(it["proving_test"])
-            red = [(x, run_test(tv.root, tv.ctx.cfg, x)["exit_code"]) for x in tests]
+            red = [(x, run_test(tv.root, tv.ctx.cfg, x, ambiguous_ok=True)["exit_code"]) for x in tests]
             red = [(x, c) for x, c in red if c != 0]
             if red:
                 raise Refused(["FIX %s não fecha: o teste do BUG segue vermelho: %s" % (

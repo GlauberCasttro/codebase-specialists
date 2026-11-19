@@ -1,6 +1,6 @@
 # LAST_DELIVERY
 
-**Feature-ID:** iter28
-- Fechada em: 2026-10-29T22:55:18-0300
-- Archive: .claude/state/archive/iter28/iter28.md
-- HEAD no fechamento: 3c67a3b
+**Feature-ID:** iter29
+- Fechada em: 2026-11-19T20:14:03-0300
+- Archive: .claude/state/archive/iter29/iter29.md
+- HEAD no fechamento: 2e7de6d

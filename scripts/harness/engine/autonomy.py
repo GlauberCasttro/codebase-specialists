@@ -286,7 +286,11 @@ def checkpoint(root, rec):
     if not active(root):
         return
     import session
-    session.save(root, did="delegação %s ACCEPTED" % rec["entity"], next_="cs-state next", auto=True)
+    did = "delegação %s ACCEPTED" % rec["entity"]
+    if hcore.tree_mode(root):
+        session.tree_save(root, did=did, next_="cs-state next", auto=True)
+        return
+    session.save(root, did=did, next_="cs-state next", auto=True)
 
 
 def _machine_check(m, tname):

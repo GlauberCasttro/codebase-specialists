@@ -117,9 +117,13 @@ def run_cmd(root, cmd, timeout, shell=None):
         code, out, timed_out = 124, (e.output or b"") + b"\n[timeout]", True
     except OSError as e:
         code, out = 127, ("[não executável: %s]" % e).encode("utf-8")
+    # iter29 (R1): "executou algum caso?" é medido na saída INTEIRA (um vermelho .NET seguido de vários assemblies
+    # "No test matches…" sai do tail); o tail gravado segue com 1500 bytes.
+    cases_ran, no_case = _case_flags(out.decode("utf-8", "replace"))
     return {"cmd": cmd, "shell": shell, "exit_code": code, "duration_s": round(time.time() - t0, 3),
             "output_sha256": hcore.sha256_bytes(out), "command_sha256": hcore.sha256_bytes(cmd.encode("utf-8")),
-            "timed_out": timed_out, "tail": out[-1500:].decode("utf-8", "replace"), "at": hcore.now_iso()}
+            "timed_out": timed_out, "tail": out[-1500:].decode("utf-8", "replace"), "at": hcore.now_iso(),
+            "cases_ran": cases_ran, "no_case": no_case}
 
 
 def executable_problem(root, cmd):
@@ -151,15 +155,133 @@ def executable_problem(root, cmd):
     return "programa %r não encontrado no PATH%s" % (first, " (parece prosa)" if words > 6 else "")
 
 
-def resolve_test(cfg, test_id):
-    """Comando de um teste por id (verified_by test:<id>). None se nenhum runner casa."""
+# ---- iter29: resolução de teste pela stack do alvo (no MOTOR; não depende do config.json5 instalado)
+TEST_FORMATS = ("formatos aceitos: pytest `arq.py::nome`, unittest pontilhado `pacote.modulo.Classe.teste`, .NET "
+                "pontilhado `Empresa.Projeto.Tests.Classe.Teste` (só em alvo .NET: `dotnet test --filter "
+                "FullyQualifiedName~<id>`) ou `cmd:<comando>`")
+_STACK_SKIP = {"node_modules", "venv", "env", "site-packages", "__pycache__", "dist", "build", "obj", "bin", "target",
+               "packages", "TestResults"}
+# fixture/terceiros/exemplo não dizem a stack do alvo (comparação sem caixa): `tests/fixtures/legado/X.csproj` num
+# alvo Python não o torna ambíguo
+_STACK_SKIP_CI = {"fixtures", "fixture", "testdata", "test-data", "samples", "sample", "examples", "example", "vendor",
+                  "third_party", "thirdparty"}
+_PY_MARKERS = {"pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile"}
+_NET_EXT = (".sln", ".csproj")
+# "nenhum caso executado" só vale SEM prova de execução (um assembly .NET sem o teste imprime "No test matches…" mesmo
+# quando outro executou; a mensagem de um vermelho pode conter "Total: 0"). O "Total: 0" só conta na linha de resumo do
+# dotnet (`Passed!`/`Failed!`).
+_NO_CASE_RX = re.compile(r"No test matches the given testcase filter|No test is available|no tests ran|"
+                         r"\bRan 0 tests\b|\bcollected 0 items\b|^\s*(?:Passed|Failed)!.*\bTotal:\s+0\b|"
+                         r"\b0 selected\b|\b\d+ deselected\b", re.I | re.M)  # pytest -k/-m sem caso (R2)
+_EXECUTED_RX = re.compile(r"\b(?:Failed|Passed):\s*[1-9]|\bTotal tests:\s*[1-9]|\bRan [1-9]\d* tests?\b|"
+                          r"\b[1-9]\d* (?:passed|failed|errors?)\b", re.I)
+_PYTEST_RX = re.compile(r"\bpytest\b")
+_STACK_CACHE = {}
+
+
+def _case_flags(text):
+    """(executou_algum_caso, nenhum_caso) de uma saída de teste: a prova de execução vence o "nenhum caso"."""
+    return bool(_EXECUTED_RX.search(text)), bool(_NO_CASE_RX.search(text))
+
+
+def _py_marker(f):
+    """Marcador FORTE de Python: projeto (pyproject/setup/requirements*/Pipfile) ou pacote/teste (`__init__.py`,
+    `test_*.py`, `*_test.py`). Um `.py` solto (script em tools/) não diz a stack."""
+    return (f in _PY_MARKERS or (f.startswith("requirements") and f.endswith(".txt")) or f == "__init__.py"
+            or (f.endswith(".py") and (f.startswith("test_") or f.endswith("_test.py"))))
+
+
+def detect_stack(root, max_depth=6):
+    """'python' | 'net' | 'ambiguous' pelos marcadores do alvo (pyproject/setup/requirements*/Pipfile ou pacote/teste
+    Python × .sln/.csproj). Sem marcador: 'python' (comportamento de sempre). Ignora pastas ocultas (.swarm, .claude,
+    .git…), de dependência/saída e de fixture/terceiros/exemplo. Memoizado por
+    root (realpath) no processo: o DoR, o story ready, a M2 e o verify perguntam várias vezes no mesmo comando."""
+    key = (os.path.realpath(root), max_depth)
+    if key not in _STACK_CACHE:
+        _STACK_CACHE[key] = _scan_stack(key[0], max_depth)
+    return _STACK_CACHE[key]
+
+
+def _scan_stack(base, max_depth):
+    py = net = False
+    for dp, dns, fns in os.walk(base):
+        if dp[len(base):].count(os.sep) >= max_depth:
+            dns[:] = []
+        dns[:] = [d for d in dns if not d.startswith(".") and d not in _STACK_SKIP and d.lower() not in _STACK_SKIP_CI]
+        for f in fns:
+            if f.endswith(_NET_EXT):
+                net = True
+            elif _py_marker(f):
+                py = True
+        if py and net:
+            return "ambiguous"
+    return "net" if net else "python"
+
+
+def _resolve_test3(cfg, test_id, root=None):
+    """(comando, motivo, comando_de_hoje). No caso AMBÍGUO (alvo com Python e .NET): comando None, o motivo pede
+    `cmd:` e `comando_de_hoje` é o do runner do config (o unittest da 0.16.0); nos demais casos ele é None."""
+    root = root or cfg.get("_root")
     for r in cfg.get("test_runners") or []:
         m = re.match(r["match"], test_id)
         if not m:
             continue
         if r.get("shell"):
-            return m.groupdict().get("cmd") or test_id
-        return " ".join(shlex.quote(a.replace("{test}", test_id)) for a in r["argv"])
+            return (m.groupdict().get("cmd") or test_id), None, None
+        today = " ".join(shlex.quote(a.replace("{test}", test_id)) for a in r["argv"])
+        if root and "unittest" in (r.get("argv") or []):
+            stk = detect_stack(root)
+            if stk == "net":
+                return "dotnet test --filter " + shlex.quote("FullyQualifiedName~" + test_id), None, None
+            if stk == "ambiguous":
+                return None, ("o id pontilhado %r é ambíguo: o alvo tem Python e .NET — use `cmd:<comando>` "
+                              "(ex.: cmd:dotnet test --filter FullyQualifiedName~%s ou cmd:python3 -m unittest %s); %s"
+                              % (test_id, test_id, test_id, TEST_FORMATS)), today
+        return today, None, None
+    return None, ("nenhum runner resolve o id %r (formato não reconhecido); %s" % (test_id, TEST_FORMATS)), None
+
+
+def resolve_test_why(cfg, test_id, root=None):
+    """(comando, None) ou (None, motivo) — a régua do DoR: o id AMBÍGUO recusa pedindo `cmd:`. Id pontilhado no
+    runner unittest padrão segue a stack do alvo."""
+    cmd, why, _today = _resolve_test3(cfg, test_id, root)
+    return cmd, why
+
+
+def resolve_test(cfg, test_id, root=None):
+    """Comando de um teste por id (verified_by test:<id>), FORA do DoR (M2, verify, auto): no caso ambíguo devolve o
+    comando de hoje (unittest do config, como na 0.16.0) — a ambiguidade é dita só no DoR (resolve_test_why). None se
+    nenhum runner casa."""
+    cmd, _why, today = _resolve_test3(cfg, test_id, root)
+    return cmd or today
+
+
+def ambiguous_test_problem(cfg, test_id, root=None):
+    """Motivo (pede `cmd:`) se o id é ambíguo no alvo; None senão. Usado pelo DoR da US/story com AC `test:<id>`."""
+    _cmd, why, today = _resolve_test3(cfg, test_id, root)
+    return why if today else None
+
+
+def not_executed_problem(cmd, res):
+    """None se o teste EXECUTOU (verde ou vermelho de verdade); senão o motivo (exit 127/126 ou nenhum caso). Usa os
+    flags que o `run_cmd` mediu na saída INTEIRA; o `tail` só para resultado antigo sem eles. Exit 5 do pytest (nenhum
+    caso coletado/selecionado) sem prova de execução também é "nenhum caso"."""
+    code = res.get("exit_code")
+    tail = res.get("tail") or ""
+    if "cases_ran" in res and "no_case" in res:
+        ran, none = bool(res["cases_ran"]), bool(res["no_case"])
+    else:
+        ran, none = _case_flags(tail)
+    none = none or (code == 5 and bool(_PYTEST_RX.search(cmd or "")))
+    if code == 127:
+        return ("o comando do teste não foi encontrado (exit 127): `%s` — um teste que não executa não é vermelho; %s"
+                % (cmd, TEST_FORMATS))
+    if code == 126:
+        return ("o comando do teste não é executável (exit 126, sem permissão): `%s` — um teste que não executa não "
+                "é vermelho; %s" % (cmd, TEST_FORMATS))
+    if not ran and none:
+        return ("nenhum caso de teste executado por `%s` (o filtro não casou nada) — um teste que não executa não é "
+                "vermelho; %s" % (cmd, TEST_FORMATS))
     return None
 
 
@@ -698,8 +820,8 @@ def brief_problems(ctx, task, agent=None):
         if vb == "verification_command" or vb == "reviewer":
             pass
         elif vb.startswith("test:"):
-            if not resolve_test(ctx.cfg, vb[5:]):
-                P.append("%s: nenhum test_runner resolve %r (config.json5 test_runners)" % (ac["id"], vb))
+            if not resolve_test(ctx.cfg, vb[5:], ctx.root):  # validação da M2: fora do DoR (ambíguo = como hoje)
+                P.append("%s: %s" % (ac["id"], resolve_test_why(ctx.cfg, vb[5:], ctx.root)[1]))
         else:
             P.append("%s: verified_by deve ser verification_command | test:<id> | reviewer" % ac["id"])
     br = task.get("briefing") or {}
@@ -1339,8 +1461,9 @@ def g_story_dor(ctx, kind, ent, a):
         for c in crit:
             if not GHERKIN.search(c.get("gherkin") or ""):
                 P.append("critério %s não é Gherkin (Dado/Quando/Então)" % c.get("id"))
-            if not c.get("test") or not resolve_test(ctx.cfg, c["test"]):
-                P.append("critério %s sem teste ligado resolvível" % c.get("id"))
+            ccmd, cwhy = resolve_test_why(ctx.cfg, c.get("test") or "", ctx.root) if c.get("test") else (None, None)
+            if not ccmd:
+                P.append("critério %s sem teste ligado resolvível%s" % (c.get("id"), ": " + cwhy if cwhy else ""))
     elif t == "bug":
         if not ent.get("repro"):
             P.append("BUG sem passos de reprodução")
@@ -1348,13 +1471,16 @@ def g_story_dor(ctx, kind, ent, a):
             P.append("BUG sem severidade (%s)" % "|".join(ctx.M["severities"]))
         if not _nonempty(ent.get("environment")):
             P.append("BUG sem ambiente")
-        cmd = resolve_test(ctx.cfg, ent.get("failing_test") or "")
+        cmd, why = resolve_test_why(ctx.cfg, ent.get("failing_test") or "", ctx.root)
         if not cmd:
-            P.append("BUG sem teste que reproduz (--failing-test) resolvível")
+            P.append("BUG sem teste que reproduz (--failing-test) resolvível: " + why)
         elif not P:
             r = run_cmd(ctx.root, cmd, int(ctx.cfg.get("verify_timeout_s", 900)))
             a["_runs"] = [r]
-            if r["exit_code"] == 0:
+            prob = not_executed_problem(cmd, r)
+            if prob:
+                P.append("teste do BUG não executou: " + prob)
+            elif r["exit_code"] == 0:
                 P.append("teste do BUG passa hoje: não reproduz (TDD de correção exige vermelho)")
     elif t == "fix":
         fx = ent.get("fixes") or ""
@@ -1368,8 +1494,15 @@ def g_story_dor(ctx, kind, ent, a):
             okf = os.path.isfile(os.path.join(ctx.root, fx.split(":", 1)[1]))
         if not okf:
             P.append("FIX sem fixes: válido (BUG-n | review:<task> com achado | forensic:<arquivo>)")
-        if not resolve_test(ctx.cfg, ent.get("proving_test") or ""):
-            P.append("FIX sem teste que prova (--proving-test) resolvível")
+        pcmd, pwhy = resolve_test_why(ctx.cfg, ent.get("proving_test") or "", ctx.root)
+        if not pcmd:
+            P.append("FIX sem teste que prova (--proving-test) resolvível: " + pwhy)
+        elif not P:
+            r = run_cmd(ctx.root, pcmd, int(ctx.cfg.get("verify_timeout_s", 900)))
+            a["_runs"] = [r]
+            prob = not_executed_problem(pcmd, r)
+            if prob:
+                P.append("teste que prova o FIX não executou: " + prob)
     else:
         P.append("tipo de story inválido: %r" % t)
     return P

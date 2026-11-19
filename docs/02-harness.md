@@ -339,6 +339,8 @@ DoR e DoD mecânicos (mensagens de recusa reais de `engine.py`):
 | Story | `story_tasks_accepted` (review) | ≥1 task; todas ACCEPTED |
 | Story | `story_dod` (done) | tasks ACCEPTED; testes da story verdes; BUG/FIX exigem também suíte de regressão (`--regression` ou `regression_command` na config) |
 
+Formatos do test-id de `--failing-test`/`--proving-test` (resolvido pela stack do alvo; só vale teste que EXECUTOU): pytest `tests/test_x.py::test_total`, unittest pontilhado `tests.test_x.XTest.test_total`, .NET pontilhado `Contoso.Billing.Tests.DiscountTests.TotalNuncaNegativo` (só em alvo .NET, com `.sln`/`.csproj`; roda `dotnet test --filter FullyQualifiedName~<id>`) ou `cmd:<comando>`. Se o alvo tem as duas stacks o id é ambíguo e o DoR pede `cmd:`. Não resolvido, exit 127/126 ou "nenhum caso" recusam com o motivo e estes formatos.
+
 Regras de processo (ARCHITECTURE §8-septies): bug nunca é corrigido sem antes existir o teste que o reproduz;
 story REJECTED volta ao BACKLOG com os achados; reabrir story DONE exige BUG novo (`--reopens`); sprint fecha
 mesmo com stories não entregues — elas voltam ao backlog com motivo.
