@@ -8,7 +8,7 @@
 
 Feature = campanha no motor embutido, em `campanhas/<feature>/` (oráculo versionado; `.auto-correcao/` local).
 O estado mecânico é do `feature.py status` e do `ac.py status`; aqui fica o porquê e a ordem.
-Atualizado em 2026-10-27.
+Atualizado em 2026-11-19.
 
 ## Sequência de features
 
@@ -21,15 +21,23 @@ Atualizado em 2026-10-27.
   (+ oráculos `244006a`, `d12e026`, `58ebdc9`, `e920288`)
 - [x] iter27 — 0.15.0: CLI e motor inteiros em inglês (B-72 + B-68 + B-71) · `362f3c7` (+ oráculos `eb78812`,
   `92bf0fc`, `f54dcc9`, `f5b2e51`) · instalado nesta máquina
-- [ ] 1. iter28 — ciclo de vida de story/feature/épico no modo árvore (B-79, P0) + DoR na criação da story (B-83)
-  porquê agora: decisão do founder (D-48): a máquina de estado entra logo depois da iter27; abrir por `/criar-feature`.
+- [x] iter28 — 0.16.0: ciclo de vida de story/feature/épico no modo árvore (B-79 + B-83) · `53a1034` (+ `bfa17b8`
+  oráculo iter26) · instalado nesta máquina
+- [x] iter29 — 0.17.0: sessão e lições sem perda no modo árvore, consolidate da árvore, teste .NET de verdade no DoR
+  (B-50 + B-81(a) + B-48) · `6ebc4d7` (+ `c533786` oráculo iter28) · conferência da campanha pendente (D-63) · ainda
+  NÃO instalado (`/install`)
+- [ ] 1. a escolher pelo founder (recomendação do tech-lead, 2026-11-19): guard — B-54 (hooks desligados por config
+  de ambiente, segurança) + B-53 (guard bloqueia toda escrita sob caminho com symlink). Alternativas: harness do
+  fechamento (B-93 + B-17 + B-92 + B-96); lixo/estado do alvo (B-80, B-76, B-81(b)); nomes da árvore (B-38); B-61.
 - [ ] 2. task melhor (brief com contexto/DoD, matriz de casos, vermelho por caso, checks do revisor por script)
-- [ ] 3. métricas (`cs-state metrics`); depois B-61, B-50, B-48, B-70.
+- [ ] 3. métricas (`cs-state metrics`); depois B-61, B-70.
 
 ## Últimas entregas
 
 | commit | data | o quê |
 |---|---|---|
+| `6ebc4d7` | 2026-11-19 20:15 | 0.17.0: sessão e lições sem perda no modo árvore, teste .NET no DoR (iter29); `c533786` oráculo iter28 |
+| `53a1034` | 2026-10-29 22:56 | 0.16.0: ciclo de vida de story/feature/épico no modo árvore (iter28); `bfa17b8` oráculo iter26 |
 | `362f3c7` | 2026-10-27 20:18 | 0.15.0: CLI e motor inteiros em inglês (iter27); oráculos iter10/19/25/26 em commits à parte |
 | `8401adc` | 2026-10-19 | 0.14.0: modelo de itens canônico (iter26); oráculos iter10/13/19/23 em commits à parte |
 | `633a307` | 2026-10-17 | 0.13.1: status canônico no arquivo do item (iter25); `bac0e0f` oráculo iter23 |

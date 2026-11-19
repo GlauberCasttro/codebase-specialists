@@ -1,10 +1,10 @@
 <!-- resume-stamp
-FEATURES: iter29
+FEATURES: —
 BRANCH: release/desenv-mac
-HEAD: 13f848c
-PRODUTO: 3fcdf016c97ac92b488df42df17d5943026aea71
-ESTADO: 33352e26f7c656f3cf5e168219fcfae993bb35fb
-GATE: PENDENTE
+HEAD: 386d111
+PRODUTO: 0c2b10eccbd4888763e2ba1042db0ab335e276fa
+ESTADO: 03daec1fe282541e88150f81c2ca8acbef05d8e0
+GATE: —
 -->
 
 <!-- carimbo:inicio (gerado por tools/carimbo.sh --write; não edite à mão) -->
@@ -20,38 +20,38 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado: iter29 (0.17.0; B-50 + B-81(a) + B-48) em MODO AUTÔNOMO ("automomo", founder, 2026-10-30), depois de E1–E5
-  "ok" e da aprovação da campanha pelo founder no script local ("aprovado", 2026-10-30). Mudança de plano autorizada:
-  `scripts/upgrade/tests/test_iter28_upgrade.py` na task 07 ("Autorizar", 2026-11-01, D-60).
-- NÃO autorizado: portar/commitar produto antes do aceite do founder; push (12+ commits à frente do `origin`); publicar o
-  pacote (B-08); B-81(b), B-80, B-76 e stacks além de .NET; mudar o oráculo congelado (`497b1ef2b8ec`) fora de mudança
-  oficial; rodar o portão dentro de subagente (B-70); editar `.claude/CLAUDE.md` direto; outro arquivo fora dos
-  permitidos (cada um pede o founder, como na D-60); rodar o script de aprovação ou pedir a senha.
-- Aguardando decisão: — (candidatos ao BACKLOG, para o fechamento: `cs-state autonomy start` da árvore sai "inexistente";
-  teste inexistente em formato válido num alvo Python conta como vermelho; erro de build/coleta conta como execução; o
-  padrão "teste de versão relativo à VERSION atual" quebra na próxima versão; MENOR das revisões nos Handoffs).
+- Autorizado: nada em execução. A autorização da iter29 (modo autônomo, D-61) TERMINOU com o commit da feature
+  (`6ebc4d7`, 2026-11-19).
+- NÃO autorizado: abrir feature sem o founder escolher (a recomendação abaixo é só recomendação); `push` (19 commits à
+  frente do `origin`); publicar o pacote (B-08); `/install` ou `/package` por conta própria (são do founder); mexer no
+  arquivo da senha (`~/.claude/auto-correcao/frase.json`) ou rodar o script de aprovação; tentar "completar" a
+  conferência da iter29 (impossível depois da troca de senha, D-63); editar `.claude/CLAUDE.md` direto.
+- Aguardando decisão: a próxima feature. Recomendação do tech-lead: guard — B-54 (hooks desligados por config de
+  ambiente, segurança) + B-53 (guard bloqueia toda escrita sob caminho com symlink).
 
 ## Onde paramos
-- iter29 6/9 DONE/PASS (01 oráculo, 02 sessão, 03 lições, 04 consolidate, 05 teste no DoR em 3 ciclos, 06 textos com ajuste
-  do docs/02). Campanha na etapa `correcao` (intake → plano registrados na abertura — B-17).
-- 07 versão IN_PROGRESS: executor DONE + ajuste dos testes de versão (D-60); revisor sonnet APPROVED sem findings; oráculo
-  iter29 62/62 nos 2 Pythons (relato do executor); régua completa rodando (`local/tech-lead/iter29/regua-07/`).
+- iter29 ENTREGUE (0.17.0): `c533786` (mudança oficial D-62 no oráculo iter28) → `6ebc4d7` (feature, 25 arquivos
+  idênticos ao portão VERDE) → `386d111` (linha em campanhas/README). Archive único em `archive/iter29/iter29.md`;
+  estado IDLE. QA ACCEPT (portão 17 suítes + 14 oráculos × 2 Pythons; matriz 62/62); REVIEW opus APPROVED (3 MENOR).
+- Campanha iter29: etapas até `remedicao` fechadas, decisão GO; `decisao` 0/2 PENDENTE para sempre — o founder esqueceu
+  a senha e definiu outra (D-63), e as aprovações antigas não conferem com a nova.
 
 ## Próximos passos
-1. Ler `local/tech-lead/iter29/regua-07/{suites,iter29,d35}.txt`; Handoff da 07 e
-   `python3 .claude/tools/feature.py task marcar iter29 07-TASK-VERSAO --status DONE --gate PASS --nota "…"`.
-2. 08-TASK-QA: lista = Arquivos permitidos das CORRECAO que mudaram (26 caminhos); portão sob o tech-lead em background:
-   `caffeinate -i bash .claude/tools/portao.sh iter29 --lista local/tech-lead/iter29/08-TASK-QA/lista.txt --oraculo campanhas/iter29/oraculo:test_iter29 --oraculo campanhas/iter13/oraculo:test_menores --oraculo campanhas/iter16/oraculo:test_uso_real --oraculo campanhas/iterNN/oraculo:test_iterNN …` (iter18..iter28); D-35 de iter10/iter15; QA sonnet isolada.
-3. 09-TASK-REVIEW (opus, instância nova) → pacote de aceite ao founder → `/fechar-feature`.
+1. Founder: `/install` (a skill instalada nesta máquina ainda é a 0.16.0).
+2. Founder escolhe a próxima feature → `/criar-feature` (ex.: "B-54 + B-53"); E1–E5 com "ok" literal; ao gerar o
+   script de aprovação, lembrar de guardar a senha nova num gerenciador (B-94).
+3. Opcional, quando o founder quiser: `git push` (só ele); apagar as cópias antigas em `local/work/` (iter27..iter29).
 
 ## Estado do ambiente
-- Git: `release/desenv-mac` @ af7a657 (+ commit de estado deste save). Fora dos commits: `campanhas/iter29/` (oráculo e
-  ledger local), a linha da iter29 em `campanhas/README.md` e `.vscode/` (não é do harness). Produto vivo intacto: todo o
-  produto está na cópia `local/work/iter29/codebase-specialists`.
-- local/: `local/tech-lead/iter29/` (fichas, diffs, réguas, findings, `agentes.txt`, `escopo-d60.py`),
-  `local/criar-iter29/`; cópias antigas iter27/iter28 apagáveis quando o founder quiser.
-- Custo medido (`custo.py resumo`): opus 7 despachos/253 turnos, sonnet 12/137, NOT_RUN 0.
+- Git: `release/desenv-mac` @ 386d111 (+ o commit de estado deste save). Fora dos commits: `.vscode/` (do VS Code, não
+  do harness).
+- A extensão C# do VS Code faz restore em `evals/fixtures/py-billing/repo/tests/fixtures/legacy-dotnet/obj/` (ignorado
+  pelo git; o guard de privacidade acusa 22 achados ali — B-95). Apagar a pasta é seguro.
+- local/: `local/tech-lead/iter29/` (réguas, fichas, matriz, D-35, mudança oficial), `local/fechar-iter29/` (notas,
+  relatório, frentes, mensagens), `local/portao-iter29/` (portão VERDE + cópia testada), `local/work/iter29/` (cópia de
+  trabalho). Tudo apagável quando o founder quiser.
+- Custo medido da iter29 (`custo.py resumo --feature iter29`): opus 8 despachos/290 turnos, sonnet 12/137, NOT_RUN 0.
 
 ## Ponteiros
-- features/iter29/ (FEATURE, TASKS com Handoffs, HISTORICO) · DECISIONS D-58..D-60 · campanhas/iter29/oraculo ·
-  local/tech-lead/iter29/ · archive/iter28/iter28.md
+- archive/iter29/iter29.md · LAST_DELIVERY.md · DECISIONS D-58..D-63 · BACKLOG B-89..B-96 (achados da iter29) ·
+  campanhas/iter29/ · campanhas/iter28/oraculo/mudanca-oficial/
