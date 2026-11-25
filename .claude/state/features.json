@@ -1,6 +1,13 @@
 {
  "schema": 1,
- "ativas": [],
+ "ativas": [
+  {
+   "id": "iter30",
+   "origem": "criar-feature",
+   "aberta_em": "2026-11-24T20:57:19-0300",
+   "campanha": "campanhas/iter30"
+  }
+ ],
  "entregues": [
   {
    "id": "iter18",

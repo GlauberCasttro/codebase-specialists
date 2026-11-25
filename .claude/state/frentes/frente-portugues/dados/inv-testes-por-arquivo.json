@@ -1,0 +1,2856 @@
+{
+"coverage": [
+{
+"file": "scripts/doctests/tests/test_commands_parse.py",
+"lines": [
+[
+1,
+1
+]
+],
+"anchors": [
+{
+"line": 1,
+"text": "\"\"\"Todo comando `cs.py …` / `{CS} …` / `.swarm/bin/cs-…` citado na doc"
+}
+]
+},
+{
+"file": "scripts/emit/tests/fixture.py",
+"lines": [
+[
+56,
+56
+]
+],
+"anchors": [
+{
+"line": 56,
+"text": "\"name\": \"reviewer\", \"kind\": \"gate\", \"territory\": [], \"reads\": [\"src/**"
+}
+]
+},
+{
+"file": "scripts/emit/tests/test_emit.py",
+"lines": [
+[
+99,
+99
+]
+],
+"anchors": [
+{
+"line": 99,
+"text": "backups = list((self.p(\".swarm/emit/backups\")).rglob(\"CLAUDE.md.*.bak\""
+}
+]
+},
+{
+"file": "scripts/emit/tests/test_emit_iter1.py",
+"lines": [
+[
+56,
+56
+]
+],
+"anchors": [
+{
+"line": 56,
+"text": "\".claude/agents/reviewer.md\"):"
+}
+]
+},
+{
+"file": "scripts/emit/tests/test_iter21_emit.py",
+"lines": [
+[
+27,
+27
+]
+],
+"anchors": [
+{
+"line": 27,
+"text": "return (Path(self.root) / \".claude\" / \"skills\" / \"correct\" / \"SKILL.md"
+}
+]
+},
+{
+"file": "scripts/emit/tests/test_iter23_emit.py",
+"lines": [
+[
+12,
+12
+]
+],
+"anchors": [
+{
+"line": 12,
+"text": "FORBIDDEN = re.compile(r\"cs-state\\s+add\\s+(epic|feature|story|sprint)\\"
+}
+]
+},
+{
+"file": "scripts/emit/tests/test_iter26_textos.py",
+"lines": [
+[
+1,
+1
+]
+],
+"anchors": [
+{
+"line": 1,
+"text": "\"\"\"iter26 (CA-04/CA-09): textos emitidos citam só flags/subcomandos en"
+}
+]
+},
+{
+"file": "scripts/emit/tests/test_iter27_textos.py",
+"lines": [
+[
+1,
+1
+]
+],
+"anchors": [
+{
+"line": 1,
+"text": "\"\"\"iter27 (CA-05): textos do produto citam só flags en (cs-state, cs-a"
+}
+]
+},
+{
+"file": "scripts/emit/tests/test_iter3_emit.py",
+"lines": [
+[
+40,
+40
+]
+],
+"anchors": [
+{
+"line": 40,
+"text": "self.assertFalse(self.p(\".swarm/emit/manifest.json5\").exists())"
+}
+]
+},
+{
+"file": "scripts/facts/tests/test_facts.py",
+"lines": [
+[
+47,
+47
+]
+],
+"anchors": [
+{
+"line": 47,
+"text": "doc = json5io.load(os.path.join(self.root, STATE_DIR, \"facts\", \"interp"
+}
+]
+},
+{
+"file": "scripts/harness/tests/fixture.py",
+"lines": [
+[
+25,
+25
+]
+],
+"anchors": [
+{
+"line": 25,
+"text": "{\"name\": \"reviewer\", \"kind\": \"gate\", \"territory\": []},"
+}
+]
+},
+{
+"file": "scripts/harness/tests/m5_cenarios.py",
+"lines": [
+[
+3,
+3
+]
+],
+"anchors": [
+{
+"line": 3,
+"text": "Cada cenário recebe o `H` do oráculo de cobertura e só usa a CLI real "
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_atalho_guarda.py",
+"lines": [
+[
+127,
+127
+]
+],
+"anchors": [
+{
+"line": 127,
+"text": "cmds.review(self.root, \"reviewer\", \"T-1\", \"reviewer\", \"PASS\", \"ok disc"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_autonomy_install.py",
+"lines": [
+[
+62,
+62
+]
+],
+"anchors": [
+{
+"line": 62,
+"text": "self.assertIn(\"continue: cs-state next\", d[\"reason\"])"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_cobertura_maquinas.py",
+"lines": [
+[
+31,
+31
+]
+],
+"anchors": [
+{
+"line": 31,
+"text": "`review` gravado). `reviewer_not_author` só recusa SOZINHA se o autor "
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_d013_reroute.py",
+"lines": [
+[
+31,
+31
+]
+],
+"anchors": [
+{
+"line": 31,
+"text": "p = os.path.join(root, hcore.STATE_DIR, \"team.json5\")"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_d102_d103_extra.py",
+"lines": [
+[
+4,
+4
+]
+],
+"anchors": [
+{
+"line": 4,
+"text": "a saída do despacho fantasma; subagente continua bloqueado de cs-state"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_d104_extra.py",
+"lines": [
+[
+1,
+1
+]
+],
+"anchors": [
+{
+"line": 1,
+"text": "\"\"\"D-1-04 extra: 2º legacy-ack só com algo NOVO a reconhecer; caducida"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_despacho_e_verify_isolado.py",
+"lines": [
+[
+4,
+4
+]
+],
+"anchors": [
+{
+"line": 4,
+"text": "Tudo pelo comportamento OBSERVÁVEL: CLI real (engine/state.py = cs-sta"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_escalada_saidas.py",
+"lines": [
+[
+74,
+74
+]
+],
+"anchors": [
+{
+"line": 74,
+"text": "for cmd in (\"cs-state retry --task T-1 --decision\", \"cs-state reroute "
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_faixas_aceite.py",
+"lines": [
+[
+4,
+4
+]
+],
+"anchors": [
+{
+"line": 4,
+"text": "Tudo pelo comportamento OBSERVÁVEL: CLI real (engine/state.py = cs-sta"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_gate_precedence.py",
+"lines": [
+[
+31,
+31
+]
+],
+"anchors": [
+{
+"line": 31,
+"text": "cmds.review(self.root, A, \"T-1\", \"reviewer\", \"PASS\", \"ok discount.py:1"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_guards.py",
+"lines": [
+[
+57,
+57
+]
+],
+"anchors": [
+{
+"line": 57,
+"text": "self.assertEqual(hook(self.root, \"pre-write\", W(self.root, \".swarm/tea"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_install_outside.py",
+"lines": [
+[
+2,
+2
+]
+],
+"anchors": [
+{
+"line": 2,
+"text": "specialists.mk, bloco no Makefile, .git/hooks/pre-commit) sem mostrar "
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter18_a_escopo.py",
+"lines": [
+[
+30,
+30
+]
+],
+"anchors": [
+{
+"line": 30,
+"text": "self.assertIn(\"cs-state amend T-9 --field allowed_paths\", msg)"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter19_estado.py",
+"lines": [
+[
+33,
+33
+]
+],
+"anchors": [
+{
+"line": 33,
+"text": "assert code == 0, \"cs-state %s → %d\\n%s\" % (\" \".join(args), code, out)"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter20_atestado.py",
+"lines": [
+[
+18,
+18
+]
+],
+"anchors": [
+{
+"line": 18,
+"text": "ENGINE_FILE = \".swarm/harness/guard.py\""
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter21_motor.py",
+"lines": [
+[
+25,
+25
+]
+],
+"anchors": [
+{
+"line": 25,
+"text": "p = os.path.join(root, hcore.STATE_DIR, \"state\", \"memory\", \"search.jso"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter22_guard.py",
+"lines": [
+[
+1,
+1
+]
+],
+"anchors": [
+{
+"line": 1,
+"text": "\"\"\"iter22 (0.12.1): `cs-state show` (leitura) passa pelo hook pre-bash"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter23_arvore.py",
+"lines": [
+[
+2,
+2
+]
+],
+"anchors": [
+{
+"line": 2,
+"text": "auto-memória do agente principal e `cs-state version`. Cada teste prov"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter24_guard.py",
+"lines": [
+[
+38,
+38
+]
+],
+"anchors": [
+{
+"line": 38,
+"text": "hp = {\"state\": os.path.realpath(os.path.join(root, \".swarm/harness/sta"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter26_verify_harness.py",
+"lines": [
+[
+2,
+2
+]
+],
+"anchors": [
+{
+"line": 2,
+"text": "cs-mem); bloco adulterado, outro arquivo reservado e texto livre alhei"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter27_flags.py",
+"lines": [
+[
+1,
+1
+]
+],
+"anchors": [
+{
+"line": 1,
+"text": "\"\"\"iter27: flags en com alias pt depreciado (cs-state, cs-auto, cs-rou"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter27_memoria.py",
+"lines": [
+[
+194,
+194
+]
+],
+"anchors": [
+{
+"line": 194,
+"text": "\"\"\"`cs-auto status`: a reflexão de um nó aceito depois de retry vira l"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter28_nivel_legado.py",
+"lines": [
+[
+19,
+19
+]
+],
+"anchors": [
+{
+"line": 19,
+"text": "CMD_RX = re.compile(r\"`(cs-state [^`]+)`\")"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter28_plan.py",
+"lines": [
+[
+40,
+40
+]
+],
+"anchors": [
+{
+"line": 40,
+"text": "return (r\"cs-state move %s --to %s\" % (self.fea, self.spr), r\"cs-state"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter28_rollup.py",
+"lines": [
+[
+32,
+32
+]
+],
+"anchors": [
+{
+"line": 32,
+"text": "return set(re.findall(r\"cs-state close (\\S+?)`? --summary\", out))"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter28_transicoes.py",
+"lines": [
+[
+57,
+57
+]
+],
+"anchors": [
+{
+"line": 57,
+"text": "\"task_not_closed\": \"está fechada: cs-state reopen\","
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_iter29_sessao.py",
+"lines": [
+[
+24,
+24
+]
+],
+"anchors": [
+{
+"line": 24,
+"text": "d = os.path.join(root, hcore.STATE_DIR, \"state\", \"sessoes\")"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_ledger_separado.py",
+"lines": [
+[
+1,
+1
+]
+],
+"anchors": [
+{
+"line": 1,
+"text": "\"\"\"Regressão G6 (iteração 1): cs.py (cslib.log) grava linhas sem cadei"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_legacy_hierarquia.py",
+"lines": [
+[
+9,
+9
+]
+],
+"anchors": [
+{
+"line": 9,
+"text": "1. LEGADO-RECONHECIDO: depois de `cs-state legacy-ack --reason ...` (h"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_machines.py",
+"lines": [
+[
+50,
+50
+]
+],
+"anchors": [
+{
+"line": 50,
+"text": "cmds.review(self.root, \"reviewer\", \"T-1\", \"reviewer\", \"PASS\", \"ok disc"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_router_session.py",
+"lines": [
+[
+126,
+126
+]
+],
+"anchors": [
+{
+"line": 126,
+"text": "pkg = brief.package(ctx, t, \"review\", \"reviewer\")"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_swarm_dir.py",
+"lines": [
+[
+230,
+230
+]
+],
+"anchors": [
+{
+"line": 230,
+"text": "\"\"\"{id: (fato, arquivo)} de <alvo>/.swarm/facts/*.json5 (qualquer form"
+}
+]
+},
+{
+"file": "scripts/harness/tests/test_workflow_e2e.py",
+"lines": [
+[
+4,
+4
+]
+],
+"anchors": [
+{
+"line": 4,
+"text": "Tudo pelo comportamento OBSERVÁVEL: CLI real (engine/state.py = cs-sta"
+}
+]
+},
+{
+"file": "scripts/interview/tests/test_interview.py",
+"lines": [
+[
+36,
+36
+]
+],
+"anchors": [
+{
+"line": 36,
+"text": "doc = json5io.load(os.path.join(self.root, STATE_DIR, \"facts\", \"interv"
+}
+]
+},
+{
+"file": "scripts/memory/tests/test_iter21_ciclo2.py",
+"lines": [
+[
+5,
+5
+]
+],
+"anchors": [
+{
+"line": 5,
+"text": "F3 check_notebook distingue desatualizado (selo íntegro) de adulterado"
+}
+]
+},
+{
+"file": "scripts/memory/tests/test_iter21_memoria.py",
+"lines": [
+[
+1,
+1
+]
+],
+"anchors": [
+{
+"line": 1,
+"text": "\"\"\"iter21 (frente memoria): caderno MEMORY.md gerado pelo cs-mem, chec"
+}
+]
+},
+{
+"file": "scripts/memory/tests/test_iter21_r1.py",
+"lines": [
+[
+1,
+1
+]
+],
+"anchors": [
+{
+"line": 1,
+"text": "\"\"\"iter21 rodada 1, D-1-01: `cs-mem search` sem --agent herda o agente"
+}
+]
+},
+{
+"file": "scripts/memory/tests/test_iter29_consolidate.py",
+"lines": [
+[
+63,
+63
+]
+],
+"anchors": [
+{
+"line": 63,
+"text": "_jl(os.path.join(self.root, hcore.STATE_DIR, \"events.jsonl\"), [])"
+}
+]
+},
+{
+"file": "scripts/memory/tests/test_iter3_gaps.py",
+"lines": [
+[
+15,
+15
+]
+],
+"anchors": [
+{
+"line": 15,
+"text": "root = tempfile.mkdtemp(prefix=\"cs-mem-gap-\")"
+}
+]
+},
+{
+"file": "scripts/memory/tests/test_mem.py",
+"lines": [
+[
+176,
+176
+]
+],
+"anchors": [
+{
+"line": 176,
+"text": "cmds.review(self.root, A, \"T-1\", \"reviewer\", \"FAIL\", \"faltou validar d"
+}
+]
+},
+{
+"file": "scripts/memory/tests/test_s5_layer.py",
+"lines": [
+[
+2,
+2
+]
+],
+"anchors": [
+{
+"line": 2,
+"text": ".swarm/knowledge/s5-memoria.json5 e cs-mem search encontra (S5).\"\"\""
+}
+]
+},
+{
+"file": "scripts/panel/tests/test_iter4_record.py",
+"lines": [
+[
+26,
+26
+]
+],
+"anchors": [
+{
+"line": 26,
+"text": "self.revs = [r[\"name\"] for r in pl[\"agents\"][\"dev-billing\"][\"reviewers"
+}
+]
+},
+{
+"file": "scripts/panel/tests/test_panel.py",
+"lines": [
+[
+47,
+47
+]
+],
+"anchors": [
+{
+"line": 47,
+"text": "def record(self, agent, reviewer, obj):"
+}
+]
+},
+{
+"file": "scripts/panel/tests/test_panel_iter1.py",
+"lines": [
+[
+29,
+29
+]
+],
+"anchors": [
+{
+"line": 29,
+"text": "write(self.root, \".swarm/interview.jsonl\", '{\"answer\": \"segredo da ent"
+}
+]
+},
+{
+"file": "scripts/probes/tests/test_antitemplate_default.py",
+"lines": [
+[
+32,
+32
+]
+],
+"anchors": [
+{
+"line": 32,
+"text": "self.assertEqual(kinds[\"code-reviewer\"], \"gate\")"
+}
+]
+},
+{
+"file": "scripts/probes/tests/test_iter3_refine.py",
+"lines": [
+[
+169,
+169
+]
+],
+"anchors": [
+{
+"line": 169,
+"text": "# iteração 4: dentro de <alvo>/.swarm/tmp/ é aceito (excluído da cópia"
+}
+]
+},
+{
+"file": "scripts/probes/tests/test_iter4.py",
+"lines": [
+[
+4,
+4
+]
+],
+"anchors": [
+{
+"line": 4,
+"text": "histórico do alvo (nunca o de um repo pai); `--out` aceito dentro de <"
+}
+]
+},
+{
+"file": "scripts/probes/tests/test_iter5_existence_feedback.py",
+"lines": [
+[
+2,
+2
+]
+],
+"anchors": [
+{
+"line": 2,
+"text": "grava um pacote por cartão com falta em .swarm/probes/existence-fix/<a"
+}
+]
+},
+{
+"file": "scripts/sanitize/tests/test_sanitize.py",
+"lines": [
+[
+189,
+189
+]
+],
+"anchors": [
+{
+"line": 189,
+"text": "self.assertLess(ids.index(\"approve.4\"), ids.index(\"approve.3\"), \"antes"
+}
+]
+},
+{
+"file": "scripts/scan/tests/test_index_header.py",
+"lines": [
+[
+21,
+21
+]
+],
+"anchors": [
+{
+"line": 21,
+"text": "p = os.path.join(root, STATE_DIR, \"facts\", \"index.json5\")"
+}
+]
+},
+{
+"file": "scripts/scan/tests/test_l2_reserved_components.py",
+"lines": [
+[
+26,
+26
+]
+],
+"anchors": [
+{
+"line": 26,
+"text": "\".claude/hooks/cs-guard.sh\": \"#!/bin/sh\\nexec python3 \\\"$CLAUDE_PROJEC"
+}
+]
+},
+{
+"file": "scripts/scan/tests/test_precision.py",
+"lines": [
+[
+21,
+21
+]
+],
+"anchors": [
+{
+"line": 21,
+"text": "return json5io.load(os.path.join(root, STATE_DIR, \"facts\", name + \".js"
+}
+]
+},
+{
+"file": "scripts/scan/tests/test_scan.py",
+"lines": [
+[
+18,
+18
+]
+],
+"anchors": [
+{
+"line": 18,
+"text": "return os.path.join(root, STATE_DIR, \"facts\")"
+}
+]
+},
+{
+"file": "scripts/stage/tests/test_check_audit.py",
+"lines": [
+[
+90,
+90
+]
+],
+"anchors": [
+{
+"line": 90,
+"text": "rel = self.put(\".swarm/tmp/cards/%s.json5\" % a, {\"agent\": a, \"card\": c"
+}
+]
+},
+{
+"file": "scripts/stage/tests/test_check_bins.py",
+"lines": [
+[
+1,
+1
+]
+],
+"anchors": [
+{
+"line": 1,
+"text": "\"\"\"check `cs-session save --check` (approve.3) resolve para o motor da"
+}
+]
+},
+{
+"file": "scripts/stage/tests/test_iter3_stage.py",
+"lines": [
+[
+34,
+34
+]
+],
+"anchors": [
+{
+"line": 34,
+"text": "return json5io.load(os.path.join(self.root, STATE_DIR, \"run.json5\"))"
+}
+]
+},
+{
+"file": "scripts/stage/tests/test_iter4_stages.py",
+"lines": [
+[
+2,
+2
+]
+],
+"anchors": [
+{
+"line": 2,
+"text": "SKILL mandava `.swarm/tmp/exam`; nenhum texto dizia a regra de GO nem "
+}
+]
+},
+{
+"file": "scripts/stage/tests/test_platforms_default.py",
+"lines": [
+[
+35,
+35
+]
+],
+"anchors": [
+{
+"line": 35,
+"text": "return sorted(json5io.load(os.path.join(self.root, STATE_DIR, \"run.jso"
+}
+]
+},
+{
+"file": "scripts/stage/tests/test_skill_version.py",
+"lines": [
+[
+37,
+37
+]
+],
+"anchors": [
+{
+"line": 37,
+"text": "return json5io.load(os.path.join(self.root, STATE_DIR, \"run.json5\"))"
+}
+]
+},
+{
+"file": "scripts/stage/tests/test_stage.py",
+"lines": [
+[
+60,
+60
+]
+],
+"anchors": [
+{
+"line": 60,
+"text": "return json5io.load(os.path.join(self.root, STATE_DIR, \"run.json5\"))"
+}
+]
+},
+{
+"file": "scripts/team/tests/test_iter3_core.py",
+"lines": [
+[
+38,
+38
+]
+],
+"anchors": [
+{
+"line": 38,
+"text": "\"reviewers\": [\"a\", \"b\"], \"agents\": [\"dev-billing\"]},"
+}
+]
+},
+{
+"file": "scripts/team/tests/test_iter3_team.py",
+"lines": [
+[
+43,
+43
+]
+],
+"anchors": [
+{
+"line": 43,
+"text": "new = self.draft(\".swarm/tmp/cards/b2.json5\", \"2026-10-02T10:05:00Z\", "
+}
+]
+},
+{
+"file": "scripts/team/tests/test_iter4_team.py",
+"lines": [
+[
+63,
+63
+]
+],
+"anchors": [
+{
+"line": 63,
+"text": "rel = \".swarm/tmp/facts/%s.json5\" % name"
+}
+]
+},
+{
+"file": "scripts/team/tests/test_iter5_existence_fix.py",
+"lines": [
+[
+23,
+23
+]
+],
+"anchors": [
+{
+"line": 23,
+"text": "self.put(\".swarm/tmp/bad.json5\", bad)"
+}
+]
+},
+{
+"file": "scripts/team/tests/test_roster_core.py",
+"lines": [
+[
+65,
+65
+]
+],
+"anchors": [
+{
+"line": 65,
+"text": "rel = self.put(\".swarm/cards/dev-billing.draft.json5\", out)"
+}
+]
+},
+{
+"file": "scripts/team/tests/test_team.py",
+"lines": [
+[
+51,
+51
+]
+],
+"anchors": [
+{
+"line": 51,
+"text": "for n, kind in ((\"reviewer\", \"gate\"), (\"security\", \"gate\"), (\"qa\", \"de"
+}
+]
+},
+{
+"file": "scripts/upgrade/tests/test_iter19_upgrade.py",
+"lines": [
+[
+88,
+88
+]
+],
+"anchors": [
+{
+"line": 88,
+"text": "return {k: v for k, v in snap.items() if not k.startswith(\".swarm/back"
+}
+]
+},
+{
+"file": "scripts/upgrade/tests/test_iter23_upgrade.py",
+"lines": [
+[
+21,
+21
+]
+],
+"anchors": [
+{
+"line": 21,
+"text": "self.assertIn(\"cs-state drop TSK-009\", txt)"
+}
+]
+},
+{
+"file": "scripts/upgrade/tests/test_iter25_upgrade.py",
+"lines": [
+[
+23,
+23
+]
+],
+"anchors": [
+{
+"line": 23,
+"text": "self.assertIn(\"cs-state migrate item-status\", txt)"
+}
+]
+},
+{
+"file": "scripts/upgrade/tests/test_iter27_include_emitted.py",
+"lines": [
+[
+101,
+101
+]
+],
+"anchors": [
+{
+"line": 101,
+"text": "\"\"\"Toda ocorrência de events.jsonl em texto do plano/apply termina em "
+}
+]
+},
+{
+"file": "scripts/upgrade/tests/test_iter27_stuck_en.py",
+"lines": [
+[
+31,
+31
+]
+],
+"anchors": [
+{
+"line": 31,
+"text": "assert p.returncode == 0, \"cs-state %s → %d: %s%s\" % (\" \".join(args), "
+}
+]
+},
+{
+"file": "scripts/upgrade/tests/test_iter27_upgrade.py",
+"lines": [
+[
+50,
+50
+]
+],
+"anchors": [
+{
+"line": 50,
+"text": "self.assertTrue(blk[:m.end()].endswith(\".swarm/events.jsonl\"), blk[max"
+}
+]
+},
+{
+"file": "scripts/upgrade/tests/test_upgrade.py",
+"lines": [
+[
+87,
+87
+]
+],
+"anchors": [
+{
+"line": 87,
+"text": "run = json5io.read(os.path.join(cls.legacy, LEGACY_STATE_DIR, \"run.jso"
+}
+]
+},
+{
+"file": "scripts/verify/tests/test_g5_unavailable.py",
+"lines": [
+[
+27,
+27
+]
+],
+"anchors": [
+{
+"line": 27,
+"text": "os.path.join(self.root, STATE_DIR, \"facts\", \"operations.json5\"), \"test"
+}
+]
+},
+{
+"file": "scripts/verify/tests/test_iter4_go.py",
+"lines": [
+[
+35,
+35
+]
+],
+"anchors": [
+{
+"line": 35,
+"text": "os.path.join(self.root, STATE_DIR, \"run.json5\"), \"teste\", target=self."
+}
+]
+},
+{
+"file": "scripts/verify/tests/test_verify.py",
+"lines": [
+[
+45,
+45
+]
+],
+"anchors": [
+{
+"line": 45,
+"text": "write(self.root, \".swarm/facts/operations.json5\","
+}
+]
+},
+{
+"file": "campanhas/harness-dev/oraculo/test_harness_dev.py",
+"lines": [
+[
+45,
+45
+]
+],
+"anchors": [
+{
+"line": 45,
+"text": "SUBSTITUIDAS = [\"close-front\", \"load-session\", \"new-front\", \"save-sess"
+}
+]
+},
+{
+"file": "campanhas/iter10/oraculo/test_estado_arvore.py",
+"lines": [
+[
+7,
+7
+]
+],
+"anchors": [
+{
+"line": 7,
+"text": "* CLI real `cs-state`  = scripts/harness/engine/state.py   (subprocess"
+}
+]
+},
+{
+"file": "campanhas/iter11/oraculo/test_pacotes_entrada.py",
+"lines": [
+[
+7,
+7
+]
+],
+"anchors": [
+{
+"line": 7,
+"text": "`.swarm/probes/exams/<a>.answers.json5` e o prompt `{tmp}/answers/<a>."
+}
+]
+},
+{
+"file": "campanhas/iter11/oraculo/test_sanitize_init_completo.py",
+"lines": [
+[
+23,
+23
+]
+],
+"anchors": [
+{
+"line": 23,
+"text": "MANAGED = (\"Makefile\", \"CLAUDE.md\", \"AGENTS.md\", \"specialists.mk\", \".c"
+}
+]
+},
+{
+"file": "campanhas/iter12/oraculo/test_upgrade_real.py",
+"lines": [
+[
+14,
+14
+]
+],
+"anchors": [
+{
+"line": 14,
+"text": "(`.swarm/state/selftest.json5` de um `harness selftest` rodado no lega"
+}
+]
+},
+{
+"file": "campanhas/iter13/oraculo/test_menores.py",
+"lines": [
+[
+5,
+5
+]
+],
+"anchors": [
+{
+"line": 5,
+"text": "R1  EMIT multiplataforma das 23 skills finas (14 de estado `cs-state` "
+}
+]
+},
+{
+"file": "campanhas/iter14/oraculo/test_senha_mandato.py",
+"lines": [
+[
+1,
+1
+]
+],
+"anchors": [
+{
+"line": 1,
+"text": "\"\"\"ORÁCULO campanha-iter14 — a aprovação do mandato autônomo (cs-auto "
+}
+]
+},
+{
+"file": "campanhas/iter15/oraculo/test_iter15.py",
+"lines": [
+[
+6,
+6
+]
+],
+"anchors": [
+{
+"line": 6,
+"text": "R1  As skills geradas passam a ter nome em inglês (verbo-objeto): salv"
+}
+]
+},
+{
+"file": "campanhas/iter16/oraculo/test_uso_real.py",
+"lines": [
+[
+11,
+11
+]
+],
+"anchors": [
+{
+"line": 11,
+"text": "U3  refino no --fast: sem painel (`.swarm/panel/<agente>.json5` ausent"
+}
+]
+},
+{
+"file": "campanhas/iter17/oraculo/test_install.py",
+"lines": [
+[
+553,
+553
+]
+],
+"anchors": [
+{
+"line": 553,
+"text": "for termo in (\"clon\", \"abr\", \"/install\", \"/load-session\"):   # cada pa"
+}
+]
+},
+{
+"file": "campanhas/iter18/oraculo/test_iter18.py",
+"lines": [
+[
+8,
+8
+]
+],
+"anchors": [
+{
+"line": 8,
+"text": "R2  sem impasse em VERIFIED/REVIEWED: `cs-state reverify --task` quand"
+}
+]
+},
+{
+"file": "campanhas/iter19/oraculo/test_iter19.py",
+"lines": [
+[
+2,
+2
+]
+],
+"anchors": [
+{
+"line": 2,
+"text": "`cs-state show` e migração automática no upgrade."
+}
+]
+},
+{
+"file": "campanhas/iter20/oraculo/test_iter20.py",
+"lines": [
+[
+6,
+6
+]
+],
+"anchors": [
+{
+"line": 6,
+"text": "pre-commit instalado como o install faz (`.git/hooks/pre-commit` → `.s"
+}
+]
+},
+{
+"file": "campanhas/iter21/oraculo/prova_real.py",
+"lines": [
+[
+4,
+4
+]
+],
+"anchors": [
+{
+"line": 4,
+"text": "skill sob teste ($CS_SKILL_DIR; padrão = raiz do projeto), prepara cad"
+}
+]
+},
+{
+"file": "campanhas/iter21/oraculo/test_iter21.py",
+"lines": [
+[
+5,
+5
+]
+],
+"anchors": [
+{
+"line": 5,
+"text": "M1  `cs-mem correct|add` (lição de agente) gera `.claude/agent-memory/"
+}
+]
+},
+{
+"file": "campanhas/iter22/oraculo/test_iter22.py",
+"lines": [
+[
+1,
+1
+]
+],
+"anchors": [
+{
+"line": 1,
+"text": "\"\"\"ORÁCULO campanha-iter22 (0.12.1) — `cs-state show` barrado pelo gua"
+}
+]
+},
+{
+"file": "campanhas/iter23/oraculo/test_iter23.py",
+"lines": [
+[
+4,
+4
+]
+],
+"anchors": [
+{
+"line": 4,
+"text": "(init + harness install + emit pela skill), estado em MODO ÁRVORE (`cs"
+}
+]
+},
+{
+"file": "campanhas/iter24/oraculo/test_iter24.py",
+"lines": [
+[
+4,
+4
+]
+],
+"anchors": [
+{
+"line": 4,
+"text": "(`CLAUDE_PROJECT_DIR=<alvo> python3 <alvo>/.swarm/harness/guard.py pre"
+}
+]
+},
+{
+"file": "campanhas/iter25/oraculo/test_iter25.py",
+"lines": [
+[
+4,
+4
+]
+],
+"anchors": [
+{
+"line": 4,
+"text": "(init + harness install + emit pela skill), estado em MODO ÁRVORE (`cs"
+}
+]
+},
+{
+"file": "campanhas/iter26/oraculo/test_iter26.py",
+"lines": [
+[
+4,
+4
+]
+],
+"anchors": [
+{
+"line": 4,
+"text": "(init + harness install + emit pela skill), estado em MODO ÁRVORE (`cs"
+}
+]
+},
+{
+"file": "campanhas/iter27/oraculo/test_iter27.py",
+"lines": [
+[
+4,
+4
+]
+],
+"anchors": [
+{
+"line": 4,
+"text": "(init + harness install + emit pela skill), estado em MODO ÁRVORE (`cs"
+}
+]
+},
+{
+"file": "campanhas/iter28/oraculo/test_iter28.py",
+"lines": [
+[
+4,
+4
+]
+],
+"anchors": [
+{
+"line": 4,
+"text": "(init + harness install + emit pela skill), estado em MODO ÁRVORE (`cs"
+}
+]
+},
+{
+"file": "campanhas/iter29/oraculo/test_iter29.py",
+"lines": [
+[
+5,
+5
+]
+],
+"anchors": [
+{
+"line": 5,
+"text": "(init + harness install + emit pela skill), estado em MODO ÁRVORE (`cs"
+}
+]
+},
+{
+"file": "campanhas/iter30/oraculo/test_iter30.py",
+"lines": [
+[
+45,
+45
+]
+],
+"anchors": [
+{
+"line": 45,
+"text": "NOTE = \".swarm/knowledge/nota-da-ana.md\"   # o principal PODE escrever"
+}
+]
+},
+{
+"file": "campanhas/iter9/oraculo/test_swarm_dir.py",
+"lines": [
+[
+230,
+230
+]
+],
+"anchors": [
+{
+"line": 230,
+"text": "\"\"\"{id: (fato, arquivo)} de <alvo>/.swarm/facts/*.json5 (qualquer form"
+}
+]
+},
+{
+"file": "campanhas/m5/oraculo/test_mandato.py",
+"lines": [
+[
+8,
+8
+]
+],
+"anchors": [
+{
+"line": 8,
+"text": "* `cs-auto`  = scripts/harness/engine/auto.py   (subprocesso, --root <"
+}
+]
+}
+],
+"findings_por_arquivo": [
+{
+"file": "scripts/doctests/tests/test_commands_parse.py",
+"line": 1,
+"severity": "medium",
+"claim": "F1 nomes[c11,d1] cs-*:12 | F2 pastas[a1,b1,d1] .swarm/bin:2,.swarm/tmp|panel|probes|memory|emit...:1 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/doctests/tests/test_commands_parse.py:1",
+"origin": "preexisting"
+},
+{
+"file": "scripts/emit/tests/fixture.py",
+"line": 56,
+"severity": "low",
+"claim": "F1 nomes[c1] reviewer:1 | F2 pastas[-] - [classe c]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/emit/tests/fixture.py:56",
+"origin": "preexisting"
+},
+{
+"file": "scripts/emit/tests/test_emit.py",
+"line": 99,
+"severity": "medium",
+"claim": "F1 nomes[c9] reviewer:9 | F2 pastas[a2,b3] .swarm/tmp|panel|probes|memory|emit...:3,.swarm/knowledge:1,.swarm/facts:1 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/emit/tests/test_emit.py:99",
+"origin": "preexisting"
+},
+{
+"file": "scripts/emit/tests/test_emit_iter1.py",
+"line": 56,
+"severity": "medium",
+"claim": "F1 nomes[c2] reviewer:2 | F2 pastas[b1] .swarm/knowledge:1 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/emit/tests/test_emit_iter1.py:56",
+"origin": "preexisting"
+},
+{
+"file": "scripts/emit/tests/test_iter21_emit.py",
+"line": 27,
+"severity": "medium",
+"claim": "F1 nomes[a5,c4] skill dir:1,cs-*:8 | F2 pastas[a1] .swarm/bin:1 [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/emit/tests/test_iter21_emit.py:27",
+"origin": "preexisting"
+},
+{
+"file": "scripts/emit/tests/test_iter23_emit.py",
+"line": 12,
+"severity": "medium",
+"claim": "F1 nomes[a6,c3] cs-*:5,orchestrator.md:1,skills/templates:3 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/emit/tests/test_iter23_emit.py:12",
+"origin": "preexisting"
+},
+{
+"file": "scripts/emit/tests/test_iter26_textos.py",
+"line": 1,
+"severity": "medium",
+"claim": "F1 nomes[a2,c3,d3] cs-*:6,specialists.mk:1,orchestrator.md:1 | F2 pastas[a1,b1] .swarm/harness:1,.swarm/bin:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/emit/tests/test_iter26_textos.py:1",
+"origin": "preexisting"
+},
+{
+"file": "scripts/emit/tests/test_iter27_textos.py",
+"line": 1,
+"severity": "medium",
+"claim": "F1 nomes[a2,c2,d4] cs-*:7,specialists.mk:1 | F2 pastas[a1,b2] .swarm/harness:1,.swarm/bin:2 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/emit/tests/test_iter27_textos.py:1",
+"origin": "preexisting"
+},
+{
+"file": "scripts/emit/tests/test_iter3_emit.py",
+"line": 40,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[a3,b10] .swarm/tmp|panel|probes|memory|emit...:3,.swarm/knowledge:3,team|run.json5,events.jsonl:7 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/emit/tests/test_iter3_emit.py:40",
+"origin": "preexisting"
+},
+{
+"file": "scripts/facts/tests/test_facts.py",
+"line": 47,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b3] .swarm/facts:3 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/facts/tests/test_facts.py:47",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/fixture.py",
+"line": 25,
+"severity": "low",
+"claim": "F1 nomes[c1] reviewer:1 | F2 pastas[-] - [classe c]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/fixture.py:25",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/m5_cenarios.py",
+"line": 3,
+"severity": "medium",
+"claim": "F1 nomes[c10,d1] cs-*:4,reviewer:2,orchestrator.md:5 | F2 pastas[b6] team|run.json5,events.jsonl:1,.swarm/facts:3,.swarm/knowledge:1,.swarm/harness:1 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/m5_cenarios.py:3",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_atalho_guarda.py",
+"line": 127,
+"severity": "low",
+"claim": "F1 nomes[c1] reviewer:1 | F2 pastas[-] - [classe c]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_atalho_guarda.py:127",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_autonomy_install.py",
+"line": 62,
+"severity": "medium",
+"claim": "F1 nomes[a1] cs-*:1 | F2 pastas[a1] .swarm/harness:1 [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_autonomy_install.py:62",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_cobertura_maquinas.py",
+"line": 31,
+"severity": "medium",
+"claim": "F1 nomes[a2,c10,d6] reviewer:12,cs-*:6 | F2 pastas[b1] team|run.json5,events.jsonl:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_cobertura_maquinas.py:31",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_d013_reroute.py",
+"line": 31,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b1] team|run.json5,events.jsonl:1 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_d013_reroute.py:31",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_d102_d103_extra.py",
+"line": 4,
+"severity": "medium",
+"claim": "F1 nomes[a1,c5,d1] cs-*:5,reviewer:2 | F2 pastas[b2] .swarm/bin:2 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_d102_d103_extra.py:4",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_d104_extra.py",
+"line": 1,
+"severity": "info",
+"claim": "F1 nomes[d1] cs-*:1 | F2 pastas[-] - [classe d]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_d104_extra.py:1",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_despacho_e_verify_isolado.py",
+"line": 4,
+"severity": "medium",
+"claim": "F1 nomes[c7,d8] cs-*:15 | F2 pastas[b4] .swarm/bin:4 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_despacho_e_verify_isolado.py:4",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_escalada_saidas.py",
+"line": 74,
+"severity": "medium",
+"claim": "F1 nomes[a8,c13] cs-*:13,reviewer:7,orchestrator.md:1 | F2 pastas[b2] .swarm/bin:2 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_escalada_saidas.py:74",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_faixas_aceite.py",
+"line": 4,
+"severity": "medium",
+"claim": "F1 nomes[a3,c5,d2] cs-*:6,reviewer:4 | F2 pastas[b1] .swarm/bin:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_faixas_aceite.py:4",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_gate_precedence.py",
+"line": 31,
+"severity": "low",
+"claim": "F1 nomes[c3] reviewer:3 | F2 pastas[-] - [classe c]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_gate_precedence.py:31",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_guards.py",
+"line": 57,
+"severity": "medium",
+"claim": "F1 nomes[a10,c9] skill dir:3,cs-*:10,reviewer:4,orchestrator.md:2 | F2 pastas[a4,b3] team|run.json5,events.jsonl:2,.swarm/knowledge:1,.swarm/state|backlog|archive:3,.swarm/bin:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_guards.py:57",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_install_outside.py",
+"line": 2,
+"severity": "medium",
+"claim": "F1 nomes[c1,d1] specialists.mk:2 | F2 pastas[a1,b1] .swarm/harness:2 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_install_outside.py:2",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter18_a_escopo.py",
+"line": 30,
+"severity": "medium",
+"claim": "F1 nomes[a1] cs-*:1 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter18_a_escopo.py:30",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter19_estado.py",
+"line": 33,
+"severity": "medium",
+"claim": "F1 nomes[a1,c4,d2] cs-*:4,reviewer:3 | F2 pastas[b1] .swarm/tmp|panel|probes|memory|emit...:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter19_estado.py:33",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter20_atestado.py",
+"line": 18,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[a2,b9] .swarm/harness:6,.swarm/state|backlog|archive:1,team|run.json5,events.jsonl:1,.swarm/tmp|panel|probes|memory|emit...:3 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter20_atestado.py:18",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter21_motor.py",
+"line": 25,
+"severity": "medium",
+"claim": "F1 nomes[a1] cs-*:1 | F2 pastas[b1] .swarm/state|backlog|archive:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter21_motor.py:25",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter22_guard.py",
+"line": 1,
+"severity": "medium",
+"claim": "F1 nomes[c3,d1] cs-*:4 | F2 pastas[b3] .swarm/bin:3 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter22_guard.py:1",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter23_arvore.py",
+"line": 2,
+"severity": "medium",
+"claim": "F1 nomes[a2,d1] cs-*:3 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter23_arvore.py:2",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter24_guard.py",
+"line": 38,
+"severity": "medium",
+"claim": "F1 nomes[c5] cs-*:5 | F2 pastas[a8,b12] .swarm/harness:11,.swarm/bin:3,team|run.json5,events.jsonl:1,.swarm/knowledge:4,.swarm/tmp|panel|probes|memory|emit...:1 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter24_guard.py:38",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter26_verify_harness.py",
+"line": 2,
+"severity": "medium",
+"claim": "F1 nomes[a1,d1] cs-*:1,orchestrator.md:1 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter26_verify_harness.py:2",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter27_flags.py",
+"line": 1,
+"severity": "info",
+"claim": "F1 nomes[d1] cs-*:1 | F2 pastas[-] - [classe d]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter27_flags.py:1",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter27_memoria.py",
+"line": 194,
+"severity": "info",
+"claim": "F1 nomes[d1] cs-*:1 | F2 pastas[-] - [classe d]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter27_memoria.py:194",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter28_nivel_legado.py",
+"line": 19,
+"severity": "medium",
+"claim": "F1 nomes[a10,c3] cs-*:12,reviewer:1 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter28_nivel_legado.py:19",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter28_plan.py",
+"line": 40,
+"severity": "medium",
+"claim": "F1 nomes[a8,c1] cs-*:9 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter28_plan.py:40",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter28_rollup.py",
+"line": 32,
+"severity": "medium",
+"claim": "F1 nomes[a1] cs-*:1 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter28_rollup.py:32",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter28_transicoes.py",
+"line": 57,
+"severity": "low",
+"claim": "F1 nomes[c1] cs-*:1 | F2 pastas[-] - [classe c]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter28_transicoes.py:57",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_iter29_sessao.py",
+"line": 24,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b3] .swarm/state|backlog|archive:3 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_iter29_sessao.py:24",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_ledger_separado.py",
+"line": 1,
+"severity": "info",
+"claim": "F1 nomes[-] - | F2 pastas[d1] .swarm/state|backlog|archive:1 [classe d]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_ledger_separado.py:1",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_legacy_hierarquia.py",
+"line": 9,
+"severity": "medium",
+"claim": "F1 nomes[c3,d2] cs-*:3,reviewer:2 | F2 pastas[b1] .swarm/bin:1 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_legacy_hierarquia.py:9",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_machines.py",
+"line": 50,
+"severity": "medium",
+"claim": "F1 nomes[a1,c5] reviewer:5,cs-*:1 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_machines.py:50",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_router_session.py",
+"line": 126,
+"severity": "low",
+"claim": "F1 nomes[c2] reviewer:2 | F2 pastas[-] - [classe c]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_router_session.py:126",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_swarm_dir.py",
+"line": 230,
+"severity": "medium",
+"claim": "F1 nomes[a8,c9] skill dir:9,cs-*:5,specialists.mk:3 | F2 pastas[a21,b11,d2] .swarm/facts:4,.swarm/state|backlog|archive:6,.swarm/harness:4,.swarm/bin:6,team|run.json5,events.jsonl:12,.swarm/tmp|panel|probes|memory|emit...:1,.swarm/knowledge:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_swarm_dir.py:230",
+"origin": "preexisting"
+},
+{
+"file": "scripts/harness/tests/test_workflow_e2e.py",
+"line": 4,
+"severity": "medium",
+"claim": "F1 nomes[a4,c6,d6] cs-*:12,reviewer:4 | F2 pastas[b3] team|run.json5,events.jsonl:2,.swarm/bin:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/harness/tests/test_workflow_e2e.py:4",
+"origin": "preexisting"
+},
+{
+"file": "scripts/interview/tests/test_interview.py",
+"line": 36,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[a1,b2] .swarm/facts:2,team|run.json5,events.jsonl:1 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/interview/tests/test_interview.py:36",
+"origin": "preexisting"
+},
+{
+"file": "scripts/memory/tests/test_iter21_ciclo2.py",
+"line": 5,
+"severity": "medium",
+"claim": "F1 nomes[a2,c2,d2] cs-*:6 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/memory/tests/test_iter21_ciclo2.py:5",
+"origin": "preexisting"
+},
+{
+"file": "scripts/memory/tests/test_iter21_memoria.py",
+"line": 1,
+"severity": "medium",
+"claim": "F1 nomes[a1,c5,d2] cs-*:7,skill dir:1 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/memory/tests/test_iter21_memoria.py:1",
+"origin": "preexisting"
+},
+{
+"file": "scripts/memory/tests/test_iter21_r1.py",
+"line": 1,
+"severity": "info",
+"claim": "F1 nomes[d1] cs-*:1 | F2 pastas[-] - [classe d]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/memory/tests/test_iter21_r1.py:1",
+"origin": "preexisting"
+},
+{
+"file": "scripts/memory/tests/test_iter29_consolidate.py",
+"line": 63,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b1] team|run.json5,events.jsonl:1 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/memory/tests/test_iter29_consolidate.py:63",
+"origin": "preexisting"
+},
+{
+"file": "scripts/memory/tests/test_iter3_gaps.py",
+"line": 15,
+"severity": "medium",
+"claim": "F1 nomes[c1] cs-*:1 | F2 pastas[a2] .swarm/facts:2 [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/memory/tests/test_iter3_gaps.py:15",
+"origin": "preexisting"
+},
+{
+"file": "scripts/memory/tests/test_mem.py",
+"line": 176,
+"severity": "low",
+"claim": "F1 nomes[c1] reviewer:1 | F2 pastas[-] - [classe c]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/memory/tests/test_mem.py:176",
+"origin": "preexisting"
+},
+{
+"file": "scripts/memory/tests/test_s5_layer.py",
+"line": 2,
+"severity": "info",
+"claim": "F1 nomes[d1] cs-*:1 | F2 pastas[d1] .swarm/knowledge:1 [classe d]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/memory/tests/test_s5_layer.py:2",
+"origin": "preexisting"
+},
+{
+"file": "scripts/panel/tests/test_iter4_record.py",
+"line": 26,
+"severity": "medium",
+"claim": "F1 nomes[c7] reviewer:7 | F2 pastas[a3,b2] .swarm/tmp|panel|probes|memory|emit...:5 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/panel/tests/test_iter4_record.py:26",
+"origin": "preexisting"
+},
+{
+"file": "scripts/panel/tests/test_panel.py",
+"line": 47,
+"severity": "low",
+"claim": "F1 nomes[c9] reviewer:9 | F2 pastas[-] - [classe c]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/panel/tests/test_panel.py:47",
+"origin": "preexisting"
+},
+{
+"file": "scripts/panel/tests/test_panel_iter1.py",
+"line": 29,
+"severity": "medium",
+"claim": "F1 nomes[c3] reviewer:3 | F2 pastas[b4,d1] team|run.json5,events.jsonl:1,.swarm/tmp|panel|probes|memory|emit...:4 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/panel/tests/test_panel_iter1.py:29",
+"origin": "preexisting"
+},
+{
+"file": "scripts/probes/tests/test_antitemplate_default.py",
+"line": 32,
+"severity": "low",
+"claim": "F1 nomes[c4] reviewer:4 | F2 pastas[-] - [classe c]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/probes/tests/test_antitemplate_default.py:32",
+"origin": "preexisting"
+},
+{
+"file": "scripts/probes/tests/test_iter3_refine.py",
+"line": 169,
+"severity": "info",
+"claim": "F1 nomes[-] - | F2 pastas[d1] .swarm/tmp|panel|probes|memory|emit...:1 [classe d]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/probes/tests/test_iter3_refine.py:169",
+"origin": "preexisting"
+},
+{
+"file": "scripts/probes/tests/test_iter4.py",
+"line": 4,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[a1,d1] .swarm/tmp|panel|probes|memory|emit...:2 [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/probes/tests/test_iter4.py:4",
+"origin": "preexisting"
+},
+{
+"file": "scripts/probes/tests/test_iter5_existence_feedback.py",
+"line": 2,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[a1,b3,d1] .swarm/tmp|panel|probes|memory|emit...:5 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/probes/tests/test_iter5_existence_feedback.py:2",
+"origin": "preexisting"
+},
+{
+"file": "scripts/sanitize/tests/test_sanitize.py",
+"line": 189,
+"severity": "medium",
+"claim": "F1 nomes[a1] cs-*:1 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/sanitize/tests/test_sanitize.py:189",
+"origin": "preexisting"
+},
+{
+"file": "scripts/scan/tests/test_index_header.py",
+"line": 21,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b1] .swarm/facts:1 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/scan/tests/test_index_header.py:21",
+"origin": "preexisting"
+},
+{
+"file": "scripts/scan/tests/test_l2_reserved_components.py",
+"line": 26,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b1] .swarm/harness:1 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/scan/tests/test_l2_reserved_components.py:26",
+"origin": "preexisting"
+},
+{
+"file": "scripts/scan/tests/test_precision.py",
+"line": 21,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b1] .swarm/facts:1 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/scan/tests/test_precision.py:21",
+"origin": "preexisting"
+},
+{
+"file": "scripts/scan/tests/test_scan.py",
+"line": 18,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b1] .swarm/facts:1 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/scan/tests/test_scan.py:18",
+"origin": "preexisting"
+},
+{
+"file": "scripts/stage/tests/test_check_audit.py",
+"line": 90,
+"severity": "medium",
+"claim": "F1 nomes[c2] reviewer:2 | F2 pastas[b11] .swarm/tmp|panel|probes|memory|emit...:8,team|run.json5,events.jsonl:3 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/stage/tests/test_check_audit.py:90",
+"origin": "preexisting"
+},
+{
+"file": "scripts/stage/tests/test_check_bins.py",
+"line": 1,
+"severity": "low",
+"claim": "F1 nomes[c3,d1] cs-*:4 | F2 pastas[-] - [classe c]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/stage/tests/test_check_bins.py:1",
+"origin": "preexisting"
+},
+{
+"file": "scripts/stage/tests/test_iter3_stage.py",
+"line": 34,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b2] team|run.json5,events.jsonl:2 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/stage/tests/test_iter3_stage.py:34",
+"origin": "preexisting"
+},
+{
+"file": "scripts/stage/tests/test_iter4_stages.py",
+"line": 2,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[a1,d1] .swarm/tmp|panel|probes|memory|emit...:2 [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/stage/tests/test_iter4_stages.py:2",
+"origin": "preexisting"
+},
+{
+"file": "scripts/stage/tests/test_platforms_default.py",
+"line": 35,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b2] team|run.json5,events.jsonl:2 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/stage/tests/test_platforms_default.py:35",
+"origin": "preexisting"
+},
+{
+"file": "scripts/stage/tests/test_skill_version.py",
+"line": 37,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b2] team|run.json5,events.jsonl:2 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/stage/tests/test_skill_version.py:37",
+"origin": "preexisting"
+},
+{
+"file": "scripts/stage/tests/test_stage.py",
+"line": 60,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[a1,b1] team|run.json5,events.jsonl:1,.swarm/tmp|panel|probes|memory|emit...:1 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/stage/tests/test_stage.py:60",
+"origin": "preexisting"
+},
+{
+"file": "scripts/team/tests/test_iter3_core.py",
+"line": 38,
+"severity": "low",
+"claim": "F1 nomes[c3] reviewer:3 | F2 pastas[-] - [classe c]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/team/tests/test_iter3_core.py:38",
+"origin": "preexisting"
+},
+{
+"file": "scripts/team/tests/test_iter3_team.py",
+"line": 43,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[a2,b13] .swarm/tmp|panel|probes|memory|emit...:15 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/team/tests/test_iter3_team.py:43",
+"origin": "preexisting"
+},
+{
+"file": "scripts/team/tests/test_iter4_team.py",
+"line": 63,
+"severity": "medium",
+"claim": "F1 nomes[c1] reviewer:1 | F2 pastas[a4,b14] .swarm/tmp|panel|probes|memory|emit...:18 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/team/tests/test_iter4_team.py:63",
+"origin": "preexisting"
+},
+{
+"file": "scripts/team/tests/test_iter5_existence_fix.py",
+"line": 23,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[a2,b5] .swarm/tmp|panel|probes|memory|emit...:7 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/team/tests/test_iter5_existence_fix.py:23",
+"origin": "preexisting"
+},
+{
+"file": "scripts/team/tests/test_roster_core.py",
+"line": 65,
+"severity": "medium",
+"claim": "F1 nomes[c2] reviewer:2 | F2 pastas[b4] .swarm/tmp|panel|probes|memory|emit...:2,team|run.json5,events.jsonl:2 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/team/tests/test_roster_core.py:65",
+"origin": "preexisting"
+},
+{
+"file": "scripts/team/tests/test_team.py",
+"line": 51,
+"severity": "low",
+"claim": "F1 nomes[c8] reviewer:8 | F2 pastas[-] - [classe c]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/team/tests/test_team.py:51",
+"origin": "preexisting"
+},
+{
+"file": "scripts/upgrade/tests/test_iter19_upgrade.py",
+"line": 88,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b3] .swarm/tmp|panel|probes|memory|emit...:3 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/upgrade/tests/test_iter19_upgrade.py:88",
+"origin": "preexisting"
+},
+{
+"file": "scripts/upgrade/tests/test_iter23_upgrade.py",
+"line": 21,
+"severity": "medium",
+"claim": "F1 nomes[a4] cs-*:4 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/upgrade/tests/test_iter23_upgrade.py:21",
+"origin": "preexisting"
+},
+{
+"file": "scripts/upgrade/tests/test_iter25_upgrade.py",
+"line": 23,
+"severity": "medium",
+"claim": "F1 nomes[a1] cs-*:1 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/upgrade/tests/test_iter25_upgrade.py:23",
+"origin": "preexisting"
+},
+{
+"file": "scripts/upgrade/tests/test_iter27_include_emitted.py",
+"line": 101,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[a1,d1] team|run.json5,events.jsonl:2 [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/upgrade/tests/test_iter27_include_emitted.py:101",
+"origin": "preexisting"
+},
+{
+"file": "scripts/upgrade/tests/test_iter27_stuck_en.py",
+"line": 31,
+"severity": "medium",
+"claim": "F1 nomes[a1] cs-*:1 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/upgrade/tests/test_iter27_stuck_en.py:31",
+"origin": "preexisting"
+},
+{
+"file": "scripts/upgrade/tests/test_iter27_upgrade.py",
+"line": 50,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[a1] team|run.json5,events.jsonl:1 [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/upgrade/tests/test_iter27_upgrade.py:50",
+"origin": "preexisting"
+},
+{
+"file": "scripts/upgrade/tests/test_upgrade.py",
+"line": 87,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b3] team|run.json5,events.jsonl:1,.swarm/facts:1,.swarm/state|backlog|archive:1 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/upgrade/tests/test_upgrade.py:87",
+"origin": "preexisting"
+},
+{
+"file": "scripts/verify/tests/test_g5_unavailable.py",
+"line": 27,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b1] .swarm/facts:1 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/verify/tests/test_g5_unavailable.py:27",
+"origin": "preexisting"
+},
+{
+"file": "scripts/verify/tests/test_iter4_go.py",
+"line": 35,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b1] team|run.json5,events.jsonl:1 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/verify/tests/test_iter4_go.py:35",
+"origin": "preexisting"
+},
+{
+"file": "scripts/verify/tests/test_verify.py",
+"line": 45,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[b3] .swarm/facts:3 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "scripts/verify/tests/test_verify.py:45",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/harness-dev/oraculo/test_harness_dev.py",
+"line": 45,
+"severity": "low",
+"claim": "F1 nomes[c1] skills/templates:1 | F2 pastas[-] - [classe c]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/harness-dev/oraculo/test_harness_dev.py:45",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter10/oraculo/test_estado_arvore.py",
+"line": 7,
+"severity": "medium",
+"claim": "F1 nomes[a16,c23,d4] cs-*:28,reviewer:2,skills/templates:13 | F2 pastas[b8] team|run.json5,events.jsonl:2,.swarm/facts:4,.swarm/knowledge:2 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter10/oraculo/test_estado_arvore.py:7",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter11/oraculo/test_pacotes_entrada.py",
+"line": 7,
+"severity": "medium",
+"claim": "F1 nomes[-] - | F2 pastas[a1,b2,d5] .swarm/tmp|panel|probes|memory|emit...:5,.swarm/facts:2,team|run.json5,events.jsonl:1 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter11/oraculo/test_pacotes_entrada.py:7",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter11/oraculo/test_sanitize_init_completo.py",
+"line": 23,
+"severity": "medium",
+"claim": "F1 nomes[c1] specialists.mk:1 | F2 pastas[a1,b1] .swarm/tmp|panel|probes|memory|emit...:1,team|run.json5,events.jsonl:1 [classe b+a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter11/oraculo/test_sanitize_init_completo.py:23",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter12/oraculo/test_upgrade_real.py",
+"line": 14,
+"severity": "medium",
+"claim": "F1 nomes[a1,d1] cs-*:2 | F2 pastas[a1,b1,d4] .swarm/state|backlog|archive:4,.swarm/bin:2 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter12/oraculo/test_upgrade_real.py:14",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter13/oraculo/test_menores.py",
+"line": 5,
+"severity": "high",
+"claim": "F1 nomes[a4,c50,d5] cs-*:35,skills/templates:22,reviewer:2 | F2 pastas[a1,b9,d2] .swarm/bin:6,team|run.json5,events.jsonl:2,.swarm/facts:3,.swarm/knowledge:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter13/oraculo/test_menores.py:5",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter14/oraculo/test_senha_mandato.py",
+"line": 1,
+"severity": "medium",
+"claim": "F1 nomes[a6,c8,d4] cs-*:13,orchestrator.md:1,skills/templates:4 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter14/oraculo/test_senha_mandato.py:1",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter15/oraculo/test_iter15.py",
+"line": 6,
+"severity": "medium",
+"claim": "F1 nomes[a7,c11,d6] skills/templates:17,orchestrator.md:4,skill dir:3 | F2 pastas[a1,d1] .swarm/bin:2 [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter15/oraculo/test_iter15.py:6",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter16/oraculo/test_uso_real.py",
+"line": 11,
+"severity": "high",
+"claim": "F1 nomes[a3,c6,d4] cs-*:8,orchestrator.md:3,reviewer:2 | F2 pastas[a1,b12,d3] .swarm/tmp|panel|probes|memory|emit...:10,.swarm/facts:4,team|run.json5,events.jsonl:1,.swarm/knowledge:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter16/oraculo/test_uso_real.py:11",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter17/oraculo/test_install.py",
+"line": 553,
+"severity": "medium",
+"claim": "F1 nomes[a1,c1] skills/templates:2 | F2 pastas[-] - [classe a]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter17/oraculo/test_install.py:553",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter18/oraculo/test_iter18.py",
+"line": 8,
+"severity": "high",
+"claim": "F1 nomes[a9,c7,d7] cs-*:16,orchestrator.md:3,reviewer:4 | F2 pastas[b5] team|run.json5,events.jsonl:1,.swarm/facts:3,.swarm/knowledge:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter18/oraculo/test_iter18.py:8",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter19/oraculo/test_iter19.py",
+"line": 2,
+"severity": "high",
+"claim": "F1 nomes[a8,c4,d9] cs-*:19,reviewer:2 | F2 pastas[b1,d2] .swarm/harness:3 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter19/oraculo/test_iter19.py:2",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter20/oraculo/test_iter20.py",
+"line": 6,
+"severity": "high",
+"claim": "F1 nomes[a5,c3,d5] cs-*:8,orchestrator.md:4,skill dir:1 | F2 pastas[a1,b4,d4] .swarm/bin:1,.swarm/harness:6,.swarm/state|backlog|archive:1,.swarm/tmp|panel|probes|memory|emit...:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter20/oraculo/test_iter20.py:6",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter21/oraculo/prova_real.py",
+"line": 4,
+"severity": "medium",
+"claim": "F1 nomes[a1,c30,d13] cs-*:37,skill dir:4,orchestrator.md:3 | F2 pastas[b10,d3] .swarm/state|backlog|archive:3,.swarm/bin:8,.swarm/harness:1,.swarm/facts:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter21/oraculo/prova_real.py:4",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter21/oraculo/test_iter21.py",
+"line": 5,
+"severity": "high",
+"claim": "F1 nomes[a13,c9,d22] cs-*:35,skill dir:6,reviewer:3 | F2 pastas[a1,b6,d4] .swarm/harness:5,.swarm/facts:1,team|run.json5,events.jsonl:1,.swarm/state|backlog|archive:2,.swarm/bin:2 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter21/oraculo/test_iter21.py:5",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter22/oraculo/test_iter22.py",
+"line": 1,
+"severity": "high",
+"claim": "F1 nomes[a7,c9,d6] cs-*:21,reviewer:1 | F2 pastas[b6,d4] .swarm/bin:3,.swarm/harness:7 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter22/oraculo/test_iter22.py:1",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter23/oraculo/test_iter23.py",
+"line": 4,
+"severity": "high",
+"claim": "F1 nomes[a8,c6,d6] cs-*:17,skills/templates:1,orchestrator.md:1,specialists.mk:1 | F2 pastas[a2,b5,d4] .swarm/bin:2,.swarm/harness:5,team|run.json5,events.jsonl:3,.swarm/knowledge:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter23/oraculo/test_iter23.py:4",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter24/oraculo/test_iter24.py",
+"line": 4,
+"severity": "high",
+"claim": "F1 nomes[a5,c6] cs-*:11 | F2 pastas[b6,d4] .swarm/harness:8,team|run.json5,events.jsonl:1,.swarm/bin:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter24/oraculo/test_iter24.py:4",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter25/oraculo/test_iter25.py",
+"line": 4,
+"severity": "high",
+"claim": "F1 nomes[a1,c1,d2] cs-*:3,reviewer:1 | F2 pastas[a2,b4,d3] .swarm/bin:1,.swarm/harness:4,team|run.json5,events.jsonl:4 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter25/oraculo/test_iter25.py:4",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter26/oraculo/test_iter26.py",
+"line": 4,
+"severity": "high",
+"claim": "F1 nomes[a8,c5,d7] cs-*:14,specialists.mk:1,reviewer:2,orchestrator.md:3 | F2 pastas[a1,b5,d7] .swarm/bin:2,.swarm/harness:7,team|run.json5,events.jsonl:2,.swarm/state|backlog|archive:2 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter26/oraculo/test_iter26.py:4",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter27/oraculo/test_iter27.py",
+"line": 4,
+"severity": "high",
+"claim": "F1 nomes[a13,c23,d11] cs-*:36,reviewer:1,specialists.mk:1,orchestrator.md:7,skill dir:1,skills/templates:1 | F2 pastas[a6,b17,d8] .swarm/harness:6,team|run.json5,events.jsonl:17,.swarm/bin:3,.swarm/state|backlog|archive:4,.swarm/tmp|panel|probes|memory|emit...:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter27/oraculo/test_iter27.py:4",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter28/oraculo/test_iter28.py",
+"line": 4,
+"severity": "high",
+"claim": "F1 nomes[a12,c26,d6] cs-*:37,skills/templates:4,orchestrator.md:3 | F2 pastas[a2,b6,d2] .swarm/harness:3,team|run.json5,events.jsonl:7 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter28/oraculo/test_iter28.py:4",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter29/oraculo/test_iter29.py",
+"line": 5,
+"severity": "high",
+"claim": "F1 nomes[a4,c10,d14] cs-*:21,reviewer:4,skills/templates:3 | F2 pastas[a7,b15,d8] .swarm/harness:6,.swarm/tmp|panel|probes|memory|emit...:4,team|run.json5,events.jsonl:12,.swarm/state|backlog|archive:8 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter29/oraculo/test_iter29.py:5",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter30/oraculo/test_iter30.py",
+"line": 45,
+"severity": "high",
+"claim": "F1 nomes[-] - | F2 pastas[b1] .swarm/knowledge:1 [classe b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca (portão)",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter30/oraculo/test_iter30.py:45",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/iter9/oraculo/test_swarm_dir.py",
+"line": 230,
+"severity": "medium",
+"claim": "F1 nomes[a8,c9] skill dir:9,cs-*:5,specialists.mk:3 | F2 pastas[a20,b11,d2] .swarm/facts:4,.swarm/state|backlog|archive:6,.swarm/harness:4,.swarm/bin:6,team|run.json5,events.jsonl:11,.swarm/tmp|panel|probes|memory|emit...:1,.swarm/knowledge:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/iter9/oraculo/test_swarm_dir.py:230",
+"origin": "preexisting"
+},
+{
+"file": "campanhas/m5/oraculo/test_mandato.py",
+"line": 8,
+"severity": "medium",
+"claim": "F1 nomes[a23,c16,d5] cs-*:32,reviewer:5,skills/templates:1,orchestrator.md:6 | F2 pastas[b10] team|run.json5,events.jsonl:2,.swarm/facts:6,.swarm/knowledge:1,.swarm/harness:1 [classe a+b]",
+"failure_scenario": "asserta/chama nome ou caminho antigo; falha após a troca",
+"evidence_level": "E1",
+"evidence_ref": "campanhas/m5/oraculo/test_mandato.py:8",
+"origin": "preexisting"
+}
+]
+}
