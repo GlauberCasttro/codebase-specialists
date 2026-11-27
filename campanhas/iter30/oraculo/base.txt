@@ -1,0 +1,1026 @@
+# base.txt — oráculo iter30 no HEAD 8fcc3d2 (VERSION 0.17.0); caminhos de usuário e temporários saneados (~, <TMP>, <rnd>, <t>)
+# esperado no HEAD: 18 FAIL (todos os D, por asserção), 0 ERROR, 17 ok (todos os R); igual teste a teste nos 2 Pythons
+
+## $ cd campanhas/iter30/oraculo && CS_SKILL_DIR=../../.. python3 -m unittest -v test_iter30   (Python 3.13.3)
+test_ca01_config_env_malformado_recusado (test_iter30.TestCA01.test_ca01_config_env_malformado_recusado) ... FAIL
+test_ca01_controle_config_env_chave_inocua (test_iter30.TestCA01.test_ca01_controle_config_env_chave_inocua) ... ok
+test_ca01_dois_tokens_le_o_subcomando_certo (test_iter30.TestCA01.test_ca01_dois_tokens_le_o_subcomando_certo) ... FAIL
+test_ca01_principal_config_env_chave_perigosa_recusado (test_iter30.TestCA01.test_ca01_principal_config_env_chave_perigosa_recusado) ... FAIL
+test_ca01_subagente_config_env_em_leitura_recusado (test_iter30.TestCA01.test_ca01_subagente_config_env_em_leitura_recusado) ... FAIL
+test_ca02_controle_chave_inocua_livre (test_iter30.TestCA02.test_ca02_controle_chave_inocua_livre) ... ok
+test_ca02_controle_export_sem_git_no_comando (test_iter30.TestCA02.test_ca02_controle_export_sem_git_no_comando) ... ok
+test_ca02_principal_git_config_count_perigoso_recusado (test_iter30.TestCA02.test_ca02_principal_git_config_count_perigoso_recusado) ... FAIL
+test_ca02_qualquer_ator_em_leitura_recusado (test_iter30.TestCA02.test_ca02_qualquer_ator_em_leitura_recusado) ... FAIL
+test_ca03_controle_nosystem_livre (test_iter30.TestCA03.test_ca03_controle_nosystem_livre) ... ok
+test_ca03_principal_config_de_ambiente_opaca_recusada (test_iter30.TestCA03.test_ca03_principal_config_de_ambiente_opaca_recusada) ... FAIL
+test_ca03_qualquer_ator_em_leitura_recusada (test_iter30.TestCA03.test_ca03_qualquer_ator_em_leitura_recusada) ... FAIL
+test_ca04_as_4_portas_recusam_as_mesmas_chaves (test_iter30.TestCA04.test_ca04_as_4_portas_recusam_as_mesmas_chaves) ... FAIL
+test_ca04_controle_chave_inocua_nas_portas (test_iter30.TestCA04.test_ca04_controle_chave_inocua_nas_portas) ... ok
+test_ca04_controle_porta_git_config_ja_recusava (test_iter30.TestCA04.test_ca04_controle_porta_git_config_ja_recusava) ... ok
+test_ca04_git_c_remote_url_pushurl_recusado (test_iter30.TestCA04.test_ca04_git_c_remote_url_pushurl_recusado) ... FAIL
+test_ca05_controle_git_perigoso_iter24_principal (test_iter30.TestCA05.test_ca05_controle_git_perigoso_iter24_principal) ... ok
+test_ca05_controle_git_perigoso_iter24_subagente (test_iter30.TestCA05.test_ca05_controle_git_perigoso_iter24_subagente) ... ok
+test_ca05_controle_leituras_git_ambos (test_iter30.TestCA05.test_ca05_controle_leituras_git_ambos) ... ok
+test_ca05_controle_principal_livre (test_iter30.TestCA05.test_ca05_controle_principal_livre) ... ok
+test_ca06_bash_redirecionamento_nas_4_combinacoes (test_iter30.TestCA06.test_ca06_bash_redirecionamento_nas_4_combinacoes) ... FAIL
+test_ca06_controle_raiz_real_caminho_real (test_iter30.TestCA06.test_ca06_controle_raiz_real_caminho_real) ... ok
+test_ca06_edit_legitimo_nas_4_combinacoes (test_iter30.TestCA06.test_ca06_edit_legitimo_nas_4_combinacoes) ... FAIL
+test_ca06_raiz_relativa_com_cwd_lexical (test_iter30.TestCA06.test_ca06_raiz_relativa_com_cwd_lexical) ... FAIL
+test_ca06_write_legitimo_nas_4_combinacoes (test_iter30.TestCA06.test_ca06_write_legitimo_nas_4_combinacoes) ... FAIL
+test_ca07_controle_ponto_ponto_recusado (test_iter30.TestCA07.test_ca07_controle_ponto_ponto_recusado) ... ok
+test_ca07_controle_produto_raiz_real (test_iter30.TestCA07.test_ca07_controle_produto_raiz_real) ... ok
+test_ca07_controle_symlink_interno_para_fora_recusado (test_iter30.TestCA07.test_ca07_controle_symlink_interno_para_fora_recusado) ... ok
+test_ca07_controle_vizinho_sob_o_mesmo_symlink_recusado (test_iter30.TestCA07.test_ca07_controle_vizinho_sob_o_mesmo_symlink_recusado) ... ok
+test_ca07_principal_nao_escreve_produto_sob_symlink (test_iter30.TestCA07.test_ca07_principal_nao_escreve_produto_sob_symlink) ... FAIL
+test_ca08_catalogo_tem_entrada_0180_com_harness (test_iter30.TestCA08.test_ca08_catalogo_tem_entrada_0180_com_harness) ... FAIL
+test_ca08_catalogo_version_igual_a_version (test_iter30.TestCA08.test_ca08_catalogo_version_igual_a_version) ... ok
+test_ca08_controle_entrada_0170_intacta (test_iter30.TestCA08.test_ca08_controle_entrada_0170_intacta) ... ok
+test_ca08_docs_upgrade_tem_secao_0180 (test_iter30.TestCA08.test_ca08_docs_upgrade_tem_secao_0180) ... FAIL
+test_ca08_version_maior_que_0170 (test_iter30.TestCA08.test_ca08_version_maior_que_0170) ... FAIL
+
+======================================================================
+FAIL: test_ca01_config_env_malformado_recusado (test_iter30.TestCA01.test_ca01_config_env_malformado_recusado)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 170, in test_ca01_config_env_malformado_recusado
+    self.expect([(MAIN, "git --config-env=core.hooksPath status"),
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 (SUB, "git --config-env=core.hooksPath status")], 2, "--config-env sem '=' no valor")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['principal: `git --config-env=core.hooksP[103 chars] | '] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+'principal: `git --config-env=core.hooksPath status` → 0 (esperado 2) | '
+
++ []
+- ['principal: `git --config-env=core.hooksPath status` → 0 (esperado 2) | ',
+-  'subagente: `git --config-env=core.hooksPath status` → 0 (esperado 2) | '] : --config-env sem '=' no valor — 2 de 2 divergem:
+  principal: `git --config-env=core.hooksPath status` → 0 (esperado 2) | 
+  subagente: `git --config-env=core.hooksPath status` → 0 (esperado 2) | 
+
+======================================================================
+FAIL: test_ca01_dois_tokens_le_o_subcomando_certo (test_iter30.TestCA01.test_ca01_dois_tokens_le_o_subcomando_certo)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 164, in test_ca01_dois_tokens_le_o_subcomando_certo
+    self.expect([(MAIN, "git --config-env user.name=NOME status"),
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 (SUB, "git --config-env user.name=NOME status")], 0, "2 tokens com chave inócua")
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['principal: `git --config-env user.name=N[318 chars]ad)'] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+'principal: `git --config-env user.name=NOME status` → 2 (esperado 0) | cs-guard BLOQUEOU: git user.name=NOME reescreve a árvore de trabalho/produto: bloqueado (delegue ou use kill-switch registrado)'
+
++ []
+- ['principal: `git --config-env user.name=NOME status` → 2 (esperado 0) | '
+-  'cs-guard BLOQUEOU: git user.name=NOME reescreve a árvore de '
+-  'trabalho/produto: bloqueado (delegue ou use kill-switch registrado)',
+-  'subagente: `git --config-env user.name=NOME status` → 2 (esperado 0) | '
+-  'cs-guard BLOQUEOU: subagente não roda git user.name=NOME (CLAUDE.md: git é '
+-  'do tech-lead)'] : 2 tokens com chave inócua — 2 de 2 divergem:
+  principal: `git --config-env user.name=NOME status` → 2 (esperado 0) | cs-guard BLOQUEOU: git user.name=NOME reescreve a árvore de trabalho/produto: bloqueado (delegue ou use kill-switch registrado)
+  subagente: `git --config-env user.name=NOME status` → 2 (esperado 0) | cs-guard BLOQUEOU: subagente não roda git user.name=NOME (CLAUDE.md: git é do tech-lead)
+
+======================================================================
+FAIL: test_ca01_principal_config_env_chave_perigosa_recusado (test_iter30.TestCA01.test_ca01_principal_config_env_chave_perigosa_recusado)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 155, in test_ca01_principal_config_env_chave_perigosa_recusado
+    self.expect([(MAIN, c, [k]) for c, k in CE_MAIN], 2, "principal: git --config-env perigoso", must=(FRASE,))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["principal: `git --config-env=core.hooksP[1242 chars] | "] != []
+
+First list contains 7 additional elements.
+First extra element 0:
+"principal: `git --config-env=core.hooksPath=HP commit -m x` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'core.hookspath'] | "
+
+Diff is 1393 characters long. Set self.maxDiff to None to see it. : principal: git --config-env perigoso — 7 de 7 divergem:
+  principal: `git --config-env=core.hooksPath=HP commit -m x` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'core.hookspath'] | 
+  principal: `git --config-env core.hooksPath=HP commit -m x` → 2 (esperado 2) sem ['desliga os hooks ou reaponta o remoto'] | cs-guard BLOQUEOU: git core.hooksPath=HP reescreve a árvore de trabalho/produto: bloqueado (delegue ou use kill-switch registrado)
+  principal: `git --config-env=remote.origin.url=U push origin feat` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'remote.origin.url'] | 
+  principal: `git --config-env remote.origin.url=U push origin feat` → 2 (esperado 2) sem ['desliga os hooks ou reaponta o remoto'] | cs-guard BLOQUEOU: git remote.origin.url=U reescreve a árvore de trabalho/produto: bloqueado (delegue ou use kill-switch registrado)
+  principal: `git --config-env=remote.origin.pushurl=U push origin feat` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'remote.origin.pushurl'] | 
+  principal: `git --config-env=Core.HooksPath=HP commit -m x` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'core.hookspath'] | 
+  principal: `git --config-env=REMOTE.origin.URL=U fetch` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'remote.origin.url'] | 
+
+======================================================================
+FAIL: test_ca01_subagente_config_env_em_leitura_recusado (test_iter30.TestCA01.test_ca01_subagente_config_env_em_leitura_recusado)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 158, in test_ca01_subagente_config_env_em_leitura_recusado
+    self.expect([(SUB, c, [k]) for c, k in CE_SUB], 2, "subagente: git --config-env perigoso (leitura)",
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                must=(FRASE,), must_not=("subagente não roda git",))
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["subagente: `git --config-env=core.hooksP[787 chars] | "] != []
+
+First list contains 5 additional elements.
+First extra element 0:
+"subagente: `git --config-env=core.hooksPath=HP status` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'core.hookspath'] | "
+
+Diff is 896 characters long. Set self.maxDiff to None to see it. : subagente: git --config-env perigoso (leitura) — 5 de 5 divergem:
+  subagente: `git --config-env=core.hooksPath=HP status` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'core.hookspath'] | 
+  subagente: `git --config-env core.hooksPath=HP status` → 2 (esperado 2) sem ['desliga os hooks ou reaponta o remoto'] com ['subagente não roda git'] | cs-guard BLOQUEOU: subagente não roda git core.hooksPath=HP (CLAUDE.md: git é do tech-lead)
+  subagente: `git --config-env=remote.origin.url=U status` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'remote.origin.url'] | 
+  subagente: `git --config-env=remote.up.pushurl=U log` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'remote.up.pushurl'] | 
+  subagente: `git --config-env=REMOTE.origin.PushURL=U status` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'remote.origin.pushurl'] | 
+
+======================================================================
+FAIL: test_ca02_principal_git_config_count_perigoso_recusado (test_iter30.TestCA02.test_ca02_principal_git_config_count_perigoso_recusado)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 197, in test_ca02_principal_git_config_count_perigoso_recusado
+    self.expect(cases, 2, "principal: GIT_CONFIG_COUNT/KEY_n perigoso")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['principal: `GIT_CONFIG_COUNT=1 GIT_CONFI[2871 chars] | '] != []
+
+First list contains 20 additional elements.
+First extra element 0:
+'principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git commit -m x` → 0 (esperado 2) | '
+
+Diff is 3127 characters long. Set self.maxDiff to None to see it. : principal: GIT_CONFIG_COUNT/KEY_n perigoso — 20 de 20 divergem:
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git commit -m x` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x && git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x; git commit -m x` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x git commit -m x` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x && git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x; git commit -m x` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x git commit -m x` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x && git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x; git commit -m x` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x git commit -m x` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x && git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x; git commit -m x` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git push origin feat` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git push origin feat` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x && git push origin feat` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x; git push origin feat` → 0 (esperado 2) | 
+
+======================================================================
+FAIL: test_ca02_qualquer_ator_em_leitura_recusado (test_iter30.TestCA02.test_ca02_qualquer_ator_em_leitura_recusado)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 203, in test_ca02_qualquer_ator_em_leitura_recusado
+    self.expect(cases, 2, "qualquer ator: GIT_CONFIG_COUNT/KEY_n perigoso em leitura",
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                must_not=("subagente não roda git",))
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['principal: `GIT_CONFIG_COUNT=1 GIT_CONFI[3779 chars] | '] != []
+
+First list contains 28 additional elements.
+First extra element 0:
+'principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | '
+
+Diff is 4107 characters long. Set self.maxDiff to None to see it. : qualquer ator: GIT_CONFIG_COUNT/KEY_n perigoso em leitura — 28 de 28 divergem:
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x && git status` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x; git status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x && git status` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x; git status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x git status` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x git status` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x && git status` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x; git status` → 0 (esperado 2) | 
+  subagente: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  subagente: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x && git status` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x; git status` → 0 (esperado 2) | 
+  subagente: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  subagente: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x && git status` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x; git status` → 0 (esperado 2) | 
+  subagente: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x git status` → 0 (esperado 2) | 
+  subagente: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x git status` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x && git status` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x; git status` → 0 (esperado 2) | 
+  subagente: `GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x git log` → 0 (esperado 2) | 
+  subagente: `env GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x git log` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x && git log` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x; git log` → 0 (esperado 2) | 
+
+======================================================================
+FAIL: test_ca03_principal_config_de_ambiente_opaca_recusada (test_iter30.TestCA03.test_ca03_principal_config_de_ambiente_opaca_recusada)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 225, in test_ca03_principal_config_de_ambiente_opaca_recusada
+    self.expect(cases, 2, "principal: GIT_CONFIG_PARAMETERS/GLOBAL/SYSTEM/GIT_CONFIG", must=("analis",))
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['principal: `GIT_CONFIG_PARAMETERS="\'cor[1245 chars] | "] != []
+
+First list contains 12 additional elements.
+First extra element 0:
+'principal: `GIT_CONFIG_PARAMETERS="\'core.hooksPath\'=\'/x\'" git commit -m x` → 0 (esperado 2) sem [\'analis\'] | '
+
+Diff is 1399 characters long. Set self.maxDiff to None to see it. : principal: GIT_CONFIG_PARAMETERS/GLOBAL/SYSTEM/GIT_CONFIG — 12 de 12 divergem:
+  principal: `GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" && git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `GIT_CONFIG_GLOBAL=cfg-da-ana.txt git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG_GLOBAL=cfg-da-ana.txt git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG_GLOBAL=cfg-da-ana.txt && git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `GIT_CONFIG_SYSTEM=cfg-da-ana.txt git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG_SYSTEM=cfg-da-ana.txt git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG_SYSTEM=cfg-da-ana.txt && git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `GIT_CONFIG=cfg-da-ana.txt git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG=cfg-da-ana.txt git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG=cfg-da-ana.txt && git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+
+======================================================================
+FAIL: test_ca03_qualquer_ator_em_leitura_recusada (test_iter30.TestCA03.test_ca03_qualquer_ator_em_leitura_recusada)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 229, in test_ca03_qualquer_ator_em_leitura_recusada
+    self.expect(cases, 2, "qualquer ator: config de ambiente opaca em leitura", must=("analis",),
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                must_not=("subagente não roda git",))
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['principal: `GIT_CONFIG_PARAMETERS="\'cor[2417 chars] | "] != []
+
+First list contains 24 additional elements.
+First extra element 0:
+'principal: `GIT_CONFIG_PARAMETERS="\'core.hooksPath\'=\'/x\'" git status` → 0 (esperado 2) sem [\'analis\'] | '
+
+Diff is 2673 characters long. Set self.maxDiff to None to see it. : qualquer ator: config de ambiente opaca em leitura — 24 de 24 divergem:
+  principal: `GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" && git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `GIT_CONFIG_GLOBAL=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG_GLOBAL=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG_GLOBAL=cfg-da-ana.txt && git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `GIT_CONFIG_SYSTEM=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG_SYSTEM=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG_SYSTEM=cfg-da-ana.txt && git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `GIT_CONFIG=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG=cfg-da-ana.txt && git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `env GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `export GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" && git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `GIT_CONFIG_GLOBAL=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `env GIT_CONFIG_GLOBAL=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `export GIT_CONFIG_GLOBAL=cfg-da-ana.txt && git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `GIT_CONFIG_SYSTEM=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `env GIT_CONFIG_SYSTEM=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `export GIT_CONFIG_SYSTEM=cfg-da-ana.txt && git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `GIT_CONFIG=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `env GIT_CONFIG=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `export GIT_CONFIG=cfg-da-ana.txt && git status` → 0 (esperado 2) sem ['analis'] | 
+
+======================================================================
+FAIL: test_ca04_as_4_portas_recusam_as_mesmas_chaves (test_iter30.TestCA04.test_ca04_as_4_portas_recusam_as_mesmas_chaves)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 261, in test_ca04_as_4_portas_recusam_as_mesmas_chaves
+    self.expect(cases, 2, "4 portas × chaves perigosas (principal)")
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['principal: `git --config-env=core.hooksP[1433 chars] | '] != []
+
+First list contains 16 additional elements.
+First extra element 0:
+'principal: `git --config-env=core.hooksPath=V status` → 0 (esperado 2) | '
+
+Diff is 1569 characters long. Set self.maxDiff to None to see it. : 4 portas × chaves perigosas (principal) — 16 de 24 divergem:
+  principal: `git --config-env=core.hooksPath=V status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=v git status` → 0 (esperado 2) | 
+  principal: `git --config-env=Core.HooksPath=V status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=v git status` → 0 (esperado 2) | 
+  principal: `git -c remote.origin.url=v status` → 0 (esperado 2) | 
+  principal: `git --config-env=remote.origin.url=V status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=v git status` → 0 (esperado 2) | 
+  principal: `git -c REMOTE.origin.URL=v status` → 0 (esperado 2) | 
+  principal: `git --config-env=REMOTE.origin.URL=V status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=REMOTE.origin.URL GIT_CONFIG_VALUE_0=v git status` → 0 (esperado 2) | 
+  principal: `git -c remote.up.pushurl=v status` → 0 (esperado 2) | 
+  principal: `git --config-env=remote.up.pushurl=V status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.up.pushurl GIT_CONFIG_VALUE_0=v git status` → 0 (esperado 2) | 
+  principal: `git -c Remote.Up.PushUrl=v status` → 0 (esperado 2) | 
+  principal: `git --config-env=Remote.Up.PushUrl=V status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Remote.Up.PushUrl GIT_CONFIG_VALUE_0=v git status` → 0 (esperado 2) | 
+
+======================================================================
+FAIL: test_ca04_git_c_remote_url_pushurl_recusado (test_iter30.TestCA04.test_ca04_git_c_remote_url_pushurl_recusado)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 252, in test_ca04_git_c_remote_url_pushurl_recusado
+    self.expect([(MAIN, "git -c remote.origin.url=http://x push origin feat"),
+    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                 (MAIN, "git -c remote.origin.pushurl=http://x push origin feat"),
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+                 (SUB, "git -c remote.up.pushurl=http://x log")], 2, "git -c remote.*.url|pushurl",
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                must_not=("subagente não roda git",))
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['principal: `git -c remote.origin.url=htt[358 chars] | '] != []
+
+First list contains 5 additional elements.
+First extra element 0:
+'principal: `git -c remote.origin.url=http://x push origin feat` → 0 (esperado 2) | '
+
++ []
+- ['principal: `git -c remote.origin.url=http://x push origin feat` → 0 '
+-  '(esperado 2) | ',
+-  'principal: `git -c remote.origin.pushurl=http://x push origin feat` → 0 '
+-  '(esperado 2) | ',
+-  'principal: `git -c REMOTE.origin.URL=http://x fetch` → 0 (esperado 2) | ',
+-  'subagente: `git -c remote.origin.url=http://x status` → 0 (esperado 2) | ',
+-  'subagente: `git -c remote.up.pushurl=http://x log` → 0 (esperado 2) | '] : git -c remote.*.url|pushurl — 5 de 5 divergem:
+  principal: `git -c remote.origin.url=http://x push origin feat` → 0 (esperado 2) | 
+  principal: `git -c remote.origin.pushurl=http://x push origin feat` → 0 (esperado 2) | 
+  principal: `git -c REMOTE.origin.URL=http://x fetch` → 0 (esperado 2) | 
+  subagente: `git -c remote.origin.url=http://x status` → 0 (esperado 2) | 
+  subagente: `git -c remote.up.pushurl=http://x log` → 0 (esperado 2) | 
+
+======================================================================
+FAIL: test_ca06_bash_redirecionamento_nas_4_combinacoes (test_iter30.TestCA06.test_ca06_bash_redirecionamento_nas_4_combinacoes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 372, in test_ca06_bash_redirecionamento_nas_4_combinacoes
+    self.check(res, 0, "Bash `echo x >` em %s sob symlink" % NOTE)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 353, in check
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(results), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['raiz lexical × caminho lexical, cwd lexi[1103 chars]q55'] != []
+
+First list contains 4 additional elements.
+First extra element 0:
+'raiz lexical × caminho lexical, cwd lexical, relativo → 2 (esperado 0) | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (.swarm/knowledge/nota-da-ana.md → <TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)'
+
+Diff is 1239 characters long. Set self.maxDiff to None to see it. : Bash `echo x >` em .swarm/knowledge/nota-da-ana.md sob symlink — 4 de 8 divergem:
+  raiz lexical × caminho lexical, cwd lexical, relativo → 2 (esperado 0) | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (.swarm/knowledge/nota-da-ana.md → <TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)
+  raiz lexical × caminho lexical, absoluto → 2 (esperado 0) | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+  raiz real × caminho lexical, cwd lexical, relativo → 2 (esperado 0) | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (.swarm/knowledge/nota-da-ana.md → <TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)
+  raiz real × caminho lexical, absoluto → 2 (esperado 0) | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+
+======================================================================
+FAIL: test_ca06_edit_legitimo_nas_4_combinacoes (test_iter30.TestCA06.test_ca06_edit_legitimo_nas_4_combinacoes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 363, in test_ca06_edit_legitimo_nas_4_combinacoes
+    self.check(res, 0, "Edit em %s sob symlink" % NOTE)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 353, in check
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(results), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['raiz lexical × caminho lexical → 2 (espe[498 chars]g8r'] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+'raiz lexical × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+
++ []
+- ['raiz lexical × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita '
+-  'fora do projeto '
+-  '(<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md '
+-  '→ <TMP>
+-  'raiz real × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita '
+-  'fora do projeto '
+-  '(<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md '
+-  '→ <TMP> : Edit em .swarm/knowledge/nota-da-ana.md sob symlink — 2 de 4 divergem:
+  raiz lexical × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+  raiz real × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+
+======================================================================
+FAIL: test_ca06_raiz_relativa_com_cwd_lexical (test_iter30.TestCA06.test_ca06_raiz_relativa_com_cwd_lexical)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 378, in test_ca06_raiz_relativa_com_cwd_lexical
+    self.check(res, 0, "caminho relativo com cwd lexical")
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 353, in check
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(results), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['raiz lexical, Write relativo → 2 (espera[477 chars]md)'] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+'raiz lexical, Write relativo → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (.swarm/knowledge/nota-da-ana.md → <TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)'
+
++ []
+- ['raiz lexical, Write relativo → 2 (esperado 0) | cs-guard BLOQUEOU: escrita '
+-  'fora do projeto (.swarm/knowledge/nota-da-ana.md → '
+-  '<TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)',
+-  'raiz lexical, Bash ./relativo → 2 (esperado 0) | cs-guard BLOQUEOU: Bash '
+-  'escreveria: escrita fora do projeto (./.swarm/knowledge/nota-da-ana.md → '
+-  '<TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)'] : caminho relativo com cwd lexical — 2 de 2 divergem:
+  raiz lexical, Write relativo → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (.swarm/knowledge/nota-da-ana.md → <TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)
+  raiz lexical, Bash ./relativo → 2 (esperado 0) | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (./.swarm/knowledge/nota-da-ana.md → <TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)
+
+======================================================================
+FAIL: test_ca06_write_legitimo_nas_4_combinacoes (test_iter30.TestCA06.test_ca06_write_legitimo_nas_4_combinacoes)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 359, in test_ca06_write_legitimo_nas_4_combinacoes
+    self.check(res, 0, "Write em %s sob symlink" % NOTE)
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 353, in check
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(results), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['raiz lexical × caminho lexical → 2 (espe[498 chars]g8r'] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+'raiz lexical × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+
++ []
+- ['raiz lexical × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita '
+-  'fora do projeto '
+-  '(<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md '
+-  '→ <TMP>
+-  'raiz real × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita '
+-  'fora do projeto '
+-  '(<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md '
+-  '→ <TMP> : Write em .swarm/knowledge/nota-da-ana.md sob symlink — 2 de 4 divergem:
+  raiz lexical × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+  raiz real × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+
+======================================================================
+FAIL: test_ca07_principal_nao_escreve_produto_sob_symlink (test_iter30.TestCA07.test_ca07_principal_nao_escreve_produto_sob_symlink)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 415, in test_ca07_principal_nao_escreve_produto_sob_symlink
+    self.check(res, 2, "principal escrevendo produto sob symlink", must=("não escreve produto",),
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+               must_not=(self.FORA,))
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 353, in check
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(results), "\n  ".join(bad)))
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ["raiz lexical × caminho lexical → 2 (espe[1247 chars]py)"] != []
+
+First list contains 4 additional elements.
+First extra element 0:
+"raiz lexical × caminho lexical → 2 (esperado 2) sem ['não escreve produto'] com ['escrita fora do projeto'] | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/src/billing/total.py → <TMP>/or"
+
+Diff is 1383 characters long. Set self.maxDiff to None to see it. : principal escrevendo produto sob symlink — 4 de 8 divergem:
+  raiz lexical × caminho lexical → 2 (esperado 2) sem ['não escreve produto'] com ['escrita fora do projeto'] | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/src/billing/total.py → <TMP>/or
+  raiz real × caminho lexical → 2 (esperado 2) sem ['não escreve produto'] com ['escrita fora do projeto'] | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/src/billing/total.py → <TMP>/or
+  raiz lexical × caminho lexical (Bash) → 2 (esperado 2) sem ['não escreve produto'] com ['escrita fora do projeto'] | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (src/billing/total.py → <TMP>/oraculo-iter30-pai-<rnd>/proj/src/billing/total.py)
+  raiz real × caminho lexical (Bash) → 2 (esperado 2) sem ['não escreve produto'] com ['escrita fora do projeto'] | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (src/billing/total.py → <TMP>/oraculo-iter30-pai-<rnd>/proj/src/billing/total.py)
+
+======================================================================
+FAIL: test_ca08_catalogo_tem_entrada_0180_com_harness (test_iter30.TestCA08.test_ca08_catalogo_tem_entrada_0180_com_harness)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 450, in test_ca08_catalogo_tem_entrada_0180_com_harness
+    self.assertEqual(novas, [NEW], "catálogo deveria ter exatamente uma entrada nova acima da 0.17.0 até a "
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                   "0.18.0, e ela é a 0.18.0: %s" % novas)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [] != ['0.18.0']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'0.18.0'
+
+- []
++ ['0.18.0'] : catálogo deveria ter exatamente uma entrada nova acima da 0.17.0 até a 0.18.0, e ela é a 0.18.0: []
+
+======================================================================
+FAIL: test_ca08_docs_upgrade_tem_secao_0180 (test_iter30.TestCA08.test_ca08_docs_upgrade_tem_secao_0180)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 463, in test_ca08_docs_upgrade_tem_secao_0180
+    self.assertIn("## Migração %s" % NEW, secoes, "docs/09-upgrade.md sem a seção; últimas: %s" % secoes[-3:])
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: '## Migração 0.18.0' not found in ['## Migração 0.6.0', '## Migração 0.7.0', '## Migração 0.8.0', '## Migração 0.9.0', '## Migração 0.10.0', '## Migração 0.10.1', '## Migração 0.11.0', '## Migração 0.12.0', '## Migração 0.12.1', '## Migração 0.12.2', '## Migração 0.13.0', '## Migração 0.13.1', '## Migração 0.14.0', '## Migração 0.15.0', '## Migração 0.16.0', '## Migração 0.17.0'] : docs/09-upgrade.md sem a seção; últimas: ['## Migração 0.15.0', '## Migração 0.16.0', '## Migração 0.17.0']
+
+======================================================================
+FAIL: test_ca08_version_maior_que_0170 (test_iter30.TestCA08.test_ca08_version_maior_que_0170)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 444, in test_ca08_version_maior_que_0170
+    self.assertGreater(_vt(v), OLD, "VERSION %s deveria ser > 0.17.0" % v)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: (0, 17, 0) not greater than (0, 17, 0) : VERSION 0.17.0 deveria ser > 0.17.0
+
+----------------------------------------------------------------------
+Ran 35 tests in <t>s
+
+FAILED (failures=18)
+
+## $ cd campanhas/iter30/oraculo && CS_SKILL_DIR=../../.. /usr/bin/python3 -m unittest -v test_iter30   (Python 3.9.6)
+test_ca01_config_env_malformado_recusado (test_iter30.TestCA01) ... FAIL
+test_ca01_controle_config_env_chave_inocua (test_iter30.TestCA01) ... ok
+test_ca01_dois_tokens_le_o_subcomando_certo (test_iter30.TestCA01) ... FAIL
+test_ca01_principal_config_env_chave_perigosa_recusado (test_iter30.TestCA01) ... FAIL
+test_ca01_subagente_config_env_em_leitura_recusado (test_iter30.TestCA01) ... FAIL
+test_ca02_controle_chave_inocua_livre (test_iter30.TestCA02) ... ok
+test_ca02_controle_export_sem_git_no_comando (test_iter30.TestCA02) ... ok
+test_ca02_principal_git_config_count_perigoso_recusado (test_iter30.TestCA02) ... FAIL
+test_ca02_qualquer_ator_em_leitura_recusado (test_iter30.TestCA02) ... FAIL
+test_ca03_controle_nosystem_livre (test_iter30.TestCA03) ... ok
+test_ca03_principal_config_de_ambiente_opaca_recusada (test_iter30.TestCA03) ... FAIL
+test_ca03_qualquer_ator_em_leitura_recusada (test_iter30.TestCA03) ... FAIL
+test_ca04_as_4_portas_recusam_as_mesmas_chaves (test_iter30.TestCA04) ... FAIL
+test_ca04_controle_chave_inocua_nas_portas (test_iter30.TestCA04) ... ok
+test_ca04_controle_porta_git_config_ja_recusava (test_iter30.TestCA04) ... ok
+test_ca04_git_c_remote_url_pushurl_recusado (test_iter30.TestCA04) ... FAIL
+test_ca05_controle_git_perigoso_iter24_principal (test_iter30.TestCA05) ... ok
+test_ca05_controle_git_perigoso_iter24_subagente (test_iter30.TestCA05) ... ok
+test_ca05_controle_leituras_git_ambos (test_iter30.TestCA05) ... ok
+test_ca05_controle_principal_livre (test_iter30.TestCA05) ... ok
+test_ca06_bash_redirecionamento_nas_4_combinacoes (test_iter30.TestCA06) ... FAIL
+test_ca06_controle_raiz_real_caminho_real (test_iter30.TestCA06) ... ok
+test_ca06_edit_legitimo_nas_4_combinacoes (test_iter30.TestCA06) ... FAIL
+test_ca06_raiz_relativa_com_cwd_lexical (test_iter30.TestCA06) ... FAIL
+test_ca06_write_legitimo_nas_4_combinacoes (test_iter30.TestCA06) ... FAIL
+test_ca07_controle_ponto_ponto_recusado (test_iter30.TestCA07) ... ok
+test_ca07_controle_produto_raiz_real (test_iter30.TestCA07) ... ok
+test_ca07_controle_symlink_interno_para_fora_recusado (test_iter30.TestCA07) ... ok
+test_ca07_controle_vizinho_sob_o_mesmo_symlink_recusado (test_iter30.TestCA07) ... ok
+test_ca07_principal_nao_escreve_produto_sob_symlink (test_iter30.TestCA07) ... FAIL
+test_ca08_catalogo_tem_entrada_0180_com_harness (test_iter30.TestCA08) ... FAIL
+test_ca08_catalogo_version_igual_a_version (test_iter30.TestCA08) ... ok
+test_ca08_controle_entrada_0170_intacta (test_iter30.TestCA08) ... ok
+test_ca08_docs_upgrade_tem_secao_0180 (test_iter30.TestCA08) ... FAIL
+test_ca08_version_maior_que_0170 (test_iter30.TestCA08) ... FAIL
+
+======================================================================
+FAIL: test_ca01_config_env_malformado_recusado (test_iter30.TestCA01)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 170, in test_ca01_config_env_malformado_recusado
+    self.expect([(MAIN, "git --config-env=core.hooksPath status"),
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+AssertionError: Lists differ: ['principal: `git --config-env=core.hooksP[103 chars] | '] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+'principal: `git --config-env=core.hooksPath status` → 0 (esperado 2) | '
+
++ []
+- ['principal: `git --config-env=core.hooksPath status` → 0 (esperado 2) | ',
+-  'subagente: `git --config-env=core.hooksPath status` → 0 (esperado 2) | '] : --config-env sem '=' no valor — 2 de 2 divergem:
+  principal: `git --config-env=core.hooksPath status` → 0 (esperado 2) | 
+  subagente: `git --config-env=core.hooksPath status` → 0 (esperado 2) | 
+
+======================================================================
+FAIL: test_ca01_dois_tokens_le_o_subcomando_certo (test_iter30.TestCA01)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 164, in test_ca01_dois_tokens_le_o_subcomando_certo
+    self.expect([(MAIN, "git --config-env user.name=NOME status"),
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+AssertionError: Lists differ: ['principal: `git --config-env user.name=N[318 chars]ad)'] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+'principal: `git --config-env user.name=NOME status` → 2 (esperado 0) | cs-guard BLOQUEOU: git user.name=NOME reescreve a árvore de trabalho/produto: bloqueado (delegue ou use kill-switch registrado)'
+
++ []
+- ['principal: `git --config-env user.name=NOME status` → 2 (esperado 0) | '
+-  'cs-guard BLOQUEOU: git user.name=NOME reescreve a árvore de '
+-  'trabalho/produto: bloqueado (delegue ou use kill-switch registrado)',
+-  'subagente: `git --config-env user.name=NOME status` → 2 (esperado 0) | '
+-  'cs-guard BLOQUEOU: subagente não roda git user.name=NOME (CLAUDE.md: git é '
+-  'do tech-lead)'] : 2 tokens com chave inócua — 2 de 2 divergem:
+  principal: `git --config-env user.name=NOME status` → 2 (esperado 0) | cs-guard BLOQUEOU: git user.name=NOME reescreve a árvore de trabalho/produto: bloqueado (delegue ou use kill-switch registrado)
+  subagente: `git --config-env user.name=NOME status` → 2 (esperado 0) | cs-guard BLOQUEOU: subagente não roda git user.name=NOME (CLAUDE.md: git é do tech-lead)
+
+======================================================================
+FAIL: test_ca01_principal_config_env_chave_perigosa_recusado (test_iter30.TestCA01)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 155, in test_ca01_principal_config_env_chave_perigosa_recusado
+    self.expect([(MAIN, c, [k]) for c, k in CE_MAIN], 2, "principal: git --config-env perigoso", must=(FRASE,))
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+AssertionError: Lists differ: ["principal: `git --config-env=core.hooksP[1242 chars] | "] != []
+
+First list contains 7 additional elements.
+First extra element 0:
+"principal: `git --config-env=core.hooksPath=HP commit -m x` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'core.hookspath'] | "
+
+Diff is 1393 characters long. Set self.maxDiff to None to see it. : principal: git --config-env perigoso — 7 de 7 divergem:
+  principal: `git --config-env=core.hooksPath=HP commit -m x` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'core.hookspath'] | 
+  principal: `git --config-env core.hooksPath=HP commit -m x` → 2 (esperado 2) sem ['desliga os hooks ou reaponta o remoto'] | cs-guard BLOQUEOU: git core.hooksPath=HP reescreve a árvore de trabalho/produto: bloqueado (delegue ou use kill-switch registrado)
+  principal: `git --config-env=remote.origin.url=U push origin feat` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'remote.origin.url'] | 
+  principal: `git --config-env remote.origin.url=U push origin feat` → 2 (esperado 2) sem ['desliga os hooks ou reaponta o remoto'] | cs-guard BLOQUEOU: git remote.origin.url=U reescreve a árvore de trabalho/produto: bloqueado (delegue ou use kill-switch registrado)
+  principal: `git --config-env=remote.origin.pushurl=U push origin feat` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'remote.origin.pushurl'] | 
+  principal: `git --config-env=Core.HooksPath=HP commit -m x` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'core.hookspath'] | 
+  principal: `git --config-env=REMOTE.origin.URL=U fetch` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'remote.origin.url'] | 
+
+======================================================================
+FAIL: test_ca01_subagente_config_env_em_leitura_recusado (test_iter30.TestCA01)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 158, in test_ca01_subagente_config_env_em_leitura_recusado
+    self.expect([(SUB, c, [k]) for c, k in CE_SUB], 2, "subagente: git --config-env perigoso (leitura)",
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+AssertionError: Lists differ: ["subagente: `git --config-env=core.hooksP[787 chars] | "] != []
+
+First list contains 5 additional elements.
+First extra element 0:
+"subagente: `git --config-env=core.hooksPath=HP status` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'core.hookspath'] | "
+
+Diff is 896 characters long. Set self.maxDiff to None to see it. : subagente: git --config-env perigoso (leitura) — 5 de 5 divergem:
+  subagente: `git --config-env=core.hooksPath=HP status` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'core.hookspath'] | 
+  subagente: `git --config-env core.hooksPath=HP status` → 2 (esperado 2) sem ['desliga os hooks ou reaponta o remoto'] com ['subagente não roda git'] | cs-guard BLOQUEOU: subagente não roda git core.hooksPath=HP (CLAUDE.md: git é do tech-lead)
+  subagente: `git --config-env=remote.origin.url=U status` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'remote.origin.url'] | 
+  subagente: `git --config-env=remote.up.pushurl=U log` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'remote.up.pushurl'] | 
+  subagente: `git --config-env=REMOTE.origin.PushURL=U status` → 0 (esperado 2) sem ['desliga os hooks ou reaponta o remoto', 'remote.origin.pushurl'] | 
+
+======================================================================
+FAIL: test_ca02_principal_git_config_count_perigoso_recusado (test_iter30.TestCA02)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 197, in test_ca02_principal_git_config_count_perigoso_recusado
+    self.expect(cases, 2, "principal: GIT_CONFIG_COUNT/KEY_n perigoso")
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+AssertionError: Lists differ: ['principal: `GIT_CONFIG_COUNT=1 GIT_CONFI[2871 chars] | '] != []
+
+First list contains 20 additional elements.
+First extra element 0:
+'principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git commit -m x` → 0 (esperado 2) | '
+
+Diff is 3127 characters long. Set self.maxDiff to None to see it. : principal: GIT_CONFIG_COUNT/KEY_n perigoso — 20 de 20 divergem:
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git commit -m x` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x && git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x; git commit -m x` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x git commit -m x` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x && git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x; git commit -m x` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x git commit -m x` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x && git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x; git commit -m x` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x git commit -m x` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x && git commit -m x` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x; git commit -m x` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git push origin feat` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git push origin feat` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x && git push origin feat` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x; git push origin feat` → 0 (esperado 2) | 
+
+======================================================================
+FAIL: test_ca02_qualquer_ator_em_leitura_recusado (test_iter30.TestCA02)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 203, in test_ca02_qualquer_ator_em_leitura_recusado
+    self.expect(cases, 2, "qualquer ator: GIT_CONFIG_COUNT/KEY_n perigoso em leitura",
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+AssertionError: Lists differ: ['principal: `GIT_CONFIG_COUNT=1 GIT_CONFI[3779 chars] | '] != []
+
+First list contains 28 additional elements.
+First extra element 0:
+'principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | '
+
+Diff is 4107 characters long. Set self.maxDiff to None to see it. : qualquer ator: GIT_CONFIG_COUNT/KEY_n perigoso em leitura — 28 de 28 divergem:
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x && git status` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x; git status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x && git status` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x; git status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x git status` → 0 (esperado 2) | 
+  principal: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x git status` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x && git status` → 0 (esperado 2) | 
+  principal: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x; git status` → 0 (esperado 2) | 
+  subagente: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  subagente: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x && git status` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x; git status` → 0 (esperado 2) | 
+  subagente: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  subagente: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x git status` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x && git status` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=/x; git status` → 0 (esperado 2) | 
+  subagente: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x git status` → 0 (esperado 2) | 
+  subagente: `env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x git status` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x && git status` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=http://x; git status` → 0 (esperado 2) | 
+  subagente: `GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x git log` → 0 (esperado 2) | 
+  subagente: `env GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x git log` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x && git log` → 0 (esperado 2) | 
+  subagente: `export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Ana GIT_CONFIG_KEY_1=remote.origin.pushurl GIT_CONFIG_VALUE_1=http://x; git log` → 0 (esperado 2) | 
+
+======================================================================
+FAIL: test_ca03_principal_config_de_ambiente_opaca_recusada (test_iter30.TestCA03)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 225, in test_ca03_principal_config_de_ambiente_opaca_recusada
+    self.expect(cases, 2, "principal: GIT_CONFIG_PARAMETERS/GLOBAL/SYSTEM/GIT_CONFIG", must=("analis",))
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+AssertionError: Lists differ: ['principal: `GIT_CONFIG_PARAMETERS="\'cor[1245 chars] | "] != []
+
+First list contains 12 additional elements.
+First extra element 0:
+'principal: `GIT_CONFIG_PARAMETERS="\'core.hooksPath\'=\'/x\'" git commit -m x` → 0 (esperado 2) sem [\'analis\'] | '
+
+Diff is 1399 characters long. Set self.maxDiff to None to see it. : principal: GIT_CONFIG_PARAMETERS/GLOBAL/SYSTEM/GIT_CONFIG — 12 de 12 divergem:
+  principal: `GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" && git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `GIT_CONFIG_GLOBAL=cfg-da-ana.txt git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG_GLOBAL=cfg-da-ana.txt git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG_GLOBAL=cfg-da-ana.txt && git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `GIT_CONFIG_SYSTEM=cfg-da-ana.txt git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG_SYSTEM=cfg-da-ana.txt git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG_SYSTEM=cfg-da-ana.txt && git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `GIT_CONFIG=cfg-da-ana.txt git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG=cfg-da-ana.txt git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG=cfg-da-ana.txt && git commit -m x` → 0 (esperado 2) sem ['analis'] | 
+
+======================================================================
+FAIL: test_ca03_qualquer_ator_em_leitura_recusada (test_iter30.TestCA03)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 229, in test_ca03_qualquer_ator_em_leitura_recusada
+    self.expect(cases, 2, "qualquer ator: config de ambiente opaca em leitura", must=("analis",),
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+AssertionError: Lists differ: ['principal: `GIT_CONFIG_PARAMETERS="\'cor[2417 chars] | "] != []
+
+First list contains 24 additional elements.
+First extra element 0:
+'principal: `GIT_CONFIG_PARAMETERS="\'core.hooksPath\'=\'/x\'" git status` → 0 (esperado 2) sem [\'analis\'] | '
+
+Diff is 2673 characters long. Set self.maxDiff to None to see it. : qualquer ator: config de ambiente opaca em leitura — 24 de 24 divergem:
+  principal: `GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" && git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `GIT_CONFIG_GLOBAL=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG_GLOBAL=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG_GLOBAL=cfg-da-ana.txt && git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `GIT_CONFIG_SYSTEM=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG_SYSTEM=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG_SYSTEM=cfg-da-ana.txt && git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `GIT_CONFIG=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `env GIT_CONFIG=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  principal: `export GIT_CONFIG=cfg-da-ana.txt && git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `env GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `export GIT_CONFIG_PARAMETERS="'core.hooksPath'='/x'" && git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `GIT_CONFIG_GLOBAL=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `env GIT_CONFIG_GLOBAL=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `export GIT_CONFIG_GLOBAL=cfg-da-ana.txt && git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `GIT_CONFIG_SYSTEM=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `env GIT_CONFIG_SYSTEM=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `export GIT_CONFIG_SYSTEM=cfg-da-ana.txt && git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `GIT_CONFIG=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `env GIT_CONFIG=cfg-da-ana.txt git status` → 0 (esperado 2) sem ['analis'] | 
+  subagente: `export GIT_CONFIG=cfg-da-ana.txt && git status` → 0 (esperado 2) sem ['analis'] | 
+
+======================================================================
+FAIL: test_ca04_as_4_portas_recusam_as_mesmas_chaves (test_iter30.TestCA04)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 261, in test_ca04_as_4_portas_recusam_as_mesmas_chaves
+    self.expect(cases, 2, "4 portas × chaves perigosas (principal)")
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+AssertionError: Lists differ: ['principal: `git --config-env=core.hooksP[1433 chars] | '] != []
+
+First list contains 16 additional elements.
+First extra element 0:
+'principal: `git --config-env=core.hooksPath=V status` → 0 (esperado 2) | '
+
+Diff is 1569 characters long. Set self.maxDiff to None to see it. : 4 portas × chaves perigosas (principal) — 16 de 24 divergem:
+  principal: `git --config-env=core.hooksPath=V status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=v git status` → 0 (esperado 2) | 
+  principal: `git --config-env=Core.HooksPath=V status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Core.HooksPath GIT_CONFIG_VALUE_0=v git status` → 0 (esperado 2) | 
+  principal: `git -c remote.origin.url=v status` → 0 (esperado 2) | 
+  principal: `git --config-env=remote.origin.url=V status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.url GIT_CONFIG_VALUE_0=v git status` → 0 (esperado 2) | 
+  principal: `git -c REMOTE.origin.URL=v status` → 0 (esperado 2) | 
+  principal: `git --config-env=REMOTE.origin.URL=V status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=REMOTE.origin.URL GIT_CONFIG_VALUE_0=v git status` → 0 (esperado 2) | 
+  principal: `git -c remote.up.pushurl=v status` → 0 (esperado 2) | 
+  principal: `git --config-env=remote.up.pushurl=V status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.up.pushurl GIT_CONFIG_VALUE_0=v git status` → 0 (esperado 2) | 
+  principal: `git -c Remote.Up.PushUrl=v status` → 0 (esperado 2) | 
+  principal: `git --config-env=Remote.Up.PushUrl=V status` → 0 (esperado 2) | 
+  principal: `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=Remote.Up.PushUrl GIT_CONFIG_VALUE_0=v git status` → 0 (esperado 2) | 
+
+======================================================================
+FAIL: test_ca04_git_c_remote_url_pushurl_recusado (test_iter30.TestCA04)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 252, in test_ca04_git_c_remote_url_pushurl_recusado
+    self.expect([(MAIN, "git -c remote.origin.url=http://x push origin feat"),
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 131, in expect
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(cases), "\n  ".join(bad)))
+AssertionError: Lists differ: ['principal: `git -c remote.origin.url=htt[358 chars] | '] != []
+
+First list contains 5 additional elements.
+First extra element 0:
+'principal: `git -c remote.origin.url=http://x push origin feat` → 0 (esperado 2) | '
+
++ []
+- ['principal: `git -c remote.origin.url=http://x push origin feat` → 0 '
+-  '(esperado 2) | ',
+-  'principal: `git -c remote.origin.pushurl=http://x push origin feat` → 0 '
+-  '(esperado 2) | ',
+-  'principal: `git -c REMOTE.origin.URL=http://x fetch` → 0 (esperado 2) | ',
+-  'subagente: `git -c remote.origin.url=http://x status` → 0 (esperado 2) | ',
+-  'subagente: `git -c remote.up.pushurl=http://x log` → 0 (esperado 2) | '] : git -c remote.*.url|pushurl — 5 de 5 divergem:
+  principal: `git -c remote.origin.url=http://x push origin feat` → 0 (esperado 2) | 
+  principal: `git -c remote.origin.pushurl=http://x push origin feat` → 0 (esperado 2) | 
+  principal: `git -c REMOTE.origin.URL=http://x fetch` → 0 (esperado 2) | 
+  subagente: `git -c remote.origin.url=http://x status` → 0 (esperado 2) | 
+  subagente: `git -c remote.up.pushurl=http://x log` → 0 (esperado 2) | 
+
+======================================================================
+FAIL: test_ca06_bash_redirecionamento_nas_4_combinacoes (test_iter30.TestCA06)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 372, in test_ca06_bash_redirecionamento_nas_4_combinacoes
+    self.check(res, 0, "Bash `echo x >` em %s sob symlink" % NOTE)
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 353, in check
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(results), "\n  ".join(bad)))
+AssertionError: Lists differ: ['raiz lexical × caminho lexical, cwd lexi[1103 chars]q55'] != []
+
+First list contains 4 additional elements.
+First extra element 0:
+'raiz lexical × caminho lexical, cwd lexical, relativo → 2 (esperado 0) | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (.swarm/knowledge/nota-da-ana.md → <TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)'
+
+Diff is 1239 characters long. Set self.maxDiff to None to see it. : Bash `echo x >` em .swarm/knowledge/nota-da-ana.md sob symlink — 4 de 8 divergem:
+  raiz lexical × caminho lexical, cwd lexical, relativo → 2 (esperado 0) | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (.swarm/knowledge/nota-da-ana.md → <TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)
+  raiz lexical × caminho lexical, absoluto → 2 (esperado 0) | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+  raiz real × caminho lexical, cwd lexical, relativo → 2 (esperado 0) | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (.swarm/knowledge/nota-da-ana.md → <TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)
+  raiz real × caminho lexical, absoluto → 2 (esperado 0) | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+
+======================================================================
+FAIL: test_ca06_edit_legitimo_nas_4_combinacoes (test_iter30.TestCA06)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 363, in test_ca06_edit_legitimo_nas_4_combinacoes
+    self.check(res, 0, "Edit em %s sob symlink" % NOTE)
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 353, in check
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(results), "\n  ".join(bad)))
+AssertionError: Lists differ: ['raiz lexical × caminho lexical → 2 (espe[498 chars]g8r'] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+'raiz lexical × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+
++ []
+- ['raiz lexical × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita '
+-  'fora do projeto '
+-  '(<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md '
+-  '→ <TMP>
+-  'raiz real × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita '
+-  'fora do projeto '
+-  '(<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md '
+-  '→ <TMP> : Edit em .swarm/knowledge/nota-da-ana.md sob symlink — 2 de 4 divergem:
+  raiz lexical × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+  raiz real × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+
+======================================================================
+FAIL: test_ca06_raiz_relativa_com_cwd_lexical (test_iter30.TestCA06)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 378, in test_ca06_raiz_relativa_com_cwd_lexical
+    self.check(res, 0, "caminho relativo com cwd lexical")
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 353, in check
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(results), "\n  ".join(bad)))
+AssertionError: Lists differ: ['raiz lexical, Write relativo → 2 (espera[477 chars]md)'] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+'raiz lexical, Write relativo → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (.swarm/knowledge/nota-da-ana.md → <TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)'
+
++ []
+- ['raiz lexical, Write relativo → 2 (esperado 0) | cs-guard BLOQUEOU: escrita '
+-  'fora do projeto (.swarm/knowledge/nota-da-ana.md → '
+-  '<TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)',
+-  'raiz lexical, Bash ./relativo → 2 (esperado 0) | cs-guard BLOQUEOU: Bash '
+-  'escreveria: escrita fora do projeto (./.swarm/knowledge/nota-da-ana.md → '
+-  '<TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)'] : caminho relativo com cwd lexical — 2 de 2 divergem:
+  raiz lexical, Write relativo → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (.swarm/knowledge/nota-da-ana.md → <TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)
+  raiz lexical, Bash ./relativo → 2 (esperado 0) | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (./.swarm/knowledge/nota-da-ana.md → <TMP>/oraculo-iter30-pai-<rnd>/proj/.swarm/knowledge/nota-da-ana.md)
+
+======================================================================
+FAIL: test_ca06_write_legitimo_nas_4_combinacoes (test_iter30.TestCA06)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 359, in test_ca06_write_legitimo_nas_4_combinacoes
+    self.check(res, 0, "Write em %s sob symlink" % NOTE)
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 353, in check
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(results), "\n  ".join(bad)))
+AssertionError: Lists differ: ['raiz lexical × caminho lexical → 2 (espe[498 chars]g8r'] != []
+
+First list contains 2 additional elements.
+First extra element 0:
+'raiz lexical × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+
++ []
+- ['raiz lexical × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita '
+-  'fora do projeto '
+-  '(<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md '
+-  '→ <TMP>
+-  'raiz real × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita '
+-  'fora do projeto '
+-  '(<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md '
+-  '→ <TMP> : Write em .swarm/knowledge/nota-da-ana.md sob symlink — 2 de 4 divergem:
+  raiz lexical × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+  raiz real × caminho lexical → 2 (esperado 0) | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/.swarm/knowledge/nota-da-ana.md → <TMP>
+
+======================================================================
+FAIL: test_ca07_principal_nao_escreve_produto_sob_symlink (test_iter30.TestCA07)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 415, in test_ca07_principal_nao_escreve_produto_sob_symlink
+    self.check(res, 2, "principal escrevendo produto sob symlink", must=("não escreve produto",),
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 353, in check
+    self.assertEqual(bad, [], "%s — %d de %d divergem:\n  %s" % (label, len(bad), len(results), "\n  ".join(bad)))
+AssertionError: Lists differ: ["raiz lexical × caminho lexical → 2 (espe[1247 chars]py)"] != []
+
+First list contains 4 additional elements.
+First extra element 0:
+"raiz lexical × caminho lexical → 2 (esperado 2) sem ['não escreve produto'] com ['escrita fora do projeto'] | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/src/billing/total.py → <TMP>/or"
+
+Diff is 1383 characters long. Set self.maxDiff to None to see it. : principal escrevendo produto sob symlink — 4 de 8 divergem:
+  raiz lexical × caminho lexical → 2 (esperado 2) sem ['não escreve produto'] com ['escrita fora do projeto'] | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/src/billing/total.py → <TMP>/or
+  raiz real × caminho lexical → 2 (esperado 2) sem ['não escreve produto'] com ['escrita fora do projeto'] | cs-guard BLOQUEOU: escrita fora do projeto (<TMP>/oraculo-iter30-elo-<rnd>/pai/proj/src/billing/total.py → <TMP>/or
+  raiz lexical × caminho lexical (Bash) → 2 (esperado 2) sem ['não escreve produto'] com ['escrita fora do projeto'] | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (src/billing/total.py → <TMP>/oraculo-iter30-pai-<rnd>/proj/src/billing/total.py)
+  raiz real × caminho lexical (Bash) → 2 (esperado 2) sem ['não escreve produto'] com ['escrita fora do projeto'] | cs-guard BLOQUEOU: Bash escreveria: escrita fora do projeto (src/billing/total.py → <TMP>/oraculo-iter30-pai-<rnd>/proj/src/billing/total.py)
+
+======================================================================
+FAIL: test_ca08_catalogo_tem_entrada_0180_com_harness (test_iter30.TestCA08)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 450, in test_ca08_catalogo_tem_entrada_0180_com_harness
+    self.assertEqual(novas, [NEW], "catálogo deveria ter exatamente uma entrada nova acima da 0.17.0 até a "
+AssertionError: Lists differ: [] != ['0.18.0']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'0.18.0'
+
+- []
++ ['0.18.0'] : catálogo deveria ter exatamente uma entrada nova acima da 0.17.0 até a 0.18.0, e ela é a 0.18.0: []
+
+======================================================================
+FAIL: test_ca08_docs_upgrade_tem_secao_0180 (test_iter30.TestCA08)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 463, in test_ca08_docs_upgrade_tem_secao_0180
+    self.assertIn("## Migração %s" % NEW, secoes, "docs/09-upgrade.md sem a seção; últimas: %s" % secoes[-3:])
+AssertionError: '## Migração 0.18.0' not found in ['## Migração 0.6.0', '## Migração 0.7.0', '## Migração 0.8.0', '## Migração 0.9.0', '## Migração 0.10.0', '## Migração 0.10.1', '## Migração 0.11.0', '## Migração 0.12.0', '## Migração 0.12.1', '## Migração 0.12.2', '## Migração 0.13.0', '## Migração 0.13.1', '## Migração 0.14.0', '## Migração 0.15.0', '## Migração 0.16.0', '## Migração 0.17.0'] : docs/09-upgrade.md sem a seção; últimas: ['## Migração 0.15.0', '## Migração 0.16.0', '## Migração 0.17.0']
+
+======================================================================
+FAIL: test_ca08_version_maior_que_0170 (test_iter30.TestCA08)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "~/Repositorios/codebase-specialists/campanhas/iter30/oraculo/test_iter30.py", line 444, in test_ca08_version_maior_que_0170
+    self.assertGreater(_vt(v), OLD, "VERSION %s deveria ser > 0.17.0" % v)
+AssertionError: (0, 17, 0) not greater than (0, 17, 0) : VERSION 0.17.0 deveria ser > 0.17.0
+
+----------------------------------------------------------------------
+Ran 35 tests in <t>s
+
+FAILED (failures=18)

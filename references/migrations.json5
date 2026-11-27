@@ -22,7 +22,7 @@
 // Nunca refeito num upgrade (salvo migração explícita): entrevista, roster aprovado, cartões aprovados,
 // memória de lições, board/eventos.
 {
- version: "0.17.0",
+ version: "0.18.0",
  migrations: [
   {
    to: "0.5.0",
@@ -161,6 +161,13 @@
    actions: [
     {kind: "harness"},
     {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.18.0",
+   why: "hotfix do guard do harness gerado (campanha-iter30): o guard passa a recusar, para qualquer ator, as chaves de config do git que desligam os hooks ou reapontam o remoto (`core.hooksPath`, `remote.*.url`, `remote.*.pushurl`, sem caixa) por todas as portas (`git -c`, `git --config-env`, `GIT_CONFIG_COUNT/KEY_n/VALUE_n` por prefixo, `env`, `export`, `declare/typeset -x`, `set -a` ou atribuição seguida de `export`) e recusa sempre `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` e `GIT_CONFIG`, com uma lista única de chaves; opções com valor de wrappers (`env -u NOME`, `nice -n`, `timeout -s`, `sudo -u`) não escondem mais o programa; comandos dentro de `if/then/do/!`, `{ ... }`, `coproc` e corpo de função passam a ser analisados; a escrita legítima num projeto cujo caminho passa por symlink (macOS `/var`, `/tmp`, pasta linkada) deixa de ser recusada como escrita fora do projeto, e a escrita para fora segue recusada. Não cobre chaves de config que executam comando (`core.fsmonitor`, `core.pager`, `alias.*`, `filter.*`), `include.path`, `url.*.insteadOf` nem `HOME=`/`XDG_CONFIG_HOME=` antes do git: ficam para a próxima versão. Reinstala o motor (o guard corrigido); `.swarm/events.jsonl` não é reescrito. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"}
    ]
   }
  ]

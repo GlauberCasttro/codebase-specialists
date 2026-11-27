@@ -387,3 +387,33 @@ O `config.json5` do alvo NÃO precisa mudar para o runner .NET: a stack é lida 
 não muda nada.
 
 Não refaz entrevista, roster, cartões, memória nem board.
+
+## Migração 0.18.0: guard do harness (config do git por ambiente e projeto sob symlink)
+
+A entrada `to: "0.18.0"` do catálogo declara só `harness`: reinstala o motor com o guard corrigido. Nenhum arquivo de
+item muda e nada é reemitido. O que fecha:
+
+- o guard recusa, para qualquer ator, as chaves de config do git que desligam os hooks ou reapontam o remoto
+  (`core.hooksPath`, `remote.*.url`, `remote.*.pushurl`, sem distinção de caixa) por todas as portas: `git -c`,
+  `git --config-env` (as duas formas) e `GIT_CONFIG_COUNT/KEY_n/VALUE_n` (por prefixo, `env`, `export`,
+  `declare/typeset -x`, `set -a` ou atribuição seguida de `export`); recusa sempre `GIT_CONFIG_PARAMETERS`,
+  `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` e `GIT_CONFIG`. A lista de chaves é única;
+- opções com valor de wrappers (`env -u NOME`, `nice -n`, `timeout -s`, `sudo -u`) não escondem mais o programa;
+- comandos dentro de `if/then/do/!`, `{ ... }`, `coproc` e corpo de função passam a ser analisados (antes escapavam de
+  toda regra do guard);
+- escrita legítima num projeto cujo caminho passa por symlink (macOS `/var`, `/tmp`, pasta linkada) deixa de ser
+  recusada como "escrita fora do projeto"; a escrita para fora continua recusada.
+
+O que NÃO cobre (ficam para a próxima versão): chaves de config que executam comando (`core.fsmonitor`,
+`core.pager`, `alias.*`, `filter.*`), `include.path`, `url.*.insteadOf` e `HOME=`/`XDG_CONFIG_HOME=` antes do git.
+
+O que o upgrade regrava:
+
+- reinstala o motor do harness (o guard corrigido);
+- `.swarm/events.jsonl` não é reescrito: segue byte a byte igual. Reaplicar o upgrade não muda nada.
+
+```
+python3 scripts/cs.py --target <repo> upgrade --apply
+```
+
+Não refaz entrevista, roster, cartões, memória nem board.

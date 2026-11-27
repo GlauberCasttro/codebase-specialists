@@ -722,6 +722,11 @@ def resolve_target(root, path, base=None):
     lex_rel = rel(lex, root_rp)
     if lex_rel is None:
         lex_rel = rel(lex, raw_root)
+    if lex_rel is None:
+        # raiz resolvida + caminho lexical sob symlink: resolve o DIRETÓRIO (folha intacta) e compara de novo.
+        head, leaf = os.path.split(lex)
+        if leaf:
+            lex_rel = rel(os.path.join(os.path.realpath(head), leaf), root_rp)
     return lex_rel, rel(real, root_rp)
 
 

@@ -93,7 +93,15 @@ def scan(command, cwd, root, harness_paths):
     # segmenta
     segs, cur = [], []
     for t in toks:
-        if _is_op(t) and t in SEPARATORS or (_is_op(t) and not any(c in t for c in "<>")):
+        if t in ("{", "}") and _command_position(cur):
+            # `{`/`}` só são palavras reservadas em posição de comando: o conteúdo do grupo e o corpo de função
+            # (`NOME() {`, `function NOME {`, `coproc NOME {`) viram comandos analisados; `echo {` segue argumento
+            if cur and cur[0] in ("function", "coproc"):
+                cur = []
+            if cur:
+                segs.append(cur)
+            cur = []
+        elif _is_op(t) and t in SEPARATORS or (_is_op(t) and not any(c in t for c in "<>")):
             if cur:
                 segs.append(cur)
             cur = []
@@ -105,6 +113,14 @@ def scan(command, cwd, root, harness_paths):
     for seg in segs:
         _scan_segment(seg, state, s, root, harness_paths)
     return s
+
+
+def _command_position(cur):
+    """True se o próximo token está em posição de comando (só palavras reservadas antes, ou cabeçalho
+    `function NOME`/`coproc NOME` de função/coprocesso)."""
+    if all(w in SHELL_KEYWORDS for w in cur):
+        return True
+    return len(cur) == 2 and cur[0] in ("function", "coproc")
 
 
 def _resolve(state, tok):
@@ -283,25 +299,41 @@ def _scan_segment(seg, state, s, root, hp):
         i += 1
     if not words:
         return
-    # 2) atribuições de ambiente e wrappers
-    while words and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]):
+    if words[0] == "function":  # cabeçalho de definição (`function NOME` / `function NOME()`): o corpo é analisado
+        return
+    # 2) palavras reservadas (if/then/do/!...), atribuições de ambiente e wrappers
+    while words and words[0] in SHELL_KEYWORDS:
         words = words[1:]
+    envs = {}  # atribuições deste segmento (prefixo e wrapper `env`): vão ao veredito do git (_env_problem)
+    while words and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]):
+        envs.update([words[0].split("=", 1)])
+        words = words[1:]
+    if not words:  # só atribuições (`X=1; ...`): valem para os comandos seguintes (fail-closed: podem já ser exportadas)
+        state.setdefault("env", {}).update(envs)
+        return
     while words and os.path.basename(words[0]) in WRAPPERS:
         w = os.path.basename(words[0])
-        words = words[1:]
-        while words and (words[0].startswith("-") or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0])):
-            words = words[1:]
+        words = _skip_wrapper_opts(w, words[1:], envs, s)
+        if words is None:
+            return
         if w == "timeout" and words:
-            words = words[1:]  # duração
+            words = _skip_wrapper_opts(w, words[1:], envs, s)  # duração (e o que vier colado depois dela)
+            if words is None:
+                return
     if not words:
         return
     prog_tok = words[0]
     if "$" in prog_tok or "`" in prog_tok:
         s.unanalyzable.append("programa via variável: %r" % prog_tok)
         return
+    if "{" in prog_tok or "}" in prog_tok:  # `{rm,-rf,src}` vira `rm -rf src` por expansão de chaves
+        s.unanalyzable.append("programa com expansão de chaves: %r" % prog_tok)
+        return
     prog = os.path.basename(prog_tok)
     args = words[1:]
     s.programs.append(prog)
+    if prog != "git":
+        _note_git_config_names(state, prog, args, envs)
     nonopt = [a for a in args if not a.startswith("-") or a == "-"]
 
     # chamadas ao harness pelo binário instalado
@@ -355,19 +387,40 @@ def _scan_segment(seg, state, s, root, hp):
             return
         _harness_script(s, state, hp, script, info["rest"])
         return
+    if prog == "export":  # `export VAR=x` vale para os comandos seguintes do mesmo comando
+        for a in args:
+            if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", a):
+                state.setdefault("env", {}).update([a.split("=", 1)])
+        return
     if prog == "git":
         sub_i = 0
         while sub_i < len(args) and args[sub_i].startswith("-"):
-            sub_i += 2 if args[sub_i] in ("-C", "-c", "--git-dir", "--work-tree") else 1
+            sub_i += 2 if args[sub_i] in ("-C", "-c", "--git-dir", "--work-tree", "--config-env") else 1
         sub = args[sub_i] if sub_i < len(args) else ""
         if any(a in ("-C", "--git-dir", "--work-tree") for a in args[:sub_i]):
             s.unanalyzable.append("git com -C/--git-dir/--work-tree")
             return
         s.git.append((sub, args[sub_i + 1:]))
-        for j in range(sub_i):  # git -c core.hooksPath=... <sub>
-            if args[j] == "-c" and j + 1 < len(args) and re.match(r"(?i)^core\.hookspath(=|$)", args[j + 1]):
-                s.unanalyzable.append("git -c core.hooksPath (desliga os hooks)")
-                return
+        bad = _env_problem(dict(state.get("env", {}), **envs))
+        for j in range(min(sub_i, len(args))):  # git -c K=V / --config-env K=ENV / -cK=V <sub>
+            a = args[j]
+            if a == "-c" and j + 1 < len(args):
+                bad = bad or _opt_key_problem("git -c", args[j + 1])
+            elif a.startswith("-c") and not a.startswith("--") and len(a) > 2:
+                bad = bad or _opt_key_problem("git -c", a[2:])
+            elif a.startswith("--config-env=") or a == "--config-env":
+                val = a.split("=", 1)[1] if "=" in a else (args[j + 1] if j + 1 < len(args) else "")
+                if "=" not in val:
+                    bad = bad or "git --config-env malformado (%r): conteúdo não analisável" % val
+                elif _expandable(val):  # chave OU nome da variável com expansão
+                    bad = bad or "git --config-env com expansão (%r): conteúdo não analisável (fail-closed)" % val
+                else:
+                    bad = bad or _opt_key_problem("git --config-env", val)
+        if sub == "config" and not _is_listing(sub, args[sub_i + 1:]):  # consulta (--get-regexp 'a.*') segue livre
+            bad = bad or _config_key_problem(args[sub_i + 1:])
+        if bad:
+            s.unanalyzable.append(bad)
+            return
         _flag_dests(s, state, args[sub_i + 1:], ("--output",), (), "git --output")
         if sub == "format-patch":
             _flag_dests(s, state, args[sub_i + 1:], ("--output-directory",), ("-o",), "git format-patch")
@@ -528,13 +581,147 @@ def _long_abbrev(a, full, minimum):
     return len(a) >= len(minimum) and full.startswith(a)
 
 
+SHELL_KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "coproc"}
+NAME_ASSIGNERS = {"export", "declare", "typeset", "local", "readonly", "read", "mapfile", "readarray", "getopts",
+                  "let", "unset"}  # builtins que atribuem (ou removem, unset) a variável NOMEADA no argumento
+SPECIAL_BUILTINS = {":", "export", "readonly", "declare", "typeset", "local", "set", "shift", "trap", "times"}
+WRAPPER_VALUE_OPTS = {  # wrapper → (opções curtas que levam valor, opções longas que levam valor)
+    "env": ("uCPLU", ("--unset", "--chdir")),
+    "nice": ("n", ("--adjustment",)),
+    "timeout": ("sk", ("--signal", "--kill-after")),
+    "stdbuf": ("ioe", ("--input", "--output", "--error")),
+    "ionice": ("cnpPu", ("--class", "--classdata", "--pid", "--pgid", "--uid")),
+    "sudo": ("ugCDprtTUR", ("--user", "--group", "--close-from", "--chdir", "--prompt", "--role", "--type",
+                            "--command-timeout", "--other-user", "--chroot", "--host")),
+    "time": ("fo", ("--format", "--output")),
+    "exec": ("a", ()),
+}
+_GIT_CONFIG_NAME_RE = re.compile(r"^(-[A-Za-z]*)?(GIT_CONFIG\w*)(=(.*))?$", re.S)
+
+
+def _skip_wrapper_opts(w, words, envs, s):
+    """Pula opções (com o VALOR das que levam valor) e atribuições depois de um wrapper; None = não analisável."""
+    shorts, longs = WRAPPER_VALUE_OPTS.get(w, ("", ()))
+    while words and (words[0].startswith("-") or re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0])):
+        a, words = words[0], words[1:]
+        if not a.startswith("-"):
+            envs.update([a.split("=", 1)])
+        elif a == "--":  # fim das opções: NOME=valor segue sendo atribuição; o programa é o próximo token
+            while words and re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[0]):
+                envs.update([words[0].split("=", 1)])
+                words = words[1:]
+            break
+        elif a.startswith("--"):
+            name = a.split("=", 1)[0]
+            if w == "env" and len(name) >= 3 and "--split-string".startswith(name):
+                s.unanalyzable.append("env -S/--split-string: comando não analisável")
+                return None
+            if "=" not in a and len(name) >= 3 and any(lo.startswith(name) for lo in longs):
+                words = words[1:]
+        else:
+            for k, ch in enumerate(a[1:], 1):
+                if w == "env" and ch == "S":
+                    s.unanalyzable.append("env -S/--split-string: comando não analisável")
+                    return None
+                if ch in shorts:
+                    if k == len(a) - 1:
+                        words = words[1:]  # valor no próximo argumento
+                    break  # senão o valor vem colado (-uHOME)
+    return words
+
+
+def _note_git_config_names(state, prog, args, envs):
+    """Registra no ambiente do comando os nomes GIT_CONFIG* que um não-git atribui/exporta (export, declare -x,
+    typeset, set -a + atribuição, printf -v, read, for...). Valor desconhecido = None (fail-closed no git)."""
+    env = state.setdefault("env", {})
+    if prog in SPECIAL_BUILTINS:  # `X=1 export ...`/`X=1 :` podem persistir no shell
+        env.update(envs)
+    if prog in ("for", "select"):  # `for NOME in ...`: só o NOME é atribuído (a lista é valor)
+        names = args[:1]
+    elif prog == "printf":  # só `printf -v NOME` atribui
+        names = args if any(a.startswith("-v") for a in args) else []
+    elif prog in NAME_ASSIGNERS:
+        names = args
+    else:  # grep/echo/printenv... só LEEM o nome: não contaminam o ambiente
+        return
+    for a in names:
+        m = _GIT_CONFIG_NAME_RE.match(a)
+        if not m or m.group(2) == "GIT_CONFIG_NOSYSTEM":
+            continue
+        name = m.group(2)
+        if prog == "unset":
+            env.pop(name, None)
+        elif m.group(3) is not None and not m.group(1):
+            env[name] = m.group(4)
+        elif prog in ("export", "declare", "typeset", "local", "readonly") and not m.group(1):
+            env.setdefault(name, None)  # `export NOME` mantém o valor já conhecido
+        else:
+            env[name] = None
+
+
+DANGER_KEY_RE = re.compile(r"^(core\.hookspath|remote\.[^=]*\.(url|pushurl))(=|$)")
+DANGER_WHY = "desliga os hooks ou reaponta o remoto: ato humano"
+ENV_OPAQUE = ("GIT_CONFIG_PARAMETERS", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG")
+
+
+def _danger_key(k):
+    """Lista ÚNICA de chaves de config do git que desligam hooks ou reapontam remoto (as 4 portas a consultam)."""
+    return bool(DANGER_KEY_RE.match((k or "").lower()))
+
+
+def _opt_key_problem(porta, kv):
+    key = kv.split("=", 1)[0]
+    if _expandable(key):  # `$K=...`, `core.hooks$P`, crase, glob, chaves: a chave real só existe em runtime
+        return "%s com chave expansível (%r): conteúdo não analisável (fail-closed)" % (porta, key)
+    if _danger_key(key):
+        return "%s %s %s" % (porta, key, DANGER_WHY)
+    return None
+
+
+CONFIG_VALUE_OPTS = ("-f", "--file", "--blob", "--type", "--default", "--comment", "--value")
+CONFIG_ACTIONS = ("set", "get", "unset", "list", "edit", "rename-section", "remove-section", "get-color",
+                  "get-colorbool", "get-regexp", "get-urlmatch")
+
+
+def _config_key_problem(args):
+    """`git config [opções] [ação] CHAVE ...`: chave expansível = não analisável (fail-closed); None = ok."""
+    i = 0
+    while i < len(args) and args[i].startswith("-") and args[i] != "--":
+        i += 2 if args[i] in CONFIG_VALUE_OPTS else 1
+    if i < len(args) and args[i] == "--":
+        i += 1
+    if i < len(args) and args[i] in CONFIG_ACTIONS:
+        i += 1
+        while i < len(args) and args[i].startswith("-") and args[i] != "--":
+            i += 2 if args[i] in CONFIG_VALUE_OPTS else 1
+    if i < len(args) and _expandable(args[i]):
+        return "git config com chave expansível (%r): conteúdo não analisável (fail-closed)" % args[i]
+    return None
+
+
+def _env_problem(env):
+    """Motivo (ou None) para o ambiente que o git herda: GIT_CONFIG_* opaco ou GIT_CONFIG_KEY_n perigoso."""
+    for name in ENV_OPAQUE:
+        if name in env:
+            return "%s no ambiente do git: conteúdo não analisável (fail-closed)" % name
+    for name, val in env.items():
+        if re.match(r"^GIT_CONFIG_KEY_\d+$", name):
+            if val is None:
+                return "%s sem valor conhecido: conteúdo não analisável (fail-closed)" % name
+            if _expandable(val) or "$" in val or "`" in val:
+                return "%s com expansão: conteúdo não analisável (fail-closed)" % name
+            if _danger_key(val):
+                return "GIT_CONFIG_KEY %s %s" % (val, DANGER_WHY)
+    return None
+
+
 def git_problem(sub, args, protected_branches):
     """Motivo para recusar um git que desliga proteção ou reescreve remoto/ref protegido (qualquer ator); None = ok."""
     args = list(args or [])
     prot = set(protected_branches or [])
     low = [a.lower() for a in args]
     if sub == "config" and not _is_listing(sub, args) and any(
-            re.match(r"^(core\.hookspath|remote\.[^=]*\.(url|pushurl))(=|$)", a) for a in low):
+            _danger_key(a) for a in low):
         return "git config de core.hooksPath/remote.*.url desliga os hooks ou reaponta o remoto: ato humano"
     if sub in ("commit", "merge", "push", "am", "cherry-pick", "rebase", "revert"):
         skip = False
