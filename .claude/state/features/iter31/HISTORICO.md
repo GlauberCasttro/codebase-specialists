@@ -155,3 +155,19 @@
 ## [REJECT] 03-TASK-MOTOR-PT — 2026-11-27T21:00:38-0300
 - status: IN_PROGRESS · gate: FAIL
 - ciclo 3 (último): revisor opus CHANGES_REQUESTED — 9 métodos de teste renomeados (def removido ⇒ portão vermelho); --portao perdido; mensagens com nomes antigos
+
+## [REJECT] 04-TASK-INSTALADOR-PT — 2026-11-27T22:27:48-0300
+- status: IN_PROGRESS · gate: FAIL
+- régua completa VERMELHA: upgrade test_commit_pelo_hook_sem_no_verify — _remove não ateta a remoção dos binários antigos (pre-commit barra o commit de upgrade); ciclo 3
+
+## [REJECT] 06-TASK-EMIT-PT — 2026-11-27T22:27:48-0300
+- status: IN_PROGRESS · gate: FAIL
+- reaberta pela régua completa: textos emitidos com 2º nível antigo (sessao answer/triage, autonomia start) depois da D-74 na 03; test_iter23 (atalhos do make) e test_iter21 (marcador do caderno) esperam nomes antigos; ciclo 3
+
+## [NOTA] 05-TASK-SCRIPTS-PT — 2026-11-27T22:27:48-0300
+- status: IN_PROGRESS · gate: PENDENTE
+- ciclo 2: mem.py na tabela única + teste de igualdade
+
+## [NOTA] 07-TASK-DOCS-PT — 2026-11-27T22:27:48-0300
+- status: IN_PROGRESS · gate: PENDENTE
+- ciclo 2: regerar docs/06 pelo gerador depois da 03/04

@@ -7,8 +7,8 @@ grupo: G3
 agente: corretor (papel; executor real e model no Handoff)
 CA: CA-01, CA-02, CA-06, CA-07
 depends: 01-TASK-ORACULO (o oráculo congelado é a régua da correção)
-status: DONE
-gate: PASS
+status: IN_PROGRESS
+gate: FAIL
 complexidade: normal
 
 ## Goal

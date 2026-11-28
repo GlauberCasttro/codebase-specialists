@@ -44,3 +44,4 @@ preencha commit/decisão no `close-front`.
 | iter28 | Ciclo de vida de story/feature/épico no modo árvore (B-79 + B-83): rollup da story composta, `next` sugere fechar o que está pronto, `plan` sem beco, board plano aponta o comando da árvore, transições declaradas, `new story` com DoR | 53a1034 | GO |
 | iter29 | Sessão e lições sem perda no modo árvore, consolidate da árvore e teste .NET de verdade no DoR (B-50 + B-81(a) + B-48) | 6ebc4d7 | GO (conferência pendente, D-63) |
 | iter30 | Guard sem porta lateral de config do git e sem falso "fora do projeto" sob symlink (B-54 + B-53) | — | em andamento |
+| iter31 | Harness em português e organizado no alvo, com os bugs achados no caminho (B-100 + B-99 + B-98 + B-97 + B-101 + B-103) | — | em andamento |

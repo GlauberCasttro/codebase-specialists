@@ -2,7 +2,7 @@
 
 <!-- gerado por .claude/tools/feature.py a partir dos cabeçalhos das tasks; não edite à mão -->
 
-Progresso: 3/16 · próxima: 03-TASK-MOTOR-PT
+Progresso: 2/16 · próxima: 03-TASK-MOTOR-PT
 
 | id | entrega | tipo | grupo | CAs | depends | status |
 |---|---|---|---|---|---|---|
@@ -11,7 +11,7 @@ Progresso: 3/16 · próxima: 03-TASK-MOTOR-PT
 | 03-TASK-MOTOR-PT | Motor em português: parser, 5 pontes do guard, B-97 e mensagens | CORRECAO | G1 | CA-03, CA-04, CA-05, CA-06, CA-17 | 02-TASK-TABELA-NOMES (as 5 pontes e o parser consultam a tabela que a 02 cria) | IN_PROGRESS |
 | 04-TASK-INSTALADOR-PT | Instalador em português: binários, hook, atalhos do make | CORRECAO | G1 | CA-07 | 03-TASK-MOTOR-PT (o instalador grava os binários e hooks do motor em português da 03) | IN_PROGRESS |
 | 05-TASK-SCRIPTS-PT | Demais scripts em português: memória, etapas, time, painel, sondas | CORRECAO | G2 | CA-03, CA-07 | 01-TASK-ORACULO (o oráculo congelado é a régua da correção) | IN_PROGRESS |
-| 06-TASK-EMIT-PT | Emissor e templates em português + B-100 + links por plataforma | CORRECAO | G3 | CA-01, CA-02, CA-06, CA-07 | 01-TASK-ORACULO (o oráculo congelado é a régua da correção) | DONE |
+| 06-TASK-EMIT-PT | Emissor e templates em português + B-100 + links por plataforma | CORRECAO | G3 | CA-01, CA-02, CA-06, CA-07 | 01-TASK-ORACULO (o oráculo congelado é a régua da correção) | IN_PROGRESS |
 | 07-TASK-DOCS-PT | Documentação em português + gerador da referência da CLI + README da raiz (B-101) | CORRECAO | G3 | CA-08 | 06-TASK-EMIT-PT (a documentação cita os nomes que a 06 emite; o guia de skills é gerado dela) | IN_PROGRESS |
 | 08-TASK-QA-FASE1 | QA da fase 1: mudanças oficiais aprovadas, portão completo e matriz CA a CA | QA | — | CA-01, CA-02, CA-03, CA-04, CA-05, CA-06, CA-07, CA-08, CA-17 | 04-TASK-INSTALADOR-PT (fim do G1 na fase 1), 05-TASK-SCRIPTS-PT (fim do G2 na fase 1), 07-TASK-DOCS-PT (fim do G3 na fase 1) | PENDENTE |
 | 09-TASK-MOTOR-ZONAS | Motor nas zonas: mapa de zonas, proteções e detecção de estado | CORRECAO | G1 | CA-09, CA-12, CA-13 | 08-TASK-QA-FASE1 (a fase 2 só começa com a fase 1 verde no portão) | PENDENTE |
