@@ -7,8 +7,8 @@ grupo: G1
 agente: corretor (papel; executor real e model no Handoff)
 CA: CA-03, CA-04
 depends: 01-TASK-ORACULO (o oráculo congelado é a régua da correção)
-status: PENDENTE
-gate: PENDENTE
+status: DONE
+gate: PASS
 complexidade: normal
 
 ## Goal
@@ -48,3 +48,24 @@ cd scripts/harness/tests && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -q tes
 ```
 
 ## Handoff
+- Executores reais (instâncias distintas, general-purpose): ciclo 1 sonnet (14 turnos), ciclo 2 opus (11). Custo
+  medido por `custo.py`.
+- Arquivos (snapshot do tech-lead, só os 3 permitidos; projeto vivo intocado): `scripts/harness/engine/nomes.json5`
+  (tabela única antigo→novo: binários 6, subcomandos por binário, aninhados, valores de `criar`, atos humanos, flags 23
+  + booleanas, skills 23 + removidas 5 + por agente, templates, atalhos 27, arquivos, agentes, pastas da fase 2),
+  `scripts/harness/engine/nomes.py` (consulta; desconhecido → None; skill por agente só `[a-z0-9-]`),
+  `scripts/harness/tests/test_iter31_nomes.py` (25 testes). Nenhum `def` existente tocado (arquivos novos).
+- Ciclo 1 → revisor opus CHANGES_REQUESTED: BLOQUEANTE·REGRESSÃO·CONFIRMADO (reproduzido pelo tech-lead) — `senha` e
+  `conferir` fora de `atos_humanos` (auto.py:53 os recusa hoje; a 03 consultaria a tabela ⇒ recusa viraria permissão);
+  MENORes: teste de colisão incompleto, skill por agente aceitava `x/../y`. Ciclo 2 corrigiu os 3 e acrescentou as 7
+  flags da D-73 (`--titulo --resumo --verificacao --caminho-permitido --pedido --errado --certo`) e o teste de termo
+  técnico não traduzido.
+- Régua (tech-lead, cópia): test_iter31_nomes 25 OK em python3 3.13 e /usr/bin/python3 3.9; suíte harness (seleção do
+  e2e) — ver `local/tech-lead/iter31/02-TASK-TABELA-NOMES/regua-harness.txt`; privacidade 0; `oracle verify` intacto.
+- Revisão ciclo 2: instância opus NOVA, APPROVED (9 atos humanos = motor atual; 17 EN_FLAGS com par pt; desconhecido
+  nunca True); não escreveu (snapshot). MENORes: `emit/backups`/`emit/conflicts` sem destino na tabela (o mapa §6 diz
+  "+ subpastas" sem nome) → decidir na 09/12 (fase 2); alerta para a 03: o guard não pode liberar só porque
+  `ato_humano` deu False (binário não reconhecido = "não sei").
+- Para a 03: normalizar com `nomes.binario_en`, `subcomando_en`, `ato_humano`, `flag_en`; ajuda com `subcomandos_pt`;
+  aplicar a D-74 (segundo nível: transições, sessão, autonomia, flags secundárias) acrescentando à tabela; `auto.py`
+  /`python3 -m auto` não estão na tabela (o guard atual os reconhece por outro caminho).

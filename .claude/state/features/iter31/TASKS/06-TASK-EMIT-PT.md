@@ -7,8 +7,8 @@ grupo: G3
 agente: corretor (papel; executor real e model no Handoff)
 CA: CA-01, CA-02, CA-06, CA-07
 depends: 01-TASK-ORACULO (o oráculo congelado é a régua da correção)
-status: PENDENTE
-gate: PENDENTE
+status: DONE
+gate: PASS
 complexidade: normal
 
 ## Goal
@@ -133,3 +133,21 @@ cd campanhas/iter31/oraculo && CS_SKILL_DIR=../../.. python3 -m unittest test_it
 ```
 
 ## Handoff
+- Executores reais (instâncias distintas, general-purpose): ciclo 1 sonnet (61 turnos), ciclo 2 opus (20). Custo medido.
+- Arquivos (snapshot do tech-lead; 69 no ciclo 1 + 4 no ciclo 2, todos na lista; projeto vivo intocado): 5 templates
+  humanos apagados (`state/auto-approve|amend|resolve|stop|abort.md`, B-100), 25 templates renomeados pelo mapa,
+  `scripts/emit/platforms.py` (23 skills, 5 humanas fora, `allowed-tools` sem ato humano, orquestrador
+  `.claude/orquestrador.md`/`cs-orquestrador.mdc`, `seguir-roteiros-do-<agente>`, links Codex `$nome`, demais `/nome`),
+  `render.py`, `validate.py`, testes do emit (fixture com gate `revisor` e helper `para_en`; travas iter26/27 invertidas
+  para "0 flag en"; `test_iter31_emit.py` novo, 18 testes).
+- Ciclo 1 → revisor sonnet APPROVED com MENORes: textos com `find`/`close` antigos (mover-item-do-quadro,
+  fechar-historia). Ciclo 2: trava nova lendo a tabela única (subcomando antigo depois do binário ou entre crases, 4
+  plataformas, anti-vácuo > 50 regras, controle das exceções) — pegou e corrigiu 6 ocorrências (inclusive
+  `accept`/`new`/`session execute` no orquestrador → `aceitar`/`criar`/`sessao executar`).
+- Régua (tech-lead, cópia, `CS_DEV_SKILL_DIR=<cópia>`, 2 Pythons): emit 96 OK; oráculo TestCA01/02/06 14/15 (a falha
+  `test_ca06_mensagens_de_recusa_e_proximo_so_nomes_novos` depende do motor instalado — tasks 03/04); régua completa
+  `local/tech-lead/iter31/regua-fase1-a.txt`: 16 suítes OK, doctests 3 FAIL causadas pelo `cs-mem` da 05 + docs da 07
+  (não por esta task). Privacidade 0.
+- Débitos para outras tasks: `sessao executar` citado no orquestrador precisa existir no motor (03); travas iter26/27
+  ignoram `.mk` e a varredura de flag en nas fontes ficou só em `assets/templates` — a 04 (atalhos .mk) e a 07 (docs)
+  devem restaurar o escopo cheio; `skills-guide --check` diverge do MODO-DE-USO até a 07 regenerar.

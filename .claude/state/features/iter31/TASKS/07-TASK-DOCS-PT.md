@@ -7,7 +7,7 @@ grupo: G3
 agente: corretor (papel; executor real e model no Handoff)
 CA: CA-08
 depends: 06-TASK-EMIT-PT (a documentação cita os nomes que a 06 emite; o guia de skills é gerado dela)
-status: PENDENTE
+status: IN_PROGRESS
 gate: PENDENTE
 complexidade: normal
 

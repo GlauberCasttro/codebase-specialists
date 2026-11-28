@@ -10,7 +10,7 @@ Demanda: "frente português e harness organizado: B-100 + B-99 + B-98 (D-65, D-6
 - [x] **E3 — FEATURE.md (Bloco A)** · OK 2026-11-24T22:12:49-0300 · sha f4cb70a28234
 - [x] **E4 — Tasks (Bloco B)** · OK 2026-11-24T22:21:15-0300 · sha 372eddfabdbe
 - [x] **E5 — Abertura** · OK 2026-11-24T22:23:17-0300 · sha 0af28c5b525d
-- [ ] **Abertura** (ac.py init, INDEX, HISTORICO, WORKFLOW)
+- [x] **Abertura** (ac.py init, INDEX, HISTORICO, WORKFLOW) · 2026-11-26T21:42:34-0300
 
 ## Handoffs
 <!-- APPEND-ONLY: uma entrada por decisão; nunca reescrita -->
@@ -59,3 +59,8 @@ Demanda: "frente português e harness organizado: B-100 + B-99 + B-98 (D-65, D-6
 - Aprovação: "ok"
 - Sha: 0af28c5b525d9c7bff2b7b6c5654d49dcbb71d46fb8d457ce5f728108b1448b1
 - Próxima: abrir depois da iter30 → oráculo por agente separado
+
+### Abertura · 2026-11-26T21:42:34-0300
+- Campanha: campanhas/iter31
+- Tasks: 16 · primeira: 01-TASK-ORACULO
+- Próxima: oráculo pelo agente separado → oracle freeze → script-aprovacao.sh (founder)

@@ -7,8 +7,8 @@ grupo: G1
 agente: corretor (papel; executor real e model no Handoff)
 CA: CA-07
 depends: 03-TASK-MOTOR-PT (o instalador grava os binários e hooks do motor em português da 03)
-status: PENDENTE
-gate: PENDENTE
+status: IN_PROGRESS
+gate: FAIL
 complexidade: normal
 
 ## Goal
@@ -109,3 +109,19 @@ cd campanhas/iter31/oraculo && CS_SKILL_DIR=../../.. python3 -m unittest test_it
 ```
 
 ## Handoff
+- Executores reais (instâncias distintas, general-purpose): ciclo 1 sonnet (61 turnos), ciclo 2 opus (20). Custo medido.
+- Arquivos (snapshot do tech-lead; 23 + 2 no ciclo 2, todos na lista): `install.py` (6 binários pt; antigos e
+  `cs-guard.sh` removidos ao reinstalar via `_remove`, no plano e no dry-run; ENGINE_FILES + `nomes.py`, DATA_FILES +
+  `nomes.json5`; hook `cs-guarda.sh`, um conjunto no settings; 27 atalhos do make em pt, colisão → `cs-…`; elo
+  `.git/hooks/pre-commit` → `cs-pre-commit`), `replace.py` (HOOK_NAMES), `cli.py`, comentários de machines/routing,
+  templates/bin e `cs-guarda.sh`; testes (`test_iter31_instalador.py`, 22) e ajustes em test_swarm_dir/install_outside/
+  autonomy_install. Nenhum `def` removido.
+- Ciclo 1 → revisor opus CHANGES_REQUESTED: `make validar-estado` saía 2; `--no-settings` apagava `cs-guard.sh` que o
+  settings ainda chamava (guards desligados, fail-open); repontava elo `pre-commit` do usuário. Ciclo 2: atalho chama
+  `cs-estado validar --estrito --permitir-vazio`; com settings não migrado (inclusive `settings.local.json`) mantém o
+  hook antigo e AVISA (fail-closed: o wrapper antigo chama o mesmo guard; nenhum segundo conjunto ativo; o selftest
+  acusa o resíduo); só reponta elo que resolve para `<alvo>/.swarm/bin`. Todos os 27 atalhos rodados num alvo real.
+- Régua: test_iter31_instalador + swarm_dir + install_outside + autonomy_install 66 OK nos 2 Pythons; oráculo
+  TestCA03/07 OK nos 2 Pythons; régua completa em `local/tech-lead/iter31/regua-fase1-c.txt`. Privacidade 0.
+- Revisão final: opus NOVA APPROVED (instalação real pelo HEAD + reinstalação pela cópia em $TMPDIR; guards recusam
+  pelo wrapper mantido). Lacuna: `cli.py` não imprime `avisos` nativamente (sai pelo stderr do install).

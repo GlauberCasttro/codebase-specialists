@@ -7,8 +7,8 @@ grupo: G1
 agente: corretor (papel; executor real e model no Handoff)
 CA: CA-03, CA-04, CA-05, CA-06, CA-17
 depends: 02-TASK-TABELA-NOMES (as 5 pontes e o parser consultam a tabela que a 02 cria)
-status: PENDENTE
-gate: PENDENTE
+status: IN_PROGRESS
+gate: FAIL
 complexidade: normal
 
 ## Goal
@@ -100,6 +100,8 @@ IN: scripts/harness/engine e testes do harness. OUT: instalador (04), caminhos (
 - `scripts/harness/engine/nomes.py`
 - `scripts/harness/tests/test_iter31_nomes.py`
 - `scripts/harness/tests/test_iter31_guard_nomes.py`
+- `scripts/harness/tests/test_iter30_git.py` (acrescentado em 2026-11-27 por decisão do founder, D-75: a B-97 torna
+  `core.editor` perigoso; o teste da iter30 o tinha como chave livre — só acrescenta asserções)
 
 ## AC
 - TestCA03..TestCA06 (parte do motor) verdes; test_iter24_guard e test_iter30_git sem regressão.
@@ -113,3 +115,26 @@ cd campanhas/iter31/oraculo && CS_SKILL_DIR=../../.. python3 -m unittest test_it
 ```
 
 ## Handoff
+- Executores reais (instâncias distintas, general-purpose): ciclo 1 sonnet (134 turnos; interrompido por limite de uso
+  da API e retomado), ciclo 2 opus (22), ciclo 3 opus (39). Custo medido por `custo.py`.
+- Arquivos (snapshot do tech-lead; 40, todos na lista — `test_iter30_git.py` incluído por D-75): `nomes.json5`/`nomes.py`
+  (2º nível da D-74 e flags da memória na tabela única; `argv_en`), `hcore.py` (`localizar`: ajuda/uso/erro só pt, en
+  aceito, `dest` canônico; `rewrite_pt_flags` consulta a tabela), parsers de `state/auto/router/session` localizados,
+  `bashscan.py` (binário pelos dois nomes; B-97 na lista única `DANGER_KEY_RE`), `guard.py` (pontes por
+  `nomes.argv_en`, desconhecido nunca libera; B-103/CA-17 `_hardlink_problem`), `auto.py` (atos humanos nos dois nomes;
+  `--portao` alias oculto de `--gate`), `selftest.py` (`cs-guarda.sh`, `old_hook_residue`, pre-commit só
+  `cs-pre-commit`), mensagens em pt; testes ajustados + `test_iter31_guard_nomes.py` (12). Nenhum `def` removido
+  (comm HEAD × cópia vazio em 68 arquivos); `_generated_by` de dados intacto.
+- Ciclos: 1 → revisor opus CHANGES_REQUESTED: 9 métodos de teste renomeados (portão reprova `def` removido); `--portao`
+  perdido; mensagens antigas. 2 (no meio): `selftest.py:263` procurava `cs-guard.sh` (3 FAIL no harness depois da 04).
+  3 → nomes restaurados com docstring da inversão, `--portao` oculto, mensagens em pt (dois textos-marcador de guarda
+  mantidos como no HEAD).
+- Régua: oráculo TestCA03/04/05/06/17 OK nos 2 Pythons (com a 04); harness 621 testes nos 2 Pythons (executor);
+  régua completa do tech-lead em `local/tech-lead/iter31/regua-fase1-c.txt`. Privacidade 0.
+- Revisões: 1ª opus CHANGES_REQUESTED (sonda diferencial 72 comandos HEAD × cópia, 2 atores: nenhuma recusa virou
+  permissão); final opus NOVA APPROVED (achados reproduzidos; contagem de pontos de recusa igual HEAD × cópia).
+  MENORes: valor pt conflitante (`--objective X --objetivo Y`) descartado sem aviso (o HEAD avisava) → founder na QA;
+  flag repetida `--tarefa X --task Y` (guard lê a 1ª, parser a última; PRÉ-EXISTENTE) → candidato a BACKLOG.
+- Para a QA (founder): nomes do 2º nível escolhidos pelo executor (`triage→triar`, `--quick→--rapida`, `--out→--fora`,
+  `--after→--depois`, `--found-by→--achado-por`…); `cs-autonomo gastar` × `cs-estado autonomia gasto`; oráculos antigos
+  (iter10, iter28, m5…) falham com os nomes novos ⇒ mudanças oficiais na 08.
