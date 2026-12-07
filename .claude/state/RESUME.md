@@ -1,9 +1,9 @@
 <!-- resume-stamp
 FEATURES: —
 BRANCH: release/desenv-mac
-HEAD: 24fdea5
-PRODUTO: 4b9a40165a0a3927cf030d09fe245c350d78571b
-ESTADO: 79bd5dd33b34c6053152977b7638a58dfafa2edc
+HEAD: 307fb19
+PRODUTO: 74f0267c5e3747a8b312cf952f7b7825891cc317
+ESTADO: 38c947c60da4ef8f0c9488fffc5bb20a5333ad17
 GATE: —
 -->
 
@@ -20,30 +20,27 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado: nada em execução. A iter31 foi aceita pelo founder ("ok, aceito e pode adicionar ao backlog", D-87),
-  fechada e commitada (`24fdea5`, 0.19.0) e instalada nesta máquina a pedido dele (2026-12-07).
-- NÃO autorizado: `push`; publicar o pacote; abrir a próxima feature sem o founder escolher (iter32 = B-104 + B-106 é
-  só a ordem prevista); apagar as cópias `local/tech-lead/iter31/medicao-wt*` sem pedido; rodar script de aprovação ou
-  pedir a senha.
-- Aguardando decisão: o founder vai testar a 0.19.0 manualmente num init em outro projeto; achados voltam como
-  BACKLOG ou feature. Depois disso, escolher a próxima feature.
+- Autorizado: criar a feature iter33 (B-111: sondas `history` impossíveis quando `.swarm/` aparece no histórico do
+  alvo), correções A, B e C — founder 2026-12-07: "ok, abre a feature com A, B e C". E1–E4 aprovadas ("ok").
+- NÃO autorizado: abrir (E5) sem o "ok" do founder; mexer em `dist/` (inclusive desfazer o patch de terceiros em
+  `dist/codebase-specialists/scripts/probes/exam.py`) sem pedido; `push`; rodar script de aprovação ou pedir senha;
+  código de produto antes do oráculo congelado e aprovado.
+- Aguardando decisão: (1) "ok" da E5 (proposta em `features/iter33/propostas/E5.md`); (2) desfazer ou não o patch
+  em `dist/` (furo de isolamento: não cobre o layout legado `.swarm/probes`, `facts`, `team.json5`, `cards`).
 
 ## Onde paramos
-- **iter31 ENTREGUE** (0.19.0: harness gerado em português e organizado por zonas, com upgrade). 16/16 tasks,
-  QA ACCEPT, REVIEW APPROVED (F1–F4 pré-existentes → B-104, B-106, B-110). Portão final VERDE em 392 arquivos
-  (`local/portao-iter31/portao.out`). Commit `24fdea5`; `/install` conferido (0.19.0, origem 24fdea5).
-- Estado IDLE. Campanha iter29 ainda aparece ativa no carimbo (etapa decisao, 8/9) — legado a conferir.
+- Criação da iter33 na E5: E1–E4 aprovadas (FEATURE.md com 5 CAs, 6 tasks, G1 serial); E5 proposta, sem aprovação.
+- B-111 registrado no BACKLOG (P0). Estado IDLE (0/2 ativas).
 
 ## Próximos passos
-1. Esperar o resultado do teste manual do founder com a 0.19.0 (init em outro projeto).
-2. Founder escolhe a próxima feature (`/criar-feature`); candidata: iter32 = B-104 + B-106 (guard) + B-110.
-3. Conferir a campanha iter29 pendente: `python3 .claude/tools/ac/ac.py --work campanhas/iter29 status`.
+1. Founder diz "ok" à E5 ⇒ `python3 .claude/tools/feature.py criar aprovar iter33 --etapa E5 --sha b863ced36e3bcd34fe0dd138b1539266a8726e1f5ca85f7d9210d2c17b9af956 --palavra "<fala>" --produzido "plano de abertura" --proxima "oráculo por agente separado"` e `feature.py criar abrir iter33 --json`.
+2. Depois: DECISIONS (C pela lista do layout desta skill, F6/F7), BACKLOG B-111 "em feature iter33", oráculo 01 por
+   agente separado (/rh oraculista) → oracle freeze → `script-aprovacao.sh iter33`.
 
 ## Estado do ambiente
-- Fora dos commits: arquivos sujos de antes (alheios à feature) seguem intactos; nada descartado.
-- Cópia de QA `15-TASK-QA-FASE2/wt` removida (pedido do founder, 2026-12-07). Restam os worktrees
-  `local/tech-lead/iter31/medicao-wt` e `medicao-wt3` (detached em 520c8bb, com sujeira de medição).
-- `local/work/iter31/` (cópia de trabalho) e `local/portao-iter31/` continuam em disco.
+- Patch de TERCEIROS em `dist/codebase-specialists/scripts/probes/exam.py` (versão rápida da correção C, só nomes
+  de zona), ativo na skill instalada; intacto, fora do commit.
+- Rascunhos da criação em `local/criar-iter33/`. Worktrees `local/tech-lead/iter31/medicao-wt*` seguem em disco.
 
 ## Ponteiros
 - archive/iter31/iter31.md · LAST_DELIVERY.md · DECISIONS D-76..D-88 · BACKLOG B-104, B-106, B-110 ·
