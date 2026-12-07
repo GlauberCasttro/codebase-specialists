@@ -1,0 +1,187 @@
+// catálogo de migrações da skill — lido por `cs.py upgrade` (plano) e `cs.py upgrade --apply`; mantido à mão
+// Regra de manutenção: toda mudança na skill que afete repositórios já gerados sobe VERSION e ganha uma entrada
+// aqui (`to` = nova versão). scripts/doctests/tests/test_version_migrations.py reprova VERSION sem entrada.
+// Schema: {version, migrations: [{to, why, actions: [{kind, ...}]}]} — `to` estritamente crescente; a última = version.
+// kinds:
+//   harness        reinstala o motor/guards/wrappers (chama `cs.py harness install` com as plataformas do run)
+//   emit           reemite os artefatos por plataforma (chama `cs.py emit`)
+//   scan           refaz só as camadas pedidas: {kind: "scan", layers: ["L2"], no_exec?: true}
+//   facts-refresh  confere frescor (`cs.py facts check`) e refaz só se velho: {layers?: [...]} (default: todas)
+//   schema         conversor idempotente de team.json5/board: {script: "<caminho relativo à skill>"}
+//   cards | probes só quando a migração exige; SEMPRE avisam que haverá reexame: {argv?: [args do cs.py]}
+//   rename-dir     move a pasta gerada legada desta skill (.specialists/ → .swarm/) e reescreve os caminhos no
+//                  mecanismo (hooks, settings, Makefile, emitidos, .swarm/bin, .swarm/harness, .git/hooks/pre-commit);
+//                  dados/histórico (board, eventos, memória, ledgers append-only) vão intactos. from/to opcionais e
+//                  FIXOS: qualquer outra pasta é recusada (exit 2). .swarm/ já ocupada junto do legado → exit 3
+//   state-format   converte o estado de entidade `.json5` (chaves pt) em `.json` (chaves en, ordem de leitura) por UM
+//                  evento encadeado novo, chamando `cs-estado migrar state-format` do motor; só anexa a events.jsonl,
+//                  idempotente, recusa se o estado não valida antes; sem parâmetros
+//   mover-para-zonas  leva o layout antigo da .swarm/ para as zonas (motor/ projeto/ trabalho/ regeneracao/) pelo mapa
+//                  `pastas` de scripts/harness/engine/nomes.json5 (fonte única): bytes conferidos por sha, mecanismo antigo
+//                  (bin/, harness/) removido e reinstalado pelo `harness`, caminhos nos dados do emit e no config.json5
+//                  migrados; idempotente; sem parâmetros
+//   state-tree     converte o board plano legado (.swarm/state/board.json5) na árvore de pastas
+//                  (backlog/ state/ archive/ + .swarm/events.jsonl) chamando `cs-estado migrar state-tree` do motor;
+//                  idempotente, backup do board/events legados em .swarm/backups/; sem parâmetros
+// Nunca refeito num upgrade (salvo migração explícita): entrevista, roster aprovado, cartões aprovados,
+// memória de lições, board/eventos.
+{
+ version: "0.19.0",
+ migrations: [
+  {
+   to: "0.5.0",
+   why: "primeira versão versionada (estado atual): alvos legados sem skill_version recebem o motor do harness e os artefatos emitidos da versão atual, sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.6.0",
+   why: "a pasta gerada passa de .specialists/ para .swarm/ (SWARM-DIR-3): move o legado, reescreve os caminhos do mecanismo e reinstala harness e artefatos emitidos já apontando para .swarm/, sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "rename-dir", from: ".specialists", to: ".swarm"},
+    {kind: "harness"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.7.0",
+   why: "o estado do harness passa de board plano para árvore de pastas (backlog/ state/ archive/, campanha-iter10): reinstala o motor, migra o board legado com `cs-state migrate state-tree` (idempotente, com backup; histórico de eventos preservado byte a byte) e reemite os artefatos (skills de board/new/close/reopen/park/move), sem refazer entrevista, roster, cartões nem memória",
+   actions: [
+    {kind: "harness"},
+    {kind: "state-tree"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.8.0",
+   why: "modo autônomo (mandato M5): reinstala o motor, os guards, os wrappers (inclui `cs-auto` e o hook PreCompact que pausa o mandato) e reemite os artefatos (inclui as 9 skills `/auto-*`), sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.9.0",
+   why: "as skills geradas passam a ter nome em inglês (verbo-objeto): salvar-sessao→save-session, carregar-sessao→load-session, corrigir→correct, planejar-sprint→plan-sprint, new-epico→new-epic, close-epico→close-epic, em todas as plataformas onde já saíam; reinstala o motor e reemite os artefatos: a poda do emit apaga só as SKILL.md antigas que o manifesto gerou (com o marcador) e a pasta delas quando fica vazia; pasta do usuário fora do manifesto e arquivo humano dentro da pasta ficam; sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.10.0",
+   why: "correções de uso real (segunda cobaia .NET, campanha-iter18): o hash da árvore do verify ignora artefato ignorado pelo git (bin/obj) e a build de outra task não trava mais o accept; `cs-state reverify` sai de VERIFIED/REVIEWED quando a árvore mudou depois do verify e o accept foi recusado por tree_unchanged (reviews preservadas se files_changed iguais; se mudaram, nova review); allowed_paths igual ao território inteiro do agente (ou glob que o contém) é recusado no check/start/despacho com a dica de `cs-state amend <id> --field allowed_paths`, que passa a funcionar também em item da árvore ainda não iniciado; o pre-commit (`check-diff --staged`) barra o commit dos allowed_paths antes do accept; git check-ignore/ls-remote/count-objects contam como leitura no guard; o cartão do gate manda registrar o veredito com `cs-state review` (só leitura = não editar arquivos) e o orquestrador nunca dita o veredito ao gate (redespacha a revisão com o mesmo id .dN); reinstala o motor e reemite os artefatos, sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.10.1",
+   why: "correção de uso real (cobaia .NET, B-13): o pre-commit (`guard.py check-diff --staged`) barrava o resultado da própria ferramenta (motor em .swarm/harness/, artefatos emitidos fora de allowed_paths) e o commit do upgrade só passava com --no-verify; agora `harness install` e `emit` gravam um atestado (sha256 de cada arquivo que deixaram, fora da árvore versionada, em .git/, ancorado no harness-ledger) e o check-diff libera só esses caminhos enquanto o conteúdo staged tiver o sha atestado: edição ou remoção à mão continua barrada (a remoção é vista com o próprio nome, sem detecção de renomeação para o backup), arquivo que a ferramenta não escreveu continua barrado, estado continua passando pelo validate; emit num alvo com motor anterior ao atestado reinstala o harness; .swarm/harness/.gitignore ignora o __pycache__ do motor; reinstala o motor e reemite os artefatos (o emit registra o que escreveu), sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.11.0",
+   why: "o estado de entidade (épico, sprint, feature, story, task, carimbos de sessão, projeção e visões do motor) passa de .json5 para JSON padrão (.json): chaves em inglês numa ordem de leitura fixa (id, kind, type, title, agent, allowed_paths…), bytes determinísticos; o `cs-state amend` numa task já iniciada regrava o arquivo da task e o histórico do item no mesmo evento; `cs-state show <id>` imprime a task em Markdown (só leitura). Reinstala o motor, converte o estado existente por UM evento encadeado novo (`cs-state migrate state-format`, só anexa a events.jsonl, idempotente, recusa se o estado não valida antes) e reemite os artefatos. Ficam como estão: eventos, ledgers e logs JSONL, config JSON5 (team, run, config, machines, routing, migrations), memória do cs-mem e as chaves do mandato M5. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
+    {kind: "state-format"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.12.0",
+   why: "memória dos agentes que não esquece (campanha-iter21): cada agente do Claude Code ganha o caderno `.claude/agent-memory/<agente>/MEMORY.md` com um bloco gerado no topo (correções recebidas, armadilhas do território, quando pesquisar no cs-mem) e a área livre do agente abaixo; `cs-mem correct --fault brief|agent` separa o erro do brief (lição do lead) do erro do agente (lição e caderno), `--dry-run` mostra a lição formulada sem gravar, `--supersedes <id>` refina e `cs-mem retract <id> --reason` retrata; `cs-mem search` deixa rastro e a submissão declara `consultei:` nas handoff notes (ausente é sinalizado, consulta fora do rastro é recusada); o /correct emitido pergunta quem errou e confirma a lição antes de gravar. Reinstala o motor, reemite os artefatos e o upgrade regenera os cadernos a partir das lições existentes (ação do motor; `cs-mem notebook` faz o mesmo à mão), sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.12.1",
+   why: "o `cs-state show` da 0.11.0 era bloqueado pelo cs-guard do alvo como subcomando desconhecido (campanha-iter22): o guard corrigido libera o `show` para o agente principal e, por ser só leitura, também para o subagente; uma varredura impede que um subcomando do cs-state fique sem regra no guard. Reinstala o motor do harness no alvo (traz o guard corrigido), sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"}
+   ]
+  },
+  {
+   to: "0.12.2",
+   why: "hotfix de segurança do guard do harness gerado (campanha-iter24): fecha as portas confirmadas pela auditoria — harness chamado por caminho indireto (sh/bash script, python3 -m, -W/-X, cd .swarm/harness), hardlink de arquivo protegido, registros humanos (approvals.jsonl, team-approvals.jsonl, acceptance.json5, run.json5, team.json5) graváveis pelo agente, escritores com flag de saída (git --output, curl -o, wget -O, tar -C, unzip -d, dotnet -o), inline/stdin com flags combinadas e git que desliga proteção (core.hooksPath, --no-verify, push forçado ou com refspec protegido, branch -D, remote set-url/add, reflog expire). Reinstala o motor do harness no alvo (traz o guard corrigido), sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"}
+   ]
+  },
+  {
+   to: "0.13.0",
+   why: "itens presos e porta da memória (campanha-iter23): o motor passa a ter `cs-state drop <id> --reason` e `cs-state amend <id> --field <campo> --after <valor> --reason` para task não iniciada (a task presa por DoR incompleto sai por descarte ou emenda, sem editar JSON à mão), o DoR é conferido já na criação, uma sprint aberta por épico, e os textos emitidos orientam o caminho. Reinstala o motor e reemite os artefatos. O upgrade NÃO descarta nem altera nenhum item: o plano e o relatório do apply LISTAM as tasks/sprints não iniciadas que não passam no DoR novo, cada uma com o comando `cs-state drop|amend <id>`. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.13.1",
+   why: "status no item (campanha-iter25): cada item do estado (épico, sprint, feature, story, task; backlog, state e archive) passa a gravar no próprio arquivo o `status` canônico derivado do ciclo de vida (TODO, BACKLOG, ACTIVE, DONE, DROPPED e o par M2 `<STATUS>/<DELEG>`), para que ler um item diga em que pé ele está sem consultar a árvore; a exibição segue em português. Reinstala o motor e regrava os itens existentes com `status` (`cs-state migrate item-status`: só regrava o arquivo cujo texto difere, não anexa evento, não muda outro campo, idempotente); o plano e o relatório do apply dizem quantos itens mudam. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
+    {kind: "item-status"}
+   ]
+  },
+  {
+   to: "0.14.0",
+   why: "CLI em inglês e rastro por tentativa (campanha-iter26): as flags em português da CLI do estado (`--tipo`, `--como`, `--quero`, `--para`, `--motivo`, `--reproducao`, `new epico`) passam a ser aliases depreciados com aviso, e os textos emitidos citam só `--type`, `--as-a`, `--i-want`, `--so-that`, `--reason`, `--failing-test` e `new epic`; o épico novo grava `kind: epic` (`epico` segue lido); `repro_steps` fica separado de `failing_test`; cada rejeição e cada gate gravam histórico por tentativa (`rejections`, `gate_history`); os tokens por despacho vão em `delegation.usage` (NOT_RUN ou ERROR quando não medidos); o `verify` não acusa caderno regravado pelo próprio harness; a saída do `close` orienta `git add .swarm` e o orquestrador emitido, `git add -A .swarm`. Reinstala o motor e reemite os artefatos em inglês. Campos mortos de itens antigos são tolerados sem migração: nenhum item é regravado. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.15.0",
+   why: "CLI e motor inteiros em inglês (campanha-iter27): as flags em português da CLI do estado viram aliases depreciados com aviso e os textos emitidos citam só os nomes em inglês (`--type`, `--as-a`, `--i-want`, `--so-that`, `--reason`, `--failing-test`, `new epic`); o motor guarda o `kind` do épico em `epic` e `--include-emitted` substitui `--allow-outside`. Reinstala o motor, regrava os itens existentes com o `kind` normalizado (`cs-state migrate item-status`: só regrava o arquivo cujo texto difere, não anexa evento, idempotente) e reemite os artefatos em inglês. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
+    {kind: "item-status"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.16.0",
+   why: "status da story pelo rollup e plan de story sem beco (campanha-iter28): a story composta passa a gravar TODO enquanto nenhuma task foi iniciada ou fechada e ACTIVE quando alguma foi (feature, sprint e épico seguem ACTIVE); `next` sugere `close` de story, feature, sprint e épico prontos; o plan de story aponta `move <FEA> --to <SPR>` e `start <FEA>`; `new story --type US` traz o DoR da história; os comandos de nível do board plano recusam num alvo em árvore e apontam o da árvore; `machines.json5` declara `tree_transitions`. Reinstala o motor, regrava os itens cujo `status` difere pela regra nova (`cs-state migrate item-status`: só regrava o arquivo cujo texto difere, não anexa evento, idempotente) e reemite os artefatos com os textos novos. `.swarm/events.jsonl` não é reescrito. Rode o upgrade antes de `validate --strict`: com o motor novo, uma story composta gravada ACTIVE sem task iniciada aparece como status divergente até o `item-status` rodar. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
+    {kind: "item-status"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.17.0",
+   why: "sessão na árvore, runner .NET e textos emitidos (campanha-iter29): o carimbo e o `load` da sessão passam a trazer did/next/blocked/decision da árvore, o `--commit` leva só o carimbo e o checkpoint do M5 grava na árvore; o `cs-mem` recusa lição e promoção ilegíveis e o consolidate/backfill leem a árvore; a resolução de teste pela stack usa `dotnet test --filter FullyQualifiedName~<id>` em alvo .NET (id pontilhado), pede `cmd:` no DoR quando ambígua e não trata teste que não executou como vermelho; `new-story`, `new-task` e `session-save` emitem os formatos novos. Reinstala o motor e reemite os artefatos com os textos novos. O `config.json5` do alvo não muda: a stack é lida do alvo pelo motor. Nenhum arquivo de item muda; `.swarm/events.jsonl` e os arquivos de lições não são reescritos. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"},
+    {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.18.0",
+   why: "hotfix do guard do harness gerado (campanha-iter30): o guard passa a recusar, para qualquer ator, as chaves de config do git que desligam os hooks ou reapontam o remoto (`core.hooksPath`, `remote.*.url`, `remote.*.pushurl`, sem caixa) por todas as portas (`git -c`, `git --config-env`, `GIT_CONFIG_COUNT/KEY_n/VALUE_n` por prefixo, `env`, `export`, `declare/typeset -x`, `set -a` ou atribuição seguida de `export`) e recusa sempre `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` e `GIT_CONFIG`, com uma lista única de chaves; opções com valor de wrappers (`env -u NOME`, `nice -n`, `timeout -s`, `sudo -u`) não escondem mais o programa; comandos dentro de `if/then/do/!`, `{ ... }`, `coproc` e corpo de função passam a ser analisados; a escrita legítima num projeto cujo caminho passa por symlink (macOS `/var`, `/tmp`, pasta linkada) deixa de ser recusada como escrita fora do projeto, e a escrita para fora segue recusada. Não cobre chaves de config que executam comando (`core.fsmonitor`, `core.pager`, `alias.*`, `filter.*`), `include.path`, `url.*.insteadOf` nem `HOME=`/`XDG_CONFIG_HOME=` antes do git: ficam para a próxima versão. Reinstala o motor (o guard corrigido); `.swarm/events.jsonl` não é reescrito. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"}
+   ]
+  },
+  {
+   to: "0.19.0",
+   why: "nomes em português e pastas em zonas (campanha-iter31): os binários, subcomandos, flags, skills, atalhos do make e arquivos emitidos passam a ter nome em português (`cs-estado`, `cs-memoria`, `cs-sessao`, `cs-rota`, `cs-autonomo`, `cs-pre-commit`, `/salvar-sessao`, `.claude/orquestrador.md`) e a pasta gerada passa a ter cinco zonas: `.swarm/motor/` (harness, comandos, atalhos.mk), `.swarm/projeto/` (fatos, conhecimento, contexto, aprovações, time.json5, execucao.json5), `.swarm/trabalho/` (estado, backlog, arquivo, eventos.jsonl, memória, sessão, temporário, cópias), `.swarm/regeneracao/` (inventário, grafo, manifesto do emit, roteiros, sondas, painel, etapas) e `.swarm/fonte/`, mais `.swarm/LEIA-ME.md` e `.swarm/docs/brief-schema.json5`. O `mover-para-zonas` move os dados pelo mapa único `pastas` de `nomes.json5` (rename; sha conferido antes e depois), remove o mecanismo antigo (`bin/`, `harness/`), migra os caminhos nos dados do emit e as listas do `config.json5` (os caminhos antigos ficam: fail-closed) e troca `reviewer.*` por `revisor.*`; o `harness` reinstala o motor nas zonas e o `emit` reemite os artefatos com os nomes novos (o manifesto poda os antigos). O `Makefile` da raiz deixa de ser escrito por padrão (opt-in: `harness install --makefile`). Dados gravados não mudam de formato: chaves JSON, `status`, tipos e ids de zona (`backlog`, `state`, `archive`) e de guarda ficam como estavam; `eventos.jsonl` não é reescrito e a cadeia segue válida. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "mover-para-zonas"},
+    {kind: "harness"},
+    {kind: "emit"}
+   ]
+  }
+ ]
+}

@@ -1,0 +1,302 @@
+// machines.json5 — FONTE ÚNICA das máquinas de estado do harness (ARCHITECTURE §8-quinquies/§8-septies). Lido por engine/hcore/validate; gerado à mão só na skill.
+{
+  version: 1,
+  verdict_enum: ["PASS", "FAIL", "NEEDS_SPECIALIST"],
+  abstain_kinds: ["spec_ambiguous", "test_suspect", "out_of_territory", "other"],
+  story_types: ["us", "bug", "fix"],
+  severities: ["critical", "high", "medium", "low"],
+  limits: {max_retries: 2, max_attempts: 3},
+  // lane = faixa de interação (fonte única): consulta (cs-estado perguntar) | avulsa (cs-estado adicionar tarefa --rapida) | completo.
+  classes: {
+    pergunta: {why: "nenhuma escrita", lane: "consulta", max_tasks: 0, review_required: false, min_gate_reviews: 0},
+    trivial: {why: "<=1 arquivo, diff numa frase, sem invariante tocado", lane: "avulsa", max_tasks: 1, single_literal_file: true,
+              no_invariants: true, review_required: false, min_gate_reviews: 0},
+    pequena: {why: "<=1 território, critérios claros", lane: "avulsa", max_dev_agents: 1, review_required: true, min_gate_reviews: 1},
+    feature: {why: ">1 território ou critério a definir", lane: "completo", review_required: true, min_gate_reviews: 1,
+              require_kinds_before_dev: ["product"], final_review: true},
+    risco: {why: "toca invariante/área congelada/segurança", lane: "completo", review_required: true, min_gate_reviews: 2,
+            require_kinds_before_dev: ["product"], final_review: true, user_confirmation: true},
+  },
+  machines: {
+    // M1 — sessão do orquestrador (uma por pedido do usuário)
+    session: {
+      field: "state",
+      states: ["IDLE", "TRIAGE", "PLANNING", "EXECUTING", "VERIFYING", "REPORTING"],
+      initial: "TRIAGE",
+      transitions: {
+        triage: {from: ["TRIAGE", "PLANNING", "EXECUTING"], to: "=", guards: ["class_valid", "why_present"]},
+        confirm: {from: ["TRIAGE", "PLANNING"], to: "=", guards: ["note_present"]},
+        answer: {from: ["TRIAGE"], to: "REPORTING", guards: ["class_is_question"]},
+        plan: {from: ["TRIAGE"], to: "PLANNING", guards: ["class_set", "class_not_question"]},
+        execute: {from: ["PLANNING"], to: "EXECUTING", guards: ["plan_recorded", "plan_fits_class", "waves_disjoint", "risk_confirmed"]},
+        replan: {from: ["EXECUTING", "VERIFYING"], to: "PLANNING", guards: []},
+        verify: {from: ["EXECUTING"], to: "VERIFYING", guards: ["no_delegation_in_flight", "all_tasks_closed"]},
+        review: {from: ["VERIFYING"], to: "=", guards: ["reviewer_is_gate", "verdict_valid", "findings_present"]},
+        report: {from: ["VERIFYING"], to: "REPORTING", guards: ["pipeline_satisfied"]},
+        close: {from: ["REPORTING"], to: "IDLE", guards: []},
+      },
+    },
+    // M2 — delegação (uma por despacho); dirige M3 via drives_task
+    delegation: {
+      field: "state",
+      states: ["PLANNED", "BRIEFED", "DISPATCHED", "RETURNED", "VERIFIED", "REVIEWED", "ACCEPTED", "REJECTED",
+               "ABSTAINED", "ESCALATED", "REROUTED", "DROPPED"],
+      initial: "PLANNED",
+      // ESCALATED/ABSTAINED esperam a DECISÃO HUMANA: não são terminais. Saídas: retomar (retry → BRIEFED, sem consumir
+      // tentativa), trocar de agente (reroute → REROUTED) ou descartar (drop → DROPPED).
+      terminal: ["ACCEPTED", "REROUTED", "DROPPED"],
+      awaiting_human: ["ESCALATED", "ABSTAINED"],
+      in_flight: ["DISPATCHED"],
+      transitions: {
+        ready: {from: ["PLANNED"], to: "BRIEFED", guards: ["brief_valid"]},
+        dispatch: {from: ["BRIEFED"], to: "DISPATCHED",
+                   guards: ["session_executing", "deps_accepted", "one_in_flight_per_agent", "no_parallel_collision",
+                            "class_dispatch_order", "budget_available", "model_declared"]},
+        submit: {from: ["DISPATCHED"], to: "RETURNED", guards: ["submission_complete", "files_in_allowed_paths"]},
+        "return": {from: ["DISPATCHED"], to: "REJECTED", guards: [], note: "retorno sem submission = protocol_failure"},
+        verify: {from: ["RETURNED"], to: "VERIFIED", on_guard_fail: "REJECTED",
+                 guards: ["command_exit_zero", "ac_tests_green", "diff_within_allowed_paths", "lessons_check_pass"]},
+        review: {from: ["VERIFIED", "REVIEWED"], to: "REVIEWED",
+                 guards: ["reviewer_is_gate", "reviewer_not_author", "verdict_valid", "findings_present"]},
+        accept: {from: ["VERIFIED", "REVIEWED"], to: "ACCEPTED", guards: ["verify_pass", "tree_unchanged", "reviews_satisfy_class"]},
+        reject: {from: ["RETURNED", "VERIFIED", "REVIEWED"], to: "REJECTED", guards: ["reason_present"]},
+        // de ESCALATED/ABSTAINED a retomada é decisão humana: retries_left não se aplica e os achados têm de ser a decisão
+        // (--findings ou --decision) — não vale o reject_reason antigo.
+        retry: {from: ["REJECTED", "ESCALATED", "ABSTAINED"], to: "BRIEFED", guards: ["retries_left", "findings_attached", "brief_valid"]},
+        escalate: {from: ["PLANNED", "BRIEFED", "DISPATCHED", "RETURNED", "VERIFIED", "REVIEWED", "REJECTED"], to: "ESCALATED",
+                   guards: ["reason_present"]},
+        reroute: {from: ["REJECTED", "PLANNED", "BRIEFED", "ESCALATED", "ABSTAINED"], to: "REROUTED",
+                  guards: ["reason_present", "new_agent_valid"]},
+        drop: {from: ["ESCALATED", "ABSTAINED", "REJECTED"], to: "DROPPED", guards: ["reason_present"],
+               note: "descarta a task por decisão humana (task DROPPED, fechada)"},
+        // verify que falhou por AMBIENTE (ferramenta/módulo ausente; engine/envfail.py): verificar de novo depois de
+        // consertar o ambiente (não consome tentativa) ou exceção com portão HUMANO (--by humano, --evidence) — nunca
+        // para falha de teste/asserção; review por gate continua obrigatória depois.
+        // De VERIFIED/REVIEWED (iter18): só quando a árvore mudou desde o verify (tree_unchanged falharia); reviews da
+        // tentativa valem se o conteúdo dos files_changed é o mesmo do verify, senão são invalidadas.
+        reverify: {from: ["REJECTED", "ESCALATED", "VERIFIED", "REVIEWED"], to: "RETURNED", guards: ["reverify_allowed"]},
+        waive_verify: {from: ["REJECTED", "ESCALATED"], to: "VERIFIED",
+                       guards: ["reason_present", "evidence_present", "waiver_by_human", "verify_failed_by_environment",
+                                "tree_unchanged"]},
+        abstain: {from: ["BRIEFED", "DISPATCHED", "RETURNED"], to: "ABSTAINED", guards: ["reason_present", "abstain_kind_valid"]},
+      },
+      drives_task: {
+        PLANNED: "DRAFT", BRIEFED: "READY", DISPATCHED: "IN_PROGRESS", RETURNED: "SUBMITTED", VERIFIED: "VERIFYING",
+        REVIEWED: "VERIFYING", ACCEPTED: "ACCEPTED", REJECTED: "REJECTED", ABSTAINED: "DRAFT", ESCALATED: "BLOCKED",
+        REROUTED: "DRAFT", DROPPED: "DROPPED",
+      },
+    },
+    // M3 — task (registro durável; muda só via M2 ou bloqueio automático por tentativas)
+    task: {
+      field: "status",
+      states: ["DRAFT", "READY", "IN_PROGRESS", "SUBMITTED", "VERIFYING", "ACCEPTED", "REJECTED", "BLOCKED", "DROPPED"],
+      terminal: ["ACCEPTED", "DROPPED"],
+      initial: "DRAFT",
+      pairs: [
+        ["DRAFT", "READY"], ["READY", "IN_PROGRESS"], ["IN_PROGRESS", "SUBMITTED"], ["SUBMITTED", "VERIFYING"],
+        ["VERIFYING", "VERIFYING"], ["VERIFYING", "ACCEPTED"], ["SUBMITTED", "REJECTED"], ["VERIFYING", "REJECTED"],
+        ["IN_PROGRESS", "REJECTED"], ["REJECTED", "READY"], ["REJECTED", "BLOCKED"], ["BLOCKED", "DRAFT"],
+        ["REJECTED", "DRAFT"], ["READY", "DRAFT"], ["IN_PROGRESS", "DRAFT"], ["SUBMITTED", "DRAFT"], ["DRAFT", "DRAFT"],
+        ["DRAFT", "BLOCKED"], ["READY", "BLOCKED"], ["IN_PROGRESS", "BLOCKED"], ["SUBMITTED", "BLOCKED"],
+        ["VERIFYING", "BLOCKED"], ["BLOCKED", "BLOCKED"],
+        // saídas do bloqueio por decisão humana (retry de ESCALATED) e descarte (drop)
+        ["BLOCKED", "READY"], ["BLOCKED", "DROPPED"], ["DRAFT", "DROPPED"], ["REJECTED", "DROPPED"],
+        // reverify (→ SUBMITTED) e waive_verify (→ VERIFYING) de delegação REJECTED/ESCALATED; reverify de
+        // VERIFIED/REVIEWED com a árvore mudada (→ SUBMITTED)
+        ["REJECTED", "SUBMITTED"], ["BLOCKED", "SUBMITTED"], ["REJECTED", "VERIFYING"], ["BLOCKED", "VERIFYING"],
+        ["VERIFYING", "SUBMITTED"],
+      ],
+    },
+    // M4 — consulta (faixa `pergunta`): delegação SÓ LEITURA e descartável; sem task, sem story, sem review.
+    // Criada já BRIEFED por `cs-estado perguntar`; o guard (pre-agent) a despacha; SubagentStop a fecha (ANSWERED).
+    consult: {
+      field: "state",
+      states: ["BRIEFED", "DISPATCHED", "ANSWERED", "CANCELLED"],
+      initial: "BRIEFED",
+      terminal: ["ANSWERED", "CANCELLED"],
+      transitions: {
+        dispatch: {from: ["BRIEFED"], to: "DISPATCHED", guards: ["consult_agent_free", "consult_model_declared"]},
+        answer: {from: ["DISPATCHED"], to: "ANSWERED", guards: []},
+        cancel: {from: ["BRIEFED", "DISPATCHED"], to: "CANCELLED", guards: ["reason_present"]},
+      },
+    },
+    // Processo (§8-septies)
+    epic: {
+      field: "state",
+      states: ["PROPOSED", "ACTIVE", "DONE", "DROPPED"],
+      initial: "PROPOSED",
+      terminal: ["DONE", "DROPPED"],
+      transitions: {
+        activate: {from: ["PROPOSED"], to: "ACTIVE", guards: ["epic_dor"]},
+        done: {from: ["ACTIVE"], to: "DONE", guards: ["epic_dod"]},
+        drop: {from: ["PROPOSED", "ACTIVE"], to: "DROPPED", guards: ["reason_present"]},
+      },
+    },
+    feature: {
+      field: "state",
+      states: ["BACKLOG", "READY", "IN_PROGRESS", "DONE", "DROPPED"],
+      initial: "BACKLOG",
+      terminal: ["DONE", "DROPPED"],
+      transitions: {
+        ready: {from: ["BACKLOG"], to: "READY", guards: ["feature_dor"]},
+        start: {from: ["READY"], to: "IN_PROGRESS", guards: ["parent_epic_active"]},
+        done: {from: ["IN_PROGRESS"], to: "DONE", guards: ["feature_dod"]},
+        drop: {from: ["BACKLOG", "READY", "IN_PROGRESS"], to: "DROPPED", guards: ["reason_present"]},
+      },
+    },
+    sprint: {
+      field: "state",
+      states: ["PLANNED", "ACTIVE", "REVIEW", "CLOSED"],
+      initial: "PLANNED",
+      terminal: ["CLOSED"],
+      transitions: {
+        plan: {from: ["PLANNED"], to: "=", guards: ["stories_have_dor"]},
+        start: {from: ["PLANNED"], to: "ACTIVE", guards: ["sprint_dor"]},
+        review: {from: ["ACTIVE"], to: "REVIEW", guards: []},
+        close: {from: ["REVIEW"], to: "CLOSED", guards: ["sprint_review_recorded"]},
+      },
+    },
+    story: {
+      field: "state",
+      states: ["BACKLOG", "READY", "IN_PROGRESS", "IN_REVIEW", "DONE", "REJECTED"],
+      initial: "BACKLOG",
+      terminal: ["DONE"],
+      transitions: {
+        ready: {from: ["BACKLOG"], to: "READY", guards: ["story_dor"]},
+        start: {from: ["READY"], to: "IN_PROGRESS", guards: []},
+        review: {from: ["IN_PROGRESS"], to: "IN_REVIEW", guards: ["story_tasks_accepted"]},
+        done: {from: ["IN_REVIEW"], to: "DONE", guards: ["story_dod"]},
+        reject: {from: ["IN_PROGRESS", "IN_REVIEW"], to: "REJECTED", guards: ["reason_present"]},
+        requeue: {from: ["REJECTED", "READY", "IN_PROGRESS", "IN_REVIEW"], to: "BACKLOG", guards: ["reason_present"]},
+      },
+    },
+    // M5 — mandato (modo autônomo, desenho do modo autônomo §5; piloto `cs-autonomo`, engine/auto.py). Tudo que é mecânico é do
+    // motor (`cs-autonomo avancar`: ondas, verify, accept, close, integração, orçamento, parada, escalada, retomada); o modelo
+    // só executa nós de julgamento (PLAN/REPLAN, DISPATCH, REVIEW, REFLECT, FINAL_REVIEW). Portões HUMANOS (approve,
+    // amend, abort, resolve_*, stop → wrap_up) exigem --by <humano> e o guard bloqueia o modelo de rodá-los.
+    // to "=" = mesmo estado; to "^" = volta ao estado de onde veio (gravado em `anterior` ao entrar em PAUSED /
+    // AWAITING_HUMAN). AWAITING_HUMAN e PAUSED NUNCA são terminais. `propose` é transição de CRIAÇÃO (from: []).
+    mandato: {
+      field: "state",
+      states: ["PROPOSED", "CHARTERED", "PLANNING", "RUNNING", "INTEGRATING", "REPLANNING", "AWAITING_HUMAN", "PAUSED",
+               "WRAPPING_UP", "DONE", "HANDED_BACK", "ABORTED"],
+      initial: "PROPOSED",
+      terminal: ["DONE", "HANDED_BACK", "ABORTED"],
+      awaiting_human: ["AWAITING_HUMAN"],
+      transitions: {
+        propose: {from: [], to: "PROPOSED",
+                  guards: ["target_exists", "class_allowed", "spec_present", "acceptance_executable", "acceptance_red",
+                           "no_open_mandate", "not_trivial"]},
+        approve: {from: ["PROPOSED"], to: "CHARTERED", guards: ["by_human", "acceptance_red"]},
+        amend: {from: ["PROPOSED", "AWAITING_HUMAN"], to: "PROPOSED", guards: ["by_human", "reason_present"]},
+        abort: {from: ["PROPOSED", "AWAITING_HUMAN"], to: "ABORTED", guards: ["by_human", "reason_present"]},
+        plan: {from: ["CHARTERED"], to: "PLANNING", guards: []},
+        plan_accept: {from: ["PLANNING"], to: "RUNNING",
+                      guards: ["not_trivial", "dag_acyclic", "dag_covers_acceptance", "nodes_in_territory",
+                               "nodes_fit_horizon", "plan_within_budget", "waves_computed", "lessons_consulted"]},
+        tick: {from: ["RUNNING"], to: "=", guards: []},
+        wave_closed: {from: ["RUNNING"], to: "INTEGRATING", guards: ["no_delegation_in_flight"]},
+        integrate_ok: {from: ["INTEGRATING"], to: "RUNNING", guards: ["regression_green", "pending_nodes"]},
+        integrate_replan: {from: ["INTEGRATING"], to: "REPLANNING", guards: ["replan_trigger", "replans_left"]},
+        integrate_done: {from: ["INTEGRATING"], to: "DONE", guards: ["acceptance_all_green", "final_review_pass"]},
+        next_feature: {from: ["INTEGRATING"], to: "PLANNING",
+                       guards: ["acceptance_all_green", "final_review_pass", "next_feature_queued"]},
+        replan_accept: {from: ["REPLANNING"], to: "RUNNING",
+                        guards: ["replan_cites_evidence", "accepted_nodes_untouched", "dag_acyclic", "dag_covers_acceptance",
+                                 "nodes_in_territory", "nodes_fit_horizon", "plan_within_budget", "waves_computed",
+                                 "plan_diff_recorded"]},
+        escalate: {from: ["PLANNING", "RUNNING", "INTEGRATING", "REPLANNING"], to: "AWAITING_HUMAN",
+                   guards: ["escalation_condition", "package_recorded"]},
+        resolve_resume: {from: ["AWAITING_HUMAN"], to: "^", guards: ["by_human", "choice_in_package", "decision_present"]},
+        resolve_reroute: {from: ["AWAITING_HUMAN"], to: "^",
+                          guards: ["by_human", "choice_in_package", "decision_present", "new_agent_valid"]},
+        resolve_drop: {from: ["AWAITING_HUMAN"], to: "^", guards: ["by_human", "choice_in_package", "decision_present"]},
+        pause: {from: ["PLANNING", "RUNNING", "INTEGRATING", "REPLANNING"], to: "PAUSED", guards: ["in_flight_marked"]},
+        resume: {from: ["PAUSED"], to: "^", guards: ["stamp_matches"]},
+        wrap_up: {from: ["PLANNING", "RUNNING", "INTEGRATING", "REPLANNING", "AWAITING_HUMAN", "PAUSED"], to: "WRAPPING_UP",
+                  guards: ["wrap_trigger"]},
+        hand_back: {from: ["WRAPPING_UP"], to: "HANDED_BACK",
+                    guards: ["no_delegation_in_flight", "report_generated", "open_items_returned"]},
+      },
+      escalation_conditions: ["acceptance_changed", "frozen_write", "risk_gate", "replans_exhausted", "material_ambiguity"],
+      wrap_triggers: ["budget_soft", "budget_hard", "no_progress", "stop_humano", "criterios_orfaos", "encerrar"],
+      resolve_choices: ["retomar", "trocar-agente", "emendar", "descartar-ramo", "encerrar", "abortar"],
+      budget_soft_ratio: 0.8,
+      active_gap_cap_min: 10,
+    },
+  },
+  // Transições da ÁRVORE (cs-estado iniciar|fechar|pausar|descartar|reabrir|mover|planejar × epic|sprint|feature|story|task), declaradas
+  // aqui e conferidas por scripts/harness/tests/test_iter28_transicoes.py (cobertura nos dois sentidos, por sonda).
+  // A tabela DECLARA; as guardas seguem no código (engine/tree.py): `guards` são NOMES estáveis, cada um mapeado no teste
+  // a um marcador do tree.py (função ou texto da recusa). Zonas: backlog | state | archive. `to`: uma zona, "=" (a mesma
+  // de origem), "origin" (a zona de onde o item foi fechado) ou "parent" (a zona do destino: --to / --sprint).
+  // `refused` = par que o motor recusa por desenho. `drop × feature` é `cs-estado feature descartar --id ... --motivo ...`.
+  tree_transitions: {
+    start: {
+      epic: {from: ["backlog"], to: "state", guards: ["only_from_backlog", "epic_objective_dor"]},
+      sprint: {from: ["backlog"], to: "state", guards: ["only_from_backlog", "sprint_goal_dor", "parent_epic_in_state", "one_open_sprint_per_epic"]},
+      feature: {from: ["backlog"], to: "state", guards: ["only_from_backlog", "one_feature_active", "feature_has_sprint", "sprint_in_state", "feature_dor"]},
+      story: {refused: "story composta não inicia sozinha: inicia-se cada task"},
+      task: {from: ["state"], to: "=", guards: ["task_not_closed", "task_planned_first", "task_not_started_in_m2", "task_dor", "dag_collision"]},
+    },
+    close: {
+      epic: {from: ["backlog", "state"], to: "archive", guards: ["not_already_closed", "return_needs_reason", "no_open_sprints_under_epic"]},
+      sprint: {from: ["backlog", "state"], to: "archive", guards: ["not_already_closed", "return_needs_reason", "no_open_items_under_sprint"]},
+      feature: {from: ["backlog", "state"], to: "archive", guards: ["not_already_closed", "return_needs_reason", "no_open_items_under_feature", "acceptance_green"]},
+      story: {from: ["backlog", "state"], to: "archive", guards: ["not_already_closed", "return_needs_reason", "no_open_tasks_under_story"]},
+      task: {from: ["state"], to: "archive", guards: ["not_already_closed", "return_needs_reason", "m2_accepted_or_dropped", "fix_test_green", "chore_verify_green"]},
+    },
+    park: {
+      epic: {refused: "só feature estaciona"},
+      sprint: {refused: "só feature estaciona"},
+      feature: {from: ["state"], to: "backlog", guards: ["feature_in_state", "no_task_in_progress"]},
+      story: {refused: "só feature estaciona"},
+      task: {refused: "só feature estaciona"},
+    },
+    drop: {
+      epic: {refused: "épico não se descarta: feche-o"},
+      sprint: {from: ["backlog"], to: "archive", guards: ["reason_required", "not_already_closed", "sprint_never_started", "no_open_items_under_sprint_drop"]},
+      feature: {from: ["backlog", "state"], to: "archive", guards: ["not_already_closed", "no_task_in_progress_drop"]},
+      story: {refused: "story não se descarta: descarte as tasks e feche a story"},
+      task: {from: ["backlog", "state"], to: "archive", guards: ["reason_required", "not_already_closed", "task_never_started_in_m2"]},
+    },
+    reopen: {
+      epic: {from: ["archive"], to: "origin", guards: ["only_from_archive"]},
+      sprint: {from: ["archive"], to: "origin", guards: ["only_from_archive", "parent_not_closed"]},
+      feature: {from: ["archive"], to: "origin", guards: ["only_from_archive", "parent_not_closed"]},
+      story: {from: ["archive"], to: "origin", guards: ["only_from_archive", "parent_not_closed"]},
+      task: {from: ["archive"], to: "origin", guards: ["only_from_archive", "parent_not_closed"]},
+    },
+    move: {
+      epic: {refused: "épico é a raiz da árvore"},
+      sprint: {from: ["backlog", "state"], to: "=", guards: ["not_closed_move", "standalone_only_task", "move_target_given", "move_target_not_closed", "sprint_goes_in_epic", "one_open_sprint_per_epic", "epic_in_state_for_running_sprint"]},
+      feature: {from: ["backlog", "state"], to: "=", guards: ["not_closed_move", "standalone_only_task", "move_target_given", "move_target_not_closed", "feature_goes_in_sprint", "no_task_in_progress_move", "sprint_in_state_for_running_feature"]},
+      story: {from: ["backlog", "state"], to: "parent", guards: ["not_closed_move", "standalone_only_task", "move_target_given", "move_target_not_closed", "story_goes_in_feature", "no_task_in_progress_move"]},
+      // `move <task> --standalone` (sem --to) é a variante que vai para state/tasks: `to` do par é "parent" (o caso --to);
+      // a variante fica em `variants` (chave extra, tolerada pelo formato mínimo; conferida por sonda no teste da 06).
+      task: {from: ["backlog", "state"], to: "parent", guards: ["not_closed_move", "move_target_given", "move_target_not_closed", "task_goes_in_feature_sprint_or_story", "task_not_in_progress"],
+             variants: {standalone: {flag: "--standalone", from: ["backlog", "state"], to: "state", guards: ["not_closed_move", "task_not_in_progress"]}}},
+    },
+    plan: {
+      epic: {refused: "plan vale para task e story"},
+      sprint: {refused: "plan vale para task e story"},
+      feature: {refused: "plan vale para task e story"},
+      story: {from: ["backlog", "state"], to: "=", guards: ["story_not_closed_plan", "plan_target_is_sprint"]},
+      // ATENÇÃO — `archive` em `from` é o comportamento ATUAL, não desenho: `cs-estado planejar <task fechada> --sprint SPR` sai 0 e
+      // devolve a task de archive/ a state/ (o `plan` não confere archive/). Defeito pré-existente registrado (candidato ao
+      // BACKLOG); quando corrigido, `archive` sai desta lista.
+      task: {from: ["backlog", "state", "archive"], to: "parent", guards: ["task_not_in_progress", "plan_target_is_sprint"]},
+    },
+  },
+  autonomy: {
+    states: ["ACTIVE", "ESCALATED", "DONE", "STOPPED"],
+    terminal: ["DONE", "STOPPED"],
+    // ESCALATED espera o humano: `cs-estado autonomia retomar --decisao "..."` (→ ACTIVE) ou `autonomia parar` (→ STOPPED).
+    transitions: {resume: {from: ["ESCALATED"], to: "ACTIVE"}, stop: {from: ["ACTIVE", "ESCALATED"], to: "STOPPED"},
+                  escalate: {from: ["ACTIVE"], to: "ESCALATED"}, done: {from: ["ACTIVE"], to: "DONE"}},
+    escalation_conditions: ["invariant_or_frozen_touched", "material_ambiguity", "same_rejection_twice", "budget_exhausted",
+                            "risk_class_discovered", "acceptance_test_changed", "agent_conflict", "no_progress"],
+    max_stop_blocks: 200,
+    max_blocks_without_progress: 3,
+  },
+}
