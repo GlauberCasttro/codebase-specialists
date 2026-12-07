@@ -1,0 +1,75 @@
+--- a/campanhas/iter21/oraculo/test_iter21.py
++++ b/campanhas/iter21/oraculo/test_iter21.py
+@@ -457,8 +457,9 @@
+     if hook:
+         cs_ok(skill, dest, "harness", "install", "--allow-outside", "--git-hook")
+         hk = os.path.join(dest, ".git", "hooks", "pre-commit")
+-        if not os.path.islink(hk) or not os.readlink(hk).endswith("cs-precommit"):
+-            raise AssertionError("pre-commit não ficou ligado ao cs-precommit")
++        hook_name = "cs-pre-commit" if skill == SKILL else "cs-precommit"   # a 0.10.1 instala cs-precommit (iter31)
++        if not os.path.islink(hk) or not os.readlink(hk).endswith(hook_name):
++            raise AssertionError("pre-commit não ficou ligado ao %s" % hook_name)
+         write(dest, "src/painel/app.py", "# sonda\n", mode="a")
+         git(dest, "add", "--", "src/painel/app.py")
+         code, out, _ = try_commit(dest, "sonda")
+@@ -621,7 +622,7 @@
+         self.assertIn("marcador-m1c", section_text(blk, "correcoes recebidas"))
+         self.assertIn(norm(FOOTGUN), norm(section_text(blk, "armadilhas")), "armadilha do cartão no bloco")
+         q = section_text(blk, "quando pesquisar")
+-        self.assertIn("cs-mem search", q, "gatilho de pesquisa com o comando")
++        self.assertIn("cs-memoria buscar", q, "gatilho de pesquisa com o comando")
+         self.assertTrue(any(re.search(r"\b%s\b" % re.escape(norm(t)), norm(q)) for t, _ in TERMS),
+                         "gatilho derivado de termo do território (scan):\n%s" % q)
+ 
+@@ -1138,8 +1139,8 @@
+         self.assertIn("marcador-m11a", block_of(self.root, AGENT)[2])
+ 
+     def test_m11_correct_skill_pergunta_quem_errou(self):
+-        txt = read_text(os.path.join(self.root, ".claude", "skills", "correct", "SKILL.md"))
+-        self.assertIn(FAULT_FLAG, txt, "o /correct gerado classifica de quem é o erro")
++        txt = read_text(os.path.join(self.root, ".claude", "skills", "registrar-licao", "SKILL.md"))
++        self.assertIn(FAULT_FLAG, txt, "o /registrar-licao gerado classifica de quem é o erro")
+         self.assertIn("brief", txt)
+ 
+ 
+@@ -1245,12 +1246,12 @@
+         self.assertIn("refinada-m12", inj)
+ 
+     def test_m12_correct_mostra_e_confirma_antes_de_gravar(self):
+-        txt = read_text(os.path.join(self.root, ".claude", "skills", "correct", "SKILL.md"))
+-        body = norm(txt.split("---", 2)[-1])
+-        i_cmd = body.find("cs-mem correct")
++        txt = read_text(os.path.join(self.root, ".claude", "skills", "registrar-licao", "SKILL.md"))
++        body = norm(txt.split("---", 2)[-1])
++        i_cmd = body.find("cs-memoria registrar-licao")
+         i_conf = body.find("confirm")
+-        self.assertGreaterEqual(i_conf, 0, "o /correct pede confirmação ao humano")
+-        self.assertLess(i_conf, i_cmd, "a confirmação vem ANTES do `cs-mem correct`")
++        self.assertGreaterEqual(i_conf, 0, "o /registrar-licao pede confirmação ao humano")
++        self.assertLess(i_conf, i_cmd, "a confirmação vem ANTES do `cs-memoria registrar-licao`")
+         for w in ("errado", "certo", "porque"):
+             self.assertIn(w, body[:i_cmd], "mostra a lição formulada (%s) antes de gravar" % w)
+         code, h, e = mem(self.root, "correct", "--help")
+@@ -1266,11 +1267,11 @@
+ 
+ # ================================================================================================ M13
+ def documented_check_cmds(root, agent, brief):
+-    """O comando `cs-mem check` EXATAMENTE como o cartão emitido e o brief mandam rodar (texto do artefato)."""
++    """O comando `cs-memoria conferir` EXATAMENTE como o cartão emitido e o brief mandam rodar (texto do artefato)."""
+     out = []
+     card = read_text(os.path.join(root, ".claude", "agents", agent + ".md"))
+     for src, txt in (("cartão", card), ("brief", brief)):
+-        m = re.search(r"((?:\./)?(?:\.swarm/bin/)?cs-mem check[^`\n(]*)", txt)
++        m = re.search(r"((?:\./)?(?:\.swarm/bin/)?cs-memoria conferir[^`\n(]*)", txt)
+         if m:
+             cmd = m.group(1).strip()
+             if not cmd.startswith((".swarm/", "./")):
+@@ -1319,7 +1320,7 @@
+         correct(self.root, "qa", "use fixture de lote marcador-m13c", paths=("tests/**",))
+         brief = st_ok(self.root, "brief", self.tid)
+         cmds = documented_check_cmds(self.root, "qa", brief)
+-        self.assertEqual(sorted(c for c, _ in cmds), ["brief", "cartão"], "cartão e brief mandam rodar cs-mem check")
++        self.assertEqual(sorted(c for c, _ in cmds), ["brief", "cartão"], "cartão e brief mandam rodar cs-memoria conferir")
+         for src, cmd in cmds:
+             self.assertNotIn("<", cmd, "o comando do %s tem placeholder que o agente não sabe preencher: %s" % (src, cmd))
+             code, out, err = self.run_cmd(cmd)

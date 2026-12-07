@@ -52,6 +52,49 @@ OLD_VERSION = (0, 15, 0)
 GIT_ENV = {"GIT_AUTHOR_NAME": "Ana", "GIT_AUTHOR_EMAIL": "ana@x", "GIT_COMMITTER_NAME": "Ana",
            "GIT_COMMITTER_EMAIL": "ana@x"}
 SD = ".swarm"
+# mudança oficial 03 (iter31 fase 2, mapa `pastas` de nomes.json5): a .swarm/ em zonas. O alvo instalado pela skill
+# 0.15.0 continua no layout antigo até o `upgrade --apply` (é a ENTRADA do upgrade); o resto, nas zonas.
+HD = os.path.join(SD, "motor", "harness")                          # harness → motor/harness
+OLD_HD = os.path.join(SD, "harness")
+ZONE_DIRS = {"backlog": os.path.join(SD, "trabalho", "backlog"),     # backlog → trabalho/backlog
+             "state": os.path.join(SD, "trabalho", "estado"),        # state → trabalho/estado
+             "archive": os.path.join(SD, "trabalho", "arquivo")}     # archive → trabalho/arquivo
+OLD_ZONE_DIRS = {z: os.path.join(SD, z) for z in ("backlog", "state", "archive")}
+EVENTS = os.path.join(SD, "trabalho", "eventos.jsonl")               # events.jsonl → trabalho/eventos.jsonl
+OLD_EVENTS = os.path.join(SD, "events.jsonl")
+_OLD_ROOTS = set()   # alvos ainda no layout antigo (instalados pela skill antiga e ainda não atualizados)
+
+
+def _hd(root):
+    return OLD_HD if root in _OLD_ROOTS else HD
+
+
+def _zone_dirs(root):
+    return OLD_ZONE_DIRS if root in _OLD_ROOTS else ZONE_DIRS
+
+
+def _events(root):
+    return OLD_EVENTS if root in _OLD_ROOTS else EVENTS
+
+
+def _run_json5(root):
+    return os.path.join(SD, "run.json5") if root in _OLD_ROOTS else os.path.join(SD, "projeto", "execucao.json5")   # run.json5 → projeto/execucao.json5
+
+
+# entradas do mapa `pastas` que a fixture do board plano (make_repo(with_state=True) da 0.15.0) usa; o motor 0.19.0
+# tem um layout só, então o clone que roda a skill sob teste recebe a MESMA fixture já nas zonas (bytes intactos).
+FLAT_TO_ZONES = (("state", os.path.join("trabalho", "estado")),          # state → trabalho/estado
+                 ("facts", os.path.join("projeto", "fatos")),            # facts → projeto/fatos
+                 ("knowledge", os.path.join("projeto", "conhecimento")),  # knowledge → projeto/conhecimento
+                 ("team.json5", os.path.join("projeto", "time.json5")))  # team.json5 → projeto/time.json5
+
+
+def _flat_to_zones(root):
+    for old, new in FLAT_TO_ZONES:
+        src, dst = os.path.join(root, SD, old), os.path.join(root, SD, new)
+        if os.path.exists(src):
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.move(src, dst)
 AG = "dev-billing"
 AG2 = "dev-web"
 VERIFY = "python3 -m unittest tests.test_ok"
@@ -112,7 +155,7 @@ def cs_ok(skill, target, *args):
 
 def st(root, *args):
     """cs-state do PRÓPRIO alvo (o motor instalado: .swarm/harness/state.py --root <alvo>)."""
-    return _run([sys.executable, os.path.join(root, SD, "harness", "state.py"), "--root", root] + list(args), root)
+    return _run([sys.executable, os.path.join(root, _hd(root), "state.py"), "--root", root] + list(args), root)
 
 
 def st_ok(root, *args):
@@ -191,7 +234,7 @@ def all_items(root):
     """{id: (zona, path, dict)} de todos os arquivos de item da árvore (backlog/state/archive)."""
     got = {}
     for zone in ZONES:
-        for dp, _, fns in os.walk(os.path.join(root, SD, zone)):
+        for dp, _, fns in os.walk(os.path.join(root, _zone_dirs(root)[zone])):
             for fn in fns:
                 if not fn.endswith((".json", ".json5")):
                     continue
@@ -240,7 +283,7 @@ def snap_diff(a, b):
 
 
 def events(root):
-    p = os.path.join(root, SD, "events.jsonl")
+    p = os.path.join(root, _events(root))
     return [json.loads(ln) for ln in read_text(p).splitlines() if ln.strip()]
 
 
@@ -334,14 +377,18 @@ def make_target(skill, name):
     git(dest, "init", "-q")
     git(dest, "add", "-A")
     git(dest, "commit", "-q", "-m", "init")
+    if skill == SKILL:
+        _OLD_ROOTS.discard(dest)
+    else:
+        _OLD_ROOTS.add(dest)
     cs_ok(skill, dest, "init", "--platforms", "claude-code")
     cs_ok(skill, dest, "harness", "install", "--include-emitted")
     cs_ok(skill, dest, "emit", "--include-emitted")
     git(dest, "add", "-A")
     git(dest, "commit", "-q", "-m", "gerado pela skill")
     st_ok(dest, "init")
-    if not os.path.isfile(os.path.join(dest, SD, "events.jsonl")):
-        raise AssertionError("fixture: o alvo não ficou em modo árvore (.swarm/events.jsonl ausente)")
+    if not os.path.isfile(os.path.join(dest, _events(dest))):
+        raise AssertionError("fixture: o alvo não ficou em modo árvore (%s ausente)" % _events(dest))
     return dest
 
 
@@ -351,6 +398,10 @@ def clone(src, name):
         shutil.rmtree(dst, ignore_errors=True)
         try:
             shutil.copytree(src, dst, symlinks=True)
+            if src in _OLD_ROOTS:
+                _OLD_ROOTS.add(dst)
+            else:
+                _OLD_ROOTS.discard(dst)
             return dst
         except shutil.Error:
             if attempt == 2:
@@ -441,12 +492,12 @@ def planned_story(root):
     return ids
 
 
-CLOSE_RX = re.compile(r"cs-state close (\S+?)`?\s+--summary")
-CLOSE_CMD_RX = re.compile(r"`(cs-state close [^`]+)`")
+CLOSE_RX = re.compile(r"cs-estado fechar (\S+?)`?\s+--resumo")
+CLOSE_CMD_RX = re.compile(r"`(cs-estado fechar [^`]+)`")
 
 
 def close_suggestions(out):
-    """{id: comando sugerido} das linhas `cs-state close <id> --summary …` do `next`."""
+    """{id: comando sugerido} das linhas `cs-estado fechar <id> --resumo …` do `next`."""
     got = {}
     for ln in out.splitlines():
         m = CLOSE_RX.search(ln)
@@ -454,7 +505,7 @@ def close_suggestions(out):
             continue
         iid = m.group(1).strip("`")
         c = CLOSE_CMD_RX.search(ln)
-        got[iid] = c.group(1) if c else ln[ln.index("cs-state close"):].strip()
+        got[iid] = c.group(1) if c else ln[ln.index("cs-estado fechar"):].strip()
     return got
 
 
@@ -464,9 +515,9 @@ def run_suggested_close(root, iid, cmd):
         argv = shlex.split(cmd)
     except ValueError:
         argv = []
-    if len(argv) < 3 or argv[:2] != ["cs-state", "close"] or argv[2] != iid or "--summary" not in argv:
-        argv = ["cs-state", "close", iid, "--summary", SUMMARY]
-    i = argv.index("--summary")
+    if len(argv) < 3 or argv[:2] != ["cs-estado", "fechar"] or argv[2] != iid or "--resumo" not in argv:
+        argv = ["cs-estado", "fechar", iid, "--resumo", SUMMARY]
+    i = argv.index("--resumo")
     if i + 1 >= len(argv) or re.search(r"[<>]|…|\.\.\.", argv[i + 1]):
         argv = argv[:i + 1] + [SUMMARY] + argv[i + 2:]
     return st(root, *argv[1:])
@@ -564,15 +615,15 @@ class TestCA02(unittest.TestCase):
         root, ids = self._ladder("ca02-story")
         self._story_ready(root, ids)
         sug = self._next(root)
-        self.assertIn(ids["us"], sug, "story %s sem task aberta: o `next` deveria sugerir `cs-state close %s "
-                      "--summary …` (sugestões: %s)" % (ids["us"], ids["us"], sug))
+        self.assertIn(ids["us"], sug, "story %s sem task aberta: o `next` deveria sugerir `cs-estado fechar %s "
+                      "--resumo …` (sugestões: %s)" % (ids["us"], ids["us"], sug))
         self._follow(root, sug, ids["us"])
 
     def test_ca02_controle_feature_pronta_ja_sugere_close(self):
         # controle (anti-vácuo da sonda): a feature sem filho aberto já tem a linha de close hoje e ela roda.
         self.assertEqual(close_suggestions(""), {}, "calibração: saída vazia não tem sugestão")
-        self.assertEqual(close_suggestions('1. `cs-state close US-009 --summary "entregue"` — fechar a story'),
-                         {"US-009": 'cs-state close US-009 --summary "entregue"'}, "calibração: linha boa conhecida")
+        self.assertEqual(close_suggestions('1. `cs-estado fechar US-009 --resumo "entregue"` — fechar a story'),
+                         {"US-009": 'cs-estado fechar US-009 --resumo "entregue"'}, "calibração: linha boa conhecida")
         root, ids = self._ladder("ca02-feature")
         self._story_ready(root, ids)
         st_ok(root, "close", ids["us"], "--summary", SUMMARY)
@@ -617,8 +668,8 @@ class TestCA02(unittest.TestCase):
 
 
 # ================================================================================================ CA-03
-MOVE_RX = r"cs-state move %s --to %s"
-START_RX = r"cs-state start %s(?![\w/-])"
+MOVE_RX = r"cs-estado mover %s --to %s"
+START_RX = r"cs-estado iniciar %s(?![\w/-])"
 
 
 class TestCA03(unittest.TestCase):
@@ -639,15 +690,15 @@ class TestCA03(unittest.TestCase):
         out = st_ok(root, "next")
         P = []
         for ln in out.splitlines():
-            if ids["us"] in ln and re.search(r"inicie cada task|cs-state start %s/" % re.escape(ids["us"]), ln):
+            if ids["us"] in ln and re.search(r"inicie cada task|cs-estado iniciar %s/" % re.escape(ids["us"]), ln):
                 P.append("manda iniciar task da story planejada com a feature no backlog: " + ln.strip())
-        for tid in re.findall(r"cs-state start (\S+?)`?(?:\s|$)", out):
+        for tid in re.findall(r"cs-estado iniciar (\S+?)`?(?:\s|$)", out):
             tid = tid.strip("`")
             if not tid.startswith(ids["us"] + "/"):
                 continue        # `start FEA` antes do `move` recusa por desenho: é o 2º passo do caminho
             code, o, e = st(root, "start", tid, "--dry-run")
             if code != 0 and re.search(r"backlog|planeje", o + e):
-                P.append("`cs-state start %s` sugerido recusa por zona: %s" % (tid, (o + e).strip()[:200]))
+                P.append("`cs-estado iniciar %s` sugerido recusa por zona: %s" % (tid, (o + e).strip()[:200]))
         self.assertEqual(P, [], "\n".join(P))
 
     def test_ca03_recusa_do_start_da_task_cita_o_passo(self):
@@ -677,11 +728,11 @@ class TestCA03(unittest.TestCase):
 
     def test_ca03_controle_caminho_real_funciona_hoje(self):
         # controle: o caminho que o CA nomeia já funciona no motor (move + start da feature → a task inicia).
-        bom = "a feature está no backlog: `cs-state move FEA-001 --to SPR-001` e `cs-state start FEA-001`"
+        bom = "a feature está no backlog: `cs-estado mover FEA-001 --to SPR-001` e `cs-estado iniciar FEA-001`"
         self.assertRegex(bom, MOVE_RX % ("FEA-001", "SPR-001"), "calibração: texto bom conhecido")
         self.assertRegex(bom, START_RX % "FEA-001", "calibração: texto bom conhecido")
         self.assertNotRegex("", MOVE_RX % ("FEA-001", "SPR-001"), "calibração: saída vazia")
-        self.assertNotRegex("cs-state start FEA-001/01", START_RX % "FEA-001", "calibração: start de task ≠ da feature")
+        self.assertNotRegex("cs-estado iniciar FEA-001/01", START_RX % "FEA-001", "calibração: start de task ≠ da feature")
         root, ids = self._scenario("ca03-caminho")
         t1 = ids["tasks"][0]
         narrow(root, t1, "src/billing/coupons.py")
@@ -693,23 +744,23 @@ class TestCA03(unittest.TestCase):
 
 # ================================================================================================ CA-04
 # transição do board plano → regex do comando da árvore que a recusa tem de citar (ver ESPEC: "equivalente")
-ANY_TREE = r"cs-state (?:new|start|close|park|drop|reopen|move|plan|check|show|feature drop)\b"
+ANY_TREE = r"cs-estado (?:criar|iniciar|fechar|pausar|descartar|reabrir|mover|planejar|conferir|mostrar|feature descartar)\b"
 LEVEL_TRANSITIONS = [
-    ("epic", "activate", "epc", r"cs-state start\b"),
-    ("epic", "done", "epc", r"cs-state close\b"),
+    ("epic", "activate", "epc", r"cs-estado iniciar\b"),
+    ("epic", "done", "epc", r"cs-estado fechar\b"),
     ("epic", "drop", "epc", ANY_TREE),
     ("feature", "ready", "fea", ANY_TREE),
-    ("feature", "start", "fea", r"cs-state start\b"),
-    ("feature", "done", "fea", r"cs-state close\b"),
+    ("feature", "start", "fea", r"cs-estado iniciar\b"),
+    ("feature", "done", "fea", r"cs-estado fechar\b"),
     ("story", "ready", "us", ANY_TREE),
-    ("story", "start", "us", r"cs-state start\b"),
+    ("story", "start", "us", r"cs-estado iniciar\b"),
     ("story", "review", "us", ANY_TREE),
-    ("story", "done", "us", r"cs-state close\b"),
+    ("story", "done", "us", r"cs-estado fechar\b"),
     ("story", "reject", "us", ANY_TREE),
     ("story", "requeue", "us", ANY_TREE),
-    ("sprint", "start", "spr", r"cs-state start\b"),
+    ("sprint", "start", "spr", r"cs-estado iniciar\b"),
     ("sprint", "review", "spr", ANY_TREE),
-    ("sprint", "close", "spr", r"cs-state close\b"),
+    ("sprint", "close", "spr", r"cs-estado fechar\b"),
 ]
 NEEDS_REASON = ("drop", "reject", "requeue")
 
@@ -817,8 +868,8 @@ class TestCA04(unittest.TestCase):
         snap = snapshot(root)
         code, out, err = st(root, "sprint", "plan", "--id", ids["spr"])
         self.assertEqual(code, 1)
-        self.assertRegex(out + err, r"cs-state new sprint")
-        self.assertRegex(out + err, r"cs-state plan\b")
+        self.assertRegex(out + err, r"cs-estado criar sprint")
+        self.assertRegex(out + err, r"cs-estado planejar\b")
         self.assertNotRegex(out + err, r"inexistente")
         self.assertEqual(snap_diff(snap, snapshot(root)), [])
 
@@ -837,6 +888,7 @@ class TestCA04(unittest.TestCase):
         base = flat_base()
         a = clone(base, "plana-" + _uniq("old"))
         b = clone(base, "plana-" + _uniq("new"))
+        _flat_to_zones(b)   # mudança oficial 03: a skill sob teste lê o board plano nas zonas
         old = run_flat(old_skill(), a)
         new = run_flat(SKILL, b)
         ok_old = set(k for k, code, _ in old if code == 0)
@@ -1277,10 +1329,11 @@ def ca07_state():
         git(src, "add", "-A")
         git(src, "commit", "-q", "-m", "arvore da Ana (0.15.0)")
         root = clone(src, "ca07-atualizado")
-        r = {"src": src, "root": root, "ids": ids, "events0": read_bytes(os.path.join(root, SD, "events.jsonl")),
+        r = {"src": src, "root": root, "ids": ids, "events0": read_bytes(os.path.join(root, _events(root))),
              "status0": item(root, ids["us"])[2].get("status"),
              "validate0": st(root, "validate", "--strict")[0]}
         r["apply"] = cs(SKILL, root, "upgrade", "--apply", "--include-emitted")
+        _OLD_ROOTS.discard(root)   # o upgrade 0.19.0 (mover-para-zonas) leva o alvo para as zonas
         r["snap1"] = snapshot(root)
         r["apply2"] = cs(SKILL, root, "upgrade", "--apply", "--include-emitted")
         r["snap2"] = snapshot(root)
@@ -1320,13 +1373,13 @@ class TestCA07(unittest.TestCase):
         kinds = [a.get("kind") for a in ent[0].get("actions") or []]
         for k in ("harness", "item-status", "emit"):
             self.assertIn(k, kinds, "a entrada nova deveria ter a ação %s (tem %s)" % (k, kinds))
-        run = read_text(os.path.join(self._applied()["root"], SD, "run.json5"))
+        run = read_text(os.path.join(self._applied()["root"], _run_json5(self._applied()["root"])))
         m = re.search(r'skill_version:\s*"([\d.]+)"', run)
         self.assertTrue(m and vtuple(m.group(1)) == vtuple(v), "run.json5 do alvo: %s" % (m and m.group(1)))
 
     def test_ca07_controle_events_jsonl_intacto(self):
         r = self._applied()
-        self.assertEqual(read_bytes(os.path.join(r["root"], SD, "events.jsonl")), r["events0"],
+        self.assertEqual(read_bytes(os.path.join(r["root"], EVENTS)), r["events0"],
                          "o upgrade não pode reescrever events.jsonl")
 
     def test_ca07_controle_validate_strict_e_reaplicar_nao_muda(self):
@@ -1351,21 +1404,26 @@ class TestCA07(unittest.TestCase):
 
 
 # ================================================================================================ CA-08
-TEXTS = ["assets/templates/orchestrator.md", "assets/templates/state/close-epic.md",
-         "assets/templates/state/close-feature.md", "assets/templates/state/close-sprint.md",
-         "assets/templates/state/close-story.md", "assets/templates/state/close-task.md",
-         "assets/templates/state/move.md", "references/harness.md", "references/ARCHITECTURE.md",
+TEXTS = ["assets/templates/orquestrador.md", "assets/templates/state/fechar-epico.md",
+         "assets/templates/state/fechar-feature.md", "assets/templates/state/fechar-sprint.md",
+         "assets/templates/state/fechar-historia.md", "assets/templates/state/fechar-tarefa.md",
+         "assets/templates/state/mover-item-do-quadro.md", "references/harness.md", "references/ARCHITECTURE.md",
          "docs/02-harness.md", "docs/06-referencia-cli.md", "docs/09-upgrade.md", "docs/10-arvore-de-estado.md",
          "README.md"]
-ROLLUP_IN = ["docs/10-arvore-de-estado.md", "references/harness.md", "assets/templates/orchestrator.md",
-             "assets/templates/state/close-story.md"]
-PATH_IN = ["assets/templates/orchestrator.md", "assets/templates/state/move.md", "references/harness.md",
+ROLLUP_IN = ["docs/10-arvore-de-estado.md", "references/harness.md", "assets/templates/orquestrador.md",
+             "assets/templates/state/fechar-historia.md"]
+PATH_IN = ["assets/templates/orquestrador.md", "assets/templates/state/mover-item-do-quadro.md", "references/harness.md",
            "docs/10-arvore-de-estado.md"]
-PATH_MOVE = re.compile(r"move\s+`?<?FEA[\w<>-]*>?`?\s+--to\s+`?<?SPR")
-PATH_START = re.compile(r"start\s+`?<?FEA")
-PLAN_STORY = re.compile(r"plan\s+<story|plan\s+<id>\s+--sprint|plan\s+US-|plan de story|plan da story", re.I)
+PATH_MOVE = re.compile(r"mover\s+`?<?FEA[\w<>-]*>?`?\s+--to\s+`?<?SPR")
+PATH_START = re.compile(r"iniciar\s+`?<?FEA")
+# 2ª rodada (D-78): o histórico de upgrade não é reescrito — cada entrada fica com os nomes da versão em que foi escrita;
+# nele vale o caminho pelo nome antigo ou pelo novo (os demais textos seguem exigindo o novo).
+HISTORY = {"docs/09-upgrade.md"}
+PATH_MOVE_HIST = re.compile(r"(?:move|mover)\s+`?<?FEA[\w<>-]*>?`?\s+--to\s+`?<?SPR")
+PATH_START_HIST = re.compile(r"(?:start|iniciar)\s+`?<?FEA")
+PLAN_STORY = re.compile(r"(?:plan|planejar)\s+<story|(?:plan|planejar)\s+<id>\s+--sprint|(?:plan|planejar)\s+US-|plan de story|plan da story", re.I)
 CONTRADICTIONS = [
-    (re.compile(r"plan <story\|task>[^\n]*\(move para a sprint"), "o plan da story não move (vínculo por referência)"),
+    (re.compile(r"(?:plan|planejar) <story\|task>[^\n]*\(move para a sprint"), "o plan da story não move (vínculo por referência)"),
     (re.compile(r"[Mm]ove uma story ou task para a sprint"), "o plan da story não move (vínculo por referência)"),
     (re.compile(r"inicie cada task da story"), "beco sem saída do F3 (feature no backlog)"),
 ]
@@ -1388,8 +1446,9 @@ def paragraphs(txt):
 
 def describes_rollup(txt):
     for p in paragraphs(txt):
-        if (re.search(r"\bstor(?:y|ies)\b", p, re.I) and re.search(r"\bTODO\b|a fazer", p)
-                and re.search(r"\bACTIVE\b|\bativ[ao]\b", p) and re.search(r"\btasks?\b", p, re.I)
+        # 2ª rodada (D-78; nomes.json5 `valores`: story → historia, task → tarefa): a redação pt também vale
+        if (re.search(r"\bstor(?:y|ies)\b|\bhist[oó]rias?\b", p, re.I) and re.search(r"\bTODO\b|a fazer", p)
+                and re.search(r"\bACTIVE\b|\bativ[ao]\b", p) and re.search(r"\btasks?\b|\btarefas?\b", p, re.I)
                 and re.search(r"inici|start", p, re.I)):
             return True
     return False
@@ -1409,8 +1468,9 @@ class TestCA08(unittest.TestCase):
 
     def test_ca08_caminho_move_e_start_da_feature(self):
         need = set(PATH_IN) | set(rel for rel in TEXTS if PLAN_STORY.search(text(rel)))
-        miss = sorted(rel for rel in need if not (PATH_MOVE.search(text(rel)) and PATH_START.search(text(rel))))
-        self.assertEqual(miss, [], "sem o caminho `cs-state move FEA-nnn --to SPR-nnn` + `cs-state start FEA-nnn`: %s"
+        rx = lambda rel: (PATH_MOVE_HIST, PATH_START_HIST) if rel in HISTORY else (PATH_MOVE, PATH_START)  # noqa
+        miss = sorted(rel for rel in need if not (rx(rel)[0].search(text(rel)) and rx(rel)[1].search(text(rel))))
+        self.assertEqual(miss, [], "sem o caminho `cs-estado mover FEA-nnn --to SPR-nnn` + `cs-estado iniciar FEA-nnn`: %s"
                          % miss)
 
     def test_ca08_sem_contradicao_com_o_fluxo(self):
@@ -1434,8 +1494,8 @@ class TestCA08(unittest.TestCase):
         for rel in TEXTS:
             self.assertTrue(os.path.isfile(os.path.join(SKILL, rel)), rel)
         bom = ("- A story composta grava TODO (\"a fazer\") enquanto nenhuma task foi iniciada; ACTIVE quando uma "
-               "task inicia ou fecha.\n\nPlanejada com a feature no backlog: `cs-state move FEA-001 --to SPR-001` e "
-               "`cs-state start FEA-001`.\n")
+               "task inicia ou fecha.\n\nPlanejada com a feature no backlog: `cs-estado mover FEA-001 --to SPR-001` e "
+               "`cs-estado iniciar FEA-001`.\n")
         self.assertTrue(describes_rollup(bom))
         self.assertTrue(PATH_MOVE.search(bom) and PATH_START.search(bom))
         self.assertFalse(describes_rollup(""))

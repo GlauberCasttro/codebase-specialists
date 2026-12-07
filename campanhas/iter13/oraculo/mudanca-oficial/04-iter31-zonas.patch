@@ -1,0 +1,120 @@
+--- a/campanhas/iter13/oraculo/test_menores.py
++++ b/campanhas/iter13/oraculo/test_menores.py
+@@ -44,6 +44,13 @@
+ except ImportError:
+     _SD = ".swarm"
+ SD = os.path.basename(str(_SD).rstrip("/")) or ".swarm"
++# mudança oficial 04 (iter31 fase 2, CA-09..CA-13): zonas da `.swarm/` pelo mapa único (nomes.json5 `pastas`).
++BIN = "motor/comandos"                                        # pastas.bin
++EVENTS = os.path.join("trabalho", "eventos.jsonl")             # pastas.events.jsonl
++TEAM_F = os.path.join("projeto", "time.json5")                 # pastas.team.json5
++FACTS = os.path.join("projeto", "fatos")                       # pastas.facts
++KNOWLEDGE = os.path.join("projeto", "conhecimento")            # pastas.knowledge
++TREE_ZONES = ("trabalho/backlog", "trabalho/estado", "trabalho/arquivo")  # pastas.backlog/state/archive
+ 
+ import fixture as emit_fixture  # noqa: E402  (team sintético dos testes do emissor)
+ from cslib import json5io  # noqa: E402
+@@ -51,7 +58,7 @@
+ from emit.common import GEN_TOKEN, FrontmatterError, parse_frontmatter  # noqa: E402
+ 
+ # ====================================================================== R1 — interfaces fixadas
+-# (nome, só-humano?, binário, subcomando principal que o corpo tem de citar como `.swarm/bin/<bin> <sub>`)
++# (nome, só-humano?, binário, subcomando principal que o corpo tem de citar como `.swarm/motor/comandos/<bin> <sub>`)
+ SKILLS = (
+     # mudança oficial 03 (iter31, D-65/D-76): nomes pt da tabela única (nomes.json5 skills/binarios/subcomandos).
+     # As 5 skills humanas auto-approve/amend/resolve/stop/abort SAEM (B-100): o ato humano vai para o terminal e é
+@@ -76,7 +83,7 @@
+     ("relatorio-feature-autonoma", False, "cs-autonomo", "relatorio"),
+ )
+ # B-100 (CA-02 da iter31): os atos humanos do modo autônomo não são mais skills; a skill de consulta
+-# `status-feature-autonoma` cita o comando de terminal exato de cada um (`.swarm/bin/cs-autonomo <ato> ...`).
++# `status-feature-autonoma` cita o comando de terminal exato de cada um (`.swarm/motor/comandos/cs-autonomo <ato> ...`).
+ HUMAN_ACTS_B100_SKILL = "status-feature-autonoma"
+ HUMAN_ACTS_B100 = ("aprovar", "emendar", "resolver", "parar", "abortar")
+ # Caminho de saída por plataforma (FIXADO — ver ESPEC.md §2.1).
+@@ -105,8 +112,8 @@
+ 
+ 
+ def cited_commands(body, binary):
+-    """Trechos em crase que começam por `.swarm/bin/<binary> `."""
+-    return [m.group(1) for m in re.finditer(r"`(\.swarm/bin/%s [^`]+)`" % re.escape(binary), body)]
++    """Trechos em crase que começam por `.swarm/motor/comandos/<binary> `."""
++    return [m.group(1) for m in re.finditer(r"`(\.swarm/motor/comandos/%s [^`]+)`" % re.escape(binary), body)]
+ 
+ 
+ class EmitBase(unittest.TestCase):
+@@ -149,7 +156,7 @@
+             self.assertEqual(fm.get("name"), name, "%s: name deve ser o nome do diretório" % rel)
+             d = fm.get("description")
+             self.assertTrue(isinstance(d, str) and d.strip(), "%s: description obrigatória" % rel)
+-            cmd = ".swarm/bin/%s %s" % (binary, sub)
++            cmd = ".swarm/motor/comandos/%s %s" % (binary, sub)
+             self.assertIn(cmd, body, "%s deve citar o comando real `%s`" % (rel, cmd))
+             dmi = fm.get("disable-model-invocation")
+             if platform in DMI_PLATFORMS:
+@@ -187,7 +194,7 @@
+             for sub in HUMAN_ACTS_B100:
+                 rel, text = self.skill_file(platform, HUMAN_ACTS_B100_SKILL)
+                 cmds = [c for c in cited_commands(text, "cs-autonomo") if c.split()[1:2] == [sub]]
+-                self.assertTrue(cmds, "%s não cita `.swarm/bin/cs-autonomo %s ...`" % (rel, sub))
++                self.assertTrue(cmds, "%s não cita `.swarm/motor/comandos/cs-autonomo %s ...`" % (rel, sub))
+                 for c in cmds:
+                     self.assertTrue(auto.human_act_in_command(c), "guard deixaria passar %r (%s)" % (c, rel))
+ 
+@@ -329,7 +336,7 @@
+ 
+ 
+ def events(root):
+-    p = os.path.join(root, SD, "events.jsonl")
++    p = os.path.join(root, SD, EVENTS)
+     if not os.path.isfile(p):
+         return []
+     with open(p, encoding="utf-8") as f:
+@@ -356,11 +363,11 @@
+         self.root = os.path.realpath(tempfile.mkdtemp(prefix="cs-iter13-"))
+         for rel, txt in FILES.items():
+             write(self.root, rel, txt)
+-        write(self.root, os.path.join(SD, "team.json5"), json.dumps(TEAM, ensure_ascii=False, indent=1))
+-        write(self.root, os.path.join(SD, "facts", "rules.json5"), json.dumps(RULES))
+-        write(self.root, os.path.join(SD, "facts", "business_rules.json5"), "[]")
+-        write(self.root, os.path.join(SD, "facts", "glossary.json5"), "[]")
+-        write(self.root, os.path.join(SD, "knowledge", "collision.json5"), json.dumps({"do_not_parallelize": []}))
++        write(self.root, os.path.join(SD, TEAM_F), json.dumps(TEAM, ensure_ascii=False, indent=1))
++        write(self.root, os.path.join(SD, FACTS, "rules.json5"), json.dumps(RULES))
++        write(self.root, os.path.join(SD, FACTS, "business_rules.json5"), "[]")
++        write(self.root, os.path.join(SD, FACTS, "glossary.json5"), "[]")
++        write(self.root, os.path.join(SD, KNOWLEDGE, "collision.json5"), json.dumps({"do_not_parallelize": []}))
+         git(self.root, "init", "-q")
+         git(self.root, "add", "-A")
+         git(self.root, "commit", "-qm", "init")
+@@ -496,7 +503,7 @@
+ 
+ 
+ def wrapper(root, *args):
+-    return _run([os.path.join(root, SD, "bin", "cs-estado")] + list(args), root)
++    return _run([os.path.join(root, SD, BIN, "cs-estado")] + list(args), root)
+ 
+ 
+ def files_named(base, name):
+@@ -523,10 +530,10 @@
+         self.sd = os.path.join(self.root, SD)
+ 
+     def test_zonas_da_arvore_e_nenhum_board_plano(self):
+-        for z in ("backlog", "state", "archive"):
++        for z in TREE_ZONES:
+             self.assertTrue(os.path.isdir(os.path.join(self.sd, z)), "zona da árvore ausente: %s/%s" % (SD, z))
+         self.assertEqual(files_named(self.sd, "board.json5"), [], "board plano legado criado (nem em backup)")
+-        self.assertTrue(os.path.isfile(os.path.join(self.sd, "events.jsonl")), "%s/events.jsonl ausente" % SD)
++        self.assertTrue(os.path.isfile(os.path.join(self.sd, EVENTS)), "%s/%s ausente" % (SD, EVENTS))
+ 
+     def test_nasce_em_arvore_sem_migracao(self):
+         evs = events(self.root)
+@@ -550,7 +557,7 @@
+         code, out, err = wrapper(self.root, "new", "epico", "--title", "Checkout v2", "--objetivo", "pagar com pix")
+         self.assertEqual(code, 0, out + err)
+         m = CREATED_RE.search(out)
+-        self.assertTrue(m and m.group(2).startswith("%s/backlog/" % SD), "épico nasce em backlog/: %r" % out)
++        self.assertTrue(m and m.group(2).startswith("%s/trabalho/backlog/" % SD), "épico nasce em trabalho/backlog/: %r" % out)
+         code, out, err = wrapper(self.root, "validate")
+         self.assertEqual(code, 0, out + err)
+ 

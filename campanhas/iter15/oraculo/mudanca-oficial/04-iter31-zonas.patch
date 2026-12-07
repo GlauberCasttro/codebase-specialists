@@ -1,0 +1,96 @@
+--- a/campanhas/iter15/oraculo/test_iter15.py
++++ b/campanhas/iter15/oraculo/test_iter15.py
+@@ -81,7 +81,8 @@
+ # Arquivos que SÃO o mapa antigo→novo (compatibilidade do inglês, D-65): podem citar os nomes antigos, como o catálogo.
+ MAP_FILES = ("nomes.json5", "nomes.py")
+ # 2ª rodada (D-78 item 2): a isenção vale só no caminho exato onde o motor instala o mapa no alvo (como a do catálogo).
+-MAP_PATHS = tuple(".swarm/harness/" + f for f in MAP_FILES)
++# mudança oficial 04 (iter31 fase 2, CA-09..CA-13): o motor mora em `.swarm/motor/harness/` (nomes.json5 `pastas.harness`).
++MAP_PATHS = tuple(".swarm/motor/harness/" + f for f in MAP_FILES)
+ # Nome antigo como NOME de skill/comando (a prosa "corrigir"/"correct" continua permitida):
+ #  - os hifenizados em qualquer lugar (não são palavras do português);
+ #  - correct/corrigir como `/correct` (comando ou caminho .../correct/), em crase, ou `name: correct`.
+@@ -352,8 +353,14 @@
+     return dst
+ 
+ 
+-def manifest_paths(target):
+-    p = os.path.join(target, ".swarm", "emit", "manifest.json5")
++# mudança oficial 04 (iter31 fase 2): manifesto do emit em `regeneracao/manifesto-emit.json5` (pastas.emit/manifest.json5);
++# o alvo 0.8.x PRISTINO (entrada do upgrade) continua no layout antigo e é lido pelo caminho antigo, explícito.
++MANIFEST_REL = os.path.join(".swarm", "regeneracao", "manifesto-emit.json5")
++MANIFEST_REL_08 = os.path.join(".swarm", "emit", "manifest.json5")
++
++
++def manifest_paths(target, rel=MANIFEST_REL):
++    p = os.path.join(target, rel)
+     txt = read(p)
+     return sorted(set(re.findall(r'path:\s*"([^"]+)"', txt) + re.findall(r'"path":\s*"([^"]+)"', txt)))
+ 
+@@ -522,7 +529,7 @@
+     @classmethod
+     def setUpClass(cls):
+         src = old_target()
+-        cls.old_manifest = manifest_paths(src)
++        cls.old_manifest = manifest_paths(src, MANIFEST_REL_08)
+         cls.p08_paths = [p for p in cls.old_manifest
+                          if re.match(r"^\.(claude|cursor|github|agents)/skills/([^/]+)/SKILL\.md$", p)
+                          and p.split("/")[2] in OLD_08]
+@@ -606,8 +613,8 @@
+         self.assertEqual([p for p in man if OLD_NAME_RE.search(p) or any("/%s/" % o in p for o in OBSOLETE)], [],
+                          "manifesto ainda lista nome antigo")
+         bad = scan_tree_for_old(self.t, only=set(man))
+-        bad += scan_tree_for_old(os.path.join(self.t, ".swarm", "bin"))
+-        bad += scan_tree_for_old(os.path.join(self.t, ".swarm", "harness"))
++        bad += scan_tree_for_old(os.path.join(self.t, ".swarm", "motor", "comandos"))
++        bad += scan_tree_for_old(os.path.join(self.t, ".swarm", "motor", "harness"))
+         self.assertEqual(bad, [], "nome antigo em artefato gerado depois do upgrade:\n  "
+                          + "\n  ".join("%s: %s" % b for b in bad))
+         orphans = []
+@@ -635,7 +642,7 @@
+ 
+     def test_apply_grava_versao_e_e_idempotente(self):
+         self._applied()
+-        run_txt = read(os.path.join(self.t, ".swarm", "run.json5"))
++        run_txt = read(os.path.join(self.t, ".swarm", "projeto", "execucao.json5"))
+         m = re.search(r'skill_version"?\s*:\s*"([^"]+)"', run_txt)
+         self.assertTrue(m, "run.json5 sem skill_version")
+         self.assertEqual(m.group(1), skill_version())
+@@ -890,7 +897,7 @@
+ 
+ def r4_repo(skill, plain=R4_PLAIN, top=R4_TOP):
+     root = make_fixture_repo(skill)
+-    team_p = os.path.join(root, ".swarm", "team.json5")
++    team_p = os.path.join(root, ".swarm", "projeto", "time.json5")
+     team = json.loads(re.sub(r"^//[^\n]*\n", "", read(team_p)))
+     ids = ["rules.inv%03d" % i for i in range(plain)] + ["rat.adr%d" % i for i in range(top)]
+     team["agents"][0]["invariants"] = ids
+@@ -898,7 +905,7 @@
+     claims = {i: ("Invariante %s: o faturamento nunca viola a regra %s" % (i, i)) for i in ids}
+     claims["rule.no-float-money"] = "Nenhum float em src/billing"
+     facts = [{"id": i, "claim": c, "evidence": [{"file": "src/billing/money.py", "line": 1}]} for i, c in claims.items()]
+-    write(os.path.join(root, ".swarm", "facts", "rules.json5"), "// fixture iter15 R4\n" + json.dumps({"facts": facts}))
++    write(os.path.join(root, ".swarm", "projeto", "fatos", "rules.json5"), "// fixture iter15 R4\n" + json.dumps({"facts": facts}))
+     return root, ids, claims
+ 
+ 
+@@ -956,11 +963,16 @@
+     def test_codex_nested_ou_territorio_tambem_corta(self):
+         self._emitted()
+         cands = [os.path.join(self.root, "src", "billing", "AGENTS.md"),
+-                 os.path.join(self.root, ".swarm", "territories", "dev-billing.json5")]
++                 os.path.join(self.root, ".swarm", "projeto", "contexto", "territorios", "dev-billing.json5")]
+         texts = [read(p) for p in cands if os.path.isfile(p)]
++        # mudança oficial 04 (iter31 fase 2, mapa §6): o contexto aninhado do Codex vai para .swarm/projeto/contexto/<pasta>.md
++        nested = [cands[0], os.path.join(self.root, ".swarm", "projeto", "contexto", "src", "billing.md")]
++        cands.append(nested[1])
++        texts = [read(p) for p in cands if os.path.isfile(p)]
+         self.assertTrue(texts, "Codex: nem AGENTS.md aninhado nem território compartilhado de dev-billing")
+-        if os.path.isfile(cands[0]):
+-            self.assertRegex(read(cands[0]), MAIS_RE, "src/billing/AGENTS.md sem a linha 'Mais N invariante(s)'")
++        for p in nested:
++            if os.path.isfile(p):
++                self.assertRegex(read(p), MAIS_RE, "%s sem a linha 'Mais N invariante(s)'" % os.path.relpath(p, self.root))
+ 
+ 
+ class TestR4PoucosInvariantesSemCorte(unittest.TestCase):

@@ -1,0 +1,71 @@
+--- a/campanhas/iter18/oraculo/test_iter18.py
++++ b/campanhas/iter18/oraculo/test_iter18.py
+@@ -296,7 +296,7 @@
+     def test_r2_accept_recusado_aponta_reverify(self):
+         write(self.root, HELPER, "H = 2\n")                 # no escopo, FORA dos files_changed
+         msg = self.refused("accept", self.tid)
+-        self.assertIn("reverify", msg, "a recusa por árvore mudada tem de apontar `cs-state reverify --task`:\n" + msg)
++        self.assertIn("reverificar", msg, "a recusa por árvore mudada tem de apontar `cs-estado reverificar --tarefa`:\n" + msg)
+ 
+     def test_r2_why_aponta_reverify(self):
+         write(self.root, HELPER, "H = 2\n")
+@@ -346,13 +346,13 @@
+ 
+ # ================================================================================================ R3 / R4 — emissão
+ ALL = "claude-code,cursor,copilot,codex"
+-GATE_CARDS = (".claude/agents/reviewer.md", ".cursor/agents/reviewer.md", ".github/agents/reviewer.agent.md",
+-              ".codex/agents/reviewer.toml")
++GATE_CARDS = (".claude/agents/revisor.md", ".cursor/agents/revisor.md", ".github/agents/revisor.agent.md",
++              ".codex/agents/revisor.toml")
+ DEV_CARDS = (".claude/agents/dev-billing.md", ".cursor/agents/dev-billing.md", ".github/agents/dev-billing.agent.md",
+              ".codex/agents/dev-billing.toml")
+-ORCH_EMITTED = (".claude/orchestrator.md", ".cursor/rules/cs-orchestrator.mdc", ".github/copilot-instructions.md",
++ORCH_EMITTED = (".claude/orquestrador.md", ".cursor/rules/cs-orquestrador.mdc", ".github/copilot-instructions.md",
+                 "AGENTS.md")
+-ORCH_TEMPLATE = os.path.join(SKILL, "assets", "templates", "orchestrator.md")
++ORCH_TEMPLATE = os.path.join(SKILL, "assets", "templates", "orquestrador.md")
+ 
+ 
+ class EmitBase(unittest.TestCase):
+@@ -379,18 +379,18 @@
+     def test_r3_gate_manda_registrar_com_cs_state_review(self):
+         for rel in GATE_CARDS:
+             t = self.text(rel)
+-            self.assertIn("cs-state review --task", t, rel)
+-            hit = [b for b in blocks(t) if "cs-state review --task" in b and "--verdict" in b]
+-            self.assertTrue(hit, "%s: a instrução `cs-state review --task … --verdict` não está junta" % rel)
++            self.assertIn("cs-estado revisar --tarefa", t, rel)
++            hit = [b for b in blocks(t) if "cs-estado revisar --tarefa" in b and "--veredito" in b]
++            self.assertTrue(hit, "%s: a instrução `cs-estado revisar --tarefa … --veredito` não está junta" % rel)
+ 
+     def test_r3_so_leitura_e_nao_editar_e_comandos_de_estado_sao_do_gate(self):
+         for rel in GATE_CARDS:
+             bs = blocks(self.text(rel))
+             ro = [b for b in bs if re.search(r"(?i)s[óo][ -]?leitura|somente[ -]leitura|read-only", b)
+-                  and re.search(r"(?i)edit|alter", b) and re.search(r"(?i)cs-state|review|veredito", b)]
++                  and re.search(r"(?i)edit|alter", b) and re.search(r"(?i)cs-estado|revisar|veredito", b)]
+             self.assertTrue(ro, "%s: falta dizer que só-leitura = não editar arquivos (e não deixar de registrar "
+                                 "o veredito)" % rel)
+-            self.assertTrue([b for b in bs if "abstain" in b], "%s: `abstain` (comando de estado do gate) ausente" % rel)
++            self.assertTrue([b for b in bs if "abster" in b], "%s: `abster` (comando de estado do gate) ausente" % rel)
+ 
+     def test_r3_regressao_enum_de_veredito_continua(self):
+         for rel in GATE_CARDS:
+@@ -398,7 +398,7 @@
+ 
+     def test_r3_regressao_dev_nao_recebe_comando_de_gate(self):
+         for rel in DEV_CARDS:
+-            self.assertNotIn("cs-state review --task", self.text(rel), rel)
++            self.assertNotIn("cs-estado revisar --tarefa", self.text(rel), rel)
+ 
+ 
+ class TestR4OrquestradorNaoDitaVeredito(EmitBase):
+@@ -515,7 +515,7 @@
+ # ================================================================================================ R7
+ class TestR7AllowedPathsNaoETerritorioInteiro(TreeRepo):
+     def assert_amend_hint(self, msg):
+-        self.assertIn("amend", msg, "recusa sem dica de `cs-state amend --field allowed_paths`:\n" + msg)
++        self.assertIn("emendar", msg, "recusa sem dica de `cs-estado emendar --campo allowed_paths`:\n" + msg)
+         self.assertIn("allowed_paths", msg, msg)
+ 
+     def test_r7_territorio_inteiro_recusado_no_start_e_no_check(self):

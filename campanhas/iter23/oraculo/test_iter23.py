@@ -49,6 +49,25 @@ NEW_VERSION = (0, 13, 0)
 GIT_ENV = {"GIT_AUTHOR_NAME": "Ana", "GIT_AUTHOR_EMAIL": "ana@x", "GIT_COMMITTER_NAME": "Ana",
            "GIT_COMMITTER_EMAIL": "ana@x"}
 SD = ".swarm"
+# mudança oficial 06 (iter31 fase 2, mapa `pastas` de nomes.json5): a .swarm/ em zonas. O alvo LEGADO (instalado pela
+# skill 0.12.x) continua no layout antigo até o `upgrade --apply` (é a entrada do upgrade); o resto, nas zonas.
+HD = os.path.join(SD, "motor", "harness")                        # harness → motor/harness
+OLD_HD = os.path.join(SD, "harness")
+ZONE_DIRS = {"backlog": os.path.join(SD, "trabalho", "backlog"),   # backlog → trabalho/backlog
+             "state": os.path.join(SD, "trabalho", "estado"),      # state → trabalho/estado
+             "archive": os.path.join(SD, "trabalho", "arquivo")}   # archive → trabalho/arquivo
+OLD_ZONE_DIRS = {z: os.path.join(SD, z) for z in ("backlog", "state", "archive")}
+EVENTS = os.path.join(SD, "trabalho", "eventos.jsonl")             # events.jsonl → trabalho/eventos.jsonl
+OLD_EVENTS = os.path.join(SD, "events.jsonl")
+_OLD_ROOTS = set()   # alvos ainda no layout antigo (instalados pela skill 0.12.x e não atualizados)
+
+
+def _hd(root):
+    return OLD_HD if root in _OLD_ROOTS else HD
+
+
+def _zone_dirs(root):
+    return OLD_ZONE_DIRS if root in _OLD_ROOTS else ZONE_DIRS
 AGENT = "dev-billing"
 VERIFY = "python3 -m unittest tests.test_ok"
 RED = "tests.test_red"
@@ -104,7 +123,7 @@ def cs_ok(skill, target, *args):
 
 def st(root, *args):
     """`cs-state` do próprio alvo (o `.swarm/bin/cs-state` chama este state.py)."""
-    return _run([sys.executable, os.path.join(root, SD, "harness", "state.py"), "--root", root] + list(args), root)
+    return _run([sys.executable, os.path.join(root, _hd(root), "state.py"), "--root", root] + list(args), root)
 
 
 def st_ok(root, *args):
@@ -129,7 +148,7 @@ def hook(root, mode, payload, actor=None, extra=None):
     p.update(actor or {})
     env = {"CLAUDE_PROJECT_DIR": root}
     env.update(extra or {})
-    return _run([sys.executable, os.path.join(root, SD, "harness", "guard.py"), mode], root, timeout=120,
+    return _run([sys.executable, os.path.join(root, _hd(root), "guard.py"), mode], root, timeout=120,
                 extra=env, stdin=json.dumps(p).encode())
 
 
@@ -192,14 +211,15 @@ def _strip_json5(txt):
 def item_files(root):
     """{path relativo: conteúdo} de todos os itens da árvore + events.jsonl (para provar que nada mudou)."""
     snap = {}
-    base = os.path.join(root, SD)
     for zone in ("backlog", "state", "archive"):
-        for dp, _, fns in os.walk(os.path.join(base, zone)):
+        zd = os.path.join(root, _zone_dirs(root)[zone])
+        for dp, _, fns in os.walk(zd):
             for fn in fns:
                 p = os.path.join(dp, fn)
                 with open(p, "rb") as f:
-                    snap[os.path.relpath(p, root)] = f.read()
-    ev = os.path.join(base, "events.jsonl")
+                    # chave = <zona>/<caminho dentro da zona>: o mesmo lugar na árvore antes e depois das zonas
+                    snap[os.path.join(zone, os.path.relpath(p, zd))] = f.read()
+    ev = os.path.join(root, OLD_EVENTS if root in _OLD_ROOTS else EVENTS)
     if os.path.exists(ev):
         with open(ev, "rb") as f:
             snap["events.jsonl"] = f.read()
@@ -210,7 +230,7 @@ def find_item(root, iid, zones=("backlog", "state", "archive")):
     """[(zona, path)] dos arquivos .json/.json5 cujo `id` é iid."""
     got = []
     for zone in zones:
-        for dp, _, fns in os.walk(os.path.join(root, SD, zone)):
+        for dp, _, fns in os.walk(os.path.join(root, _zone_dirs(root)[zone])):
             for fn in fns:
                 if not fn.endswith((".json", ".json5")):
                     continue
@@ -309,14 +329,19 @@ def make_target(skill, name):
     git(dest, "init", "-q")
     git(dest, "add", "-A")
     git(dest, "commit", "-q", "-m", "init")
+    if skill == SKILL:
+        _OLD_ROOTS.discard(dest)
+    else:
+        _OLD_ROOTS.add(dest)
     cs_ok(skill, dest, "init", "--platforms", "claude-code")
     cs_ok(skill, dest, "harness", "install", "--allow-outside")
     cs_ok(skill, dest, "emit", "--allow-outside")
     git(dest, "add", "-A")
     git(dest, "commit", "-q", "-m", "gerado pela skill")
     st_ok(dest, "init")
-    if not os.path.isfile(os.path.join(dest, SD, "events.jsonl")):
-        raise AssertionError("fixture: o alvo não ficou em modo árvore (.swarm/events.jsonl ausente)")
+    ev = OLD_EVENTS if dest in _OLD_ROOTS else EVENTS
+    if not os.path.isfile(os.path.join(dest, ev)):
+        raise AssertionError("fixture: o alvo não ficou em modo árvore (%s ausente)" % ev)
     return dest
 
 
@@ -326,6 +351,10 @@ def clone(src, name):
         shutil.rmtree(dst, ignore_errors=True)
         try:
             shutil.copytree(src, dst, symlinks=True)
+            if src in _OLD_ROOTS:
+                _OLD_ROOTS.add(dst)
+            else:
+                _OLD_ROOTS.discard(dst)
             return dst
         except shutil.Error:
             if attempt == 2:
@@ -414,6 +443,7 @@ def upgraded_base():
         r["plan"] = cs(SKILL, root, "upgrade")
         r["after_plan"] = item_files(root)
         r["apply"] = cs(SKILL, root, "upgrade", "--apply", "--allow-outside")
+        _OLD_ROOTS.discard(root)   # o upgrade 0.19.0 (mover-para-zonas) leva o alvo para as zonas
         r["after_apply"] = item_files(root)
         _TMP["up"] = r
     return _TMP["up"]
@@ -607,7 +637,7 @@ class TestCA05(unittest.TestCase):
     CASES = [
         ("allowed_path reservado", ("reservad", ".claude"),
          _us("Notas", RESERVED, "--backlog")),
-        ("FIX sem --fixes/--teste", ("fixes", "teste"),
+        ("FIX sem --fixes/--teste", ("corrige", "teste"),
          ["--tipo", "FIX", "--agent", AGENT, "--title", "Fix", "--allowed-path", "src/billing/pix.py",
           "--verify-cmd", VERIFY, "--backlog"]),
         ("CHORE sem --motivo", ("motivo",),
@@ -622,7 +652,7 @@ class TestCA05(unittest.TestCase):
         ("BUG sem --reproducao", ("reproducao",),
          ["--tipo", "BUG", "--agent", AGENT, "--title", "Bug", "--allowed-path", "src/billing/cupom2.py",
           "--verify-cmd", VERIFY, "--backlog"]),
-        ("task sem --verify-cmd", ("verify",),
+        ("task sem --verify-cmd", ("verificacao",),
          ["--tipo", "US", "--agent", AGENT, "--title", "US", "--allowed-path", "src/billing/boleto.py",
           "--como", "a", "--quero", "b", "--para", "c", "--criterio", C1, "--backlog"]),
     ]
@@ -727,7 +757,7 @@ class TestCA06(unittest.TestCase):
             self.assertIn(us, json.dumps(item(root, spr)[2]) + json.dumps(find_item(root, us)),
                           "sprint plan passou mas não vinculou %s: %s" % (us, txt))
         else:
-            self.assertRegex(txt, r"cs-state plan\b", "sprint plan recusado na árvore deveria apontar `cs-state plan "
+            self.assertRegex(txt, r"cs-estado planejar\b", "sprint plan recusado na árvore deveria apontar `cs-estado planejar "
                                                       "<id> --sprint <SPR>`: %s" % txt)
 
     def test_ca06_controle_plan_de_task_na_sprint(self):
@@ -737,13 +767,14 @@ class TestCA06(unittest.TestCase):
 
 
 # ================================================================================================ CA-07
-CMD_RE = re.compile(r"cs-state\s+(add|new|sprint\s+plan|plan|move)\b(\s+(?:[a-z]+|\.\.\.|<[^>]+>))?")
-FORBIDDEN_RE = re.compile(r"cs-state\s+add\s+(epic|feature|story)\b")
+CMD_RE = re.compile(r"cs-(?:state|estado)\s+(add|new|sprint\s+plan|plan|move|adicionar|criar|sprint\s+planejar|planejar|mover)\b"
+                    r"(\s+(?:[a-z]+|\.\.\.|<[^>]+>))?")
+FORBIDDEN_RE = re.compile(r"cs-(?:state\s+add\s+(epic|feature|story)|estado\s+adicionar\s+(epico|feature|historia))\b")
 
 
 def emitted_texts(root):
-    files = ["CLAUDE.md", ".claude/orchestrator.md", ".claude/skills/plan-sprint/SKILL.md", "Makefile",
-             "specialists.mk"]
+    files = ["CLAUDE.md", ".claude/orquestrador.md", ".claude/skills/planejar-sprint/SKILL.md", "Makefile",
+             ".swarm/motor/atalhos.mk"]   # specialists.mk → .swarm/motor/atalhos.mk (mapa pastas)
     ad = os.path.join(root, ".claude", "agents")
     files += [".claude/agents/" + f for f in sorted(os.listdir(ad)) if f.endswith(".md")] if os.path.isdir(ad) else []
     return {f: read_text(os.path.join(root, f)) for f in files if os.path.isfile(os.path.join(root, f))}
@@ -757,7 +788,7 @@ def cited_commands(root):
             for m in CMD_RE.finditer(ln):
                 verb = re.sub(r"\s+", " ", m.group(1))
                 kind = (m.group(2) or "").strip() or None
-                if verb not in ("add", "new"):
+                if verb not in ("add", "new", "adicionar", "criar"):
                     kind = None
                 got.setdefault((verb, kind), []).append("%s:%d" % (f, n))
     return got
@@ -810,6 +841,19 @@ class TestCA07(unittest.TestCase):
         concrete[("new", None)] = concrete[("new", "epico")]
         for k in ("...", "<tipo>", "<kind>"):
             concrete[("new", k)] = concrete[("new", "epico")]
+        # mudança oficial (iter31, D-65/D-74): o texto emitido cita o nome pt; o citado executa pelo nome pt
+        concrete[("criar", "epico")] = lambda: ["criar", "epico", "--title", nm(), "--objetivo", "x"]
+        concrete[("criar", "sprint")] = lambda: ["criar", "sprint", "--meta", nm()]
+        concrete[("criar", "feature")] = lambda: ["criar", "feature", "--title", nm(), "--backlog", "--aceite",
+                                                  ACEITE_RED]
+        concrete[("criar", "tarefa")] = lambda: ["criar", "tarefa"] + _us(nm(), "src/billing/taxa.py", "--backlog")
+        concrete[("criar", "historia")] = lambda: ["criar", "historia"] + concrete[("new", "story")]()[2:]
+        concrete[("adicionar", "tarefa")] = lambda: ["adicionar", "tarefa"] + concrete[("add", "task")]()[2:]
+        concrete[("planejar", None)] = lambda: ["planejar", task_backlog(), "--sprint", spr]
+        concrete[("mover", None)] = lambda: ["mover", task_backlog(), "--avulsa"]
+        concrete[("sprint planejar", None)] = lambda: ["sprint", "planejar"] + concrete[("sprint plan", None)]()[2:]
+        for k in (None, "...", "<tipo>", "<kind>"):
+            concrete[("criar", k)] = concrete[("criar", "epico")]
         bad = []
         for key, where in sorted(cmds.items(), key=lambda kv: (kv[0][0], kv[0][1] or "")):
             label = "cs-state %s%s (%s)" % (key[0], " " + key[1] if key[1] else "", ", ".join(where[:3]))
@@ -854,8 +898,9 @@ class TestCA08(unittest.TestCase):
                 continue
             near = "\n".join(txt.splitlines()[max(0, txt.splitlines().index(lines[0]) - 1):
                                               txt.splitlines().index(lines[0]) + 4])
-            if not re.search(r"cs-state (drop|amend) " + re.escape(iid), near):
-                bad.append("%s (%s) sem o comando `cs-state drop|amend %s ...` junto" % (iid, k, iid))
+            if not re.search(r"(?:cs-state (?:drop|amend)|cs-estado (?:descartar|emendar)) " + re.escape(iid), near):
+                bad.append("%s (%s) sem o comando `cs-state drop|amend %s ...` ou `cs-estado descartar|emendar %s ...` junto"
+                           % (iid, k, iid, iid))
         return bad
 
     def test_ca08_plano_lista_itens_presos_com_comando(self):
@@ -991,17 +1036,17 @@ class TestCA09(unittest.TestCase):
         self.assertEqual(bad, [], "fora da raiz (e fora da memory/) segue recusado: %s" % bad)
 
     def test_ca09_controle_escrita_no_projeto(self):
-        self.assertEqual(self.w(os.path.join(self.root, SD, "knowledge", "notas-da-ana.md"), MAIN), 0)
+        self.assertEqual(self.w(os.path.join(self.root, SD, "projeto", "conhecimento", "notas-da-ana.md"), MAIN), 0)
         self.assertEqual(self.w(os.path.join(self.root, "src", "billing", "coupons.py"), SUB), 0)
 
 
 # ================================================================================================ CA-10
 def _manifest_version(root):
-    return _strip_json5(read_text(os.path.join(root, SD, "harness", "MANIFEST.json5"))).get("version")
+    return _strip_json5(read_text(os.path.join(root, HD, "MANIFEST.json5"))).get("version")
 
 
 def _run_version(root):
-    return _strip_json5(read_text(os.path.join(root, SD, "run.json5"))).get("skill_version")
+    return _strip_json5(read_text(os.path.join(root, SD, "projeto", "execucao.json5"))).get("skill_version")
 
 
 class TestCA10(unittest.TestCase):

@@ -1,0 +1,13 @@
+--- a/campanhas/iter20/oraculo/test_iter20.py
++++ b/campanhas/iter20/oraculo/test_iter20.py
+@@ -52,8 +52,8 @@
+ 
+ ENGINE_FILE = ".swarm/harness/guard.py"          # motor: o upgrade 0.9.0 → 0.10.x o regrava (mudou na iter18)
+ ENGINE_FILE2 = ".swarm/harness/views.py"         # idem (usado na remoção)
+-EMIT_CHANGED = ".claude/orchestrator.md"         # emitido que o upgrade muda
+-EMIT_SAME = ".claude/skills/board/SKILL.md"      # emitido que o emit regrava com o mesmo conteúdo
++EMIT_CHANGED = ".claude/orquestrador.md"          # emitido que o upgrade muda
++EMIT_SAME = ".claude/skills/quadro-de-trabalho/SKILL.md"  # emitido que o emit regrava com o mesmo conteúdo
+ SRC_OUT = "src/web/app.py"                       # fonte do alvo, fora de qualquer allowed_paths
+ USER_SKILL = ".claude/skills/minha-skill/SKILL.md"   # skill do usuário: o upgrade não escreveu
+ ENGINE_NEW = ".swarm/harness/extra.py"           # arquivo novo no motor que o upgrade não escreveu

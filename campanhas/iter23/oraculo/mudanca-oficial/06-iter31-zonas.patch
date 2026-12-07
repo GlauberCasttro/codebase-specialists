@@ -1,0 +1,146 @@
+--- a/campanhas/iter23/oraculo/test_iter23.py
++++ b/campanhas/iter23/oraculo/test_iter23.py
+@@ -49,6 +49,25 @@
+ GIT_ENV = {"GIT_AUTHOR_NAME": "Ana", "GIT_AUTHOR_EMAIL": "ana@x", "GIT_COMMITTER_NAME": "Ana",
+            "GIT_COMMITTER_EMAIL": "ana@x"}
+ SD = ".swarm"
++# mudança oficial 06 (iter31 fase 2, mapa `pastas` de nomes.json5): a .swarm/ em zonas. O alvo LEGADO (instalado pela
++# skill 0.12.x) continua no layout antigo até o `upgrade --apply` (é a entrada do upgrade); o resto, nas zonas.
++HD = os.path.join(SD, "motor", "harness")                        # harness → motor/harness
++OLD_HD = os.path.join(SD, "harness")
++ZONE_DIRS = {"backlog": os.path.join(SD, "trabalho", "backlog"),   # backlog → trabalho/backlog
++             "state": os.path.join(SD, "trabalho", "estado"),      # state → trabalho/estado
++             "archive": os.path.join(SD, "trabalho", "arquivo")}   # archive → trabalho/arquivo
++OLD_ZONE_DIRS = {z: os.path.join(SD, z) for z in ("backlog", "state", "archive")}
++EVENTS = os.path.join(SD, "trabalho", "eventos.jsonl")             # events.jsonl → trabalho/eventos.jsonl
++OLD_EVENTS = os.path.join(SD, "events.jsonl")
++_OLD_ROOTS = set()   # alvos ainda no layout antigo (instalados pela skill 0.12.x e não atualizados)
++
++
++def _hd(root):
++    return OLD_HD if root in _OLD_ROOTS else HD
++
++
++def _zone_dirs(root):
++    return OLD_ZONE_DIRS if root in _OLD_ROOTS else ZONE_DIRS
+ AGENT = "dev-billing"
+ VERIFY = "python3 -m unittest tests.test_ok"
+ RED = "tests.test_red"
+@@ -104,7 +123,7 @@
+ 
+ def st(root, *args):
+     """`cs-state` do próprio alvo (o `.swarm/bin/cs-state` chama este state.py)."""
+-    return _run([sys.executable, os.path.join(root, SD, "harness", "state.py"), "--root", root] + list(args), root)
++    return _run([sys.executable, os.path.join(root, _hd(root), "state.py"), "--root", root] + list(args), root)
+ 
+ 
+ def st_ok(root, *args):
+@@ -129,7 +148,7 @@
+     p.update(actor or {})
+     env = {"CLAUDE_PROJECT_DIR": root}
+     env.update(extra or {})
+-    return _run([sys.executable, os.path.join(root, SD, "harness", "guard.py"), mode], root, timeout=120,
++    return _run([sys.executable, os.path.join(root, _hd(root), "guard.py"), mode], root, timeout=120,
+                 extra=env, stdin=json.dumps(p).encode())
+ 
+ 
+@@ -192,14 +211,15 @@
+ def item_files(root):
+     """{path relativo: conteúdo} de todos os itens da árvore + events.jsonl (para provar que nada mudou)."""
+     snap = {}
+-    base = os.path.join(root, SD)
+     for zone in ("backlog", "state", "archive"):
+-        for dp, _, fns in os.walk(os.path.join(base, zone)):
++        zd = os.path.join(root, _zone_dirs(root)[zone])
++        for dp, _, fns in os.walk(zd):
+             for fn in fns:
+                 p = os.path.join(dp, fn)
+                 with open(p, "rb") as f:
+-                    snap[os.path.relpath(p, root)] = f.read()
+-    ev = os.path.join(base, "events.jsonl")
++                    # chave = <zona>/<caminho dentro da zona>: o mesmo lugar na árvore antes e depois das zonas
++                    snap[os.path.join(zone, os.path.relpath(p, zd))] = f.read()
++    ev = os.path.join(root, OLD_EVENTS if root in _OLD_ROOTS else EVENTS)
+     if os.path.exists(ev):
+         with open(ev, "rb") as f:
+             snap["events.jsonl"] = f.read()
+@@ -210,7 +230,7 @@
+     """[(zona, path)] dos arquivos .json/.json5 cujo `id` é iid."""
+     got = []
+     for zone in zones:
+-        for dp, _, fns in os.walk(os.path.join(root, SD, zone)):
++        for dp, _, fns in os.walk(os.path.join(root, _zone_dirs(root)[zone])):
+             for fn in fns:
+                 if not fn.endswith((".json", ".json5")):
+                     continue
+@@ -309,14 +329,19 @@
+     git(dest, "init", "-q")
+     git(dest, "add", "-A")
+     git(dest, "commit", "-q", "-m", "init")
++    if skill == SKILL:
++        _OLD_ROOTS.discard(dest)
++    else:
++        _OLD_ROOTS.add(dest)
+     cs_ok(skill, dest, "init", "--platforms", "claude-code")
+     cs_ok(skill, dest, "harness", "install", "--allow-outside")
+     cs_ok(skill, dest, "emit", "--allow-outside")
+     git(dest, "add", "-A")
+     git(dest, "commit", "-q", "-m", "gerado pela skill")
+     st_ok(dest, "init")
+-    if not os.path.isfile(os.path.join(dest, SD, "events.jsonl")):
+-        raise AssertionError("fixture: o alvo não ficou em modo árvore (.swarm/events.jsonl ausente)")
++    ev = OLD_EVENTS if dest in _OLD_ROOTS else EVENTS
++    if not os.path.isfile(os.path.join(dest, ev)):
++        raise AssertionError("fixture: o alvo não ficou em modo árvore (%s ausente)" % ev)
+     return dest
+ 
+ 
+@@ -326,6 +351,10 @@
+         shutil.rmtree(dst, ignore_errors=True)
+         try:
+             shutil.copytree(src, dst, symlinks=True)
++            if src in _OLD_ROOTS:
++                _OLD_ROOTS.add(dst)
++            else:
++                _OLD_ROOTS.discard(dst)
+             return dst
+         except shutil.Error:
+             if attempt == 2:
+@@ -414,6 +443,7 @@
+         r["plan"] = cs(SKILL, root, "upgrade")
+         r["after_plan"] = item_files(root)
+         r["apply"] = cs(SKILL, root, "upgrade", "--apply", "--allow-outside")
++        _OLD_ROOTS.discard(root)   # o upgrade 0.19.0 (mover-para-zonas) leva o alvo para as zonas
+         r["after_apply"] = item_files(root)
+         _TMP["up"] = r
+     return _TMP["up"]
+@@ -744,7 +774,7 @@
+ 
+ def emitted_texts(root):
+     files = ["CLAUDE.md", ".claude/orquestrador.md", ".claude/skills/planejar-sprint/SKILL.md", "Makefile",
+-             "specialists.mk"]
++             ".swarm/motor/atalhos.mk"]   # specialists.mk → .swarm/motor/atalhos.mk (mapa pastas)
+     ad = os.path.join(root, ".claude", "agents")
+     files += [".claude/agents/" + f for f in sorted(os.listdir(ad)) if f.endswith(".md")] if os.path.isdir(ad) else []
+     return {f: read_text(os.path.join(root, f)) for f in files if os.path.isfile(os.path.join(root, f))}
+@@ -1006,17 +1036,17 @@
+         self.assertEqual(bad, [], "fora da raiz (e fora da memory/) segue recusado: %s" % bad)
+ 
+     def test_ca09_controle_escrita_no_projeto(self):
+-        self.assertEqual(self.w(os.path.join(self.root, SD, "knowledge", "notas-da-ana.md"), MAIN), 0)
++        self.assertEqual(self.w(os.path.join(self.root, SD, "projeto", "conhecimento", "notas-da-ana.md"), MAIN), 0)
+         self.assertEqual(self.w(os.path.join(self.root, "src", "billing", "coupons.py"), SUB), 0)
+ 
+ 
+ # ================================================================================================ CA-10
+ def _manifest_version(root):
+-    return _strip_json5(read_text(os.path.join(root, SD, "harness", "MANIFEST.json5"))).get("version")
++    return _strip_json5(read_text(os.path.join(root, HD, "MANIFEST.json5"))).get("version")
+ 
+ 
+ def _run_version(root):
+-    return _strip_json5(read_text(os.path.join(root, SD, "run.json5"))).get("skill_version")
++    return _strip_json5(read_text(os.path.join(root, SD, "projeto", "execucao.json5"))).get("skill_version")
+ 
+ 
+ class TestCA10(unittest.TestCase):

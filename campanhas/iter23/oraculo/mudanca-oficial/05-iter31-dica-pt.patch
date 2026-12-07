@@ -1,0 +1,14 @@
+--- a/campanhas/iter23/oraculo/test_iter23.py
++++ b/campanhas/iter23/oraculo/test_iter23.py
+@@ -868,8 +868,9 @@
+                 continue
+             near = "\n".join(txt.splitlines()[max(0, txt.splitlines().index(lines[0]) - 1):
+                                               txt.splitlines().index(lines[0]) + 4])
+-            if not re.search(r"cs-state (drop|amend) " + re.escape(iid), near):
+-                bad.append("%s (%s) sem o comando `cs-state drop|amend %s ...` junto" % (iid, k, iid))
++            if not re.search(r"(?:cs-state (?:drop|amend)|cs-estado (?:descartar|emendar)) " + re.escape(iid), near):
++                bad.append("%s (%s) sem o comando `cs-state drop|amend %s ...` ou `cs-estado descartar|emendar %s ...` junto"
++                           % (iid, k, iid, iid))
+         return bad
+ 
+     def test_ca08_plano_lista_itens_presos_com_comando(self):

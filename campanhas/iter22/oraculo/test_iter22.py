@@ -44,6 +44,12 @@ NEW_VERSION = (0, 12, 1)
 GIT_ENV = {"GIT_AUTHOR_NAME": "Ana", "GIT_AUTHOR_EMAIL": "ana@x", "GIT_COMMITTER_NAME": "Ana",
            "GIT_COMMITTER_EMAIL": "ana@x"}
 SD = ".swarm"
+HD = os.path.join(SD, "motor", "harness")   # mudança oficial 02 (iter31 fase 2): mapa pastas harness → motor/harness
+BD = SD + "/motor/comandos"                 # mudança oficial 02 (iter31 fase 2): mapa pastas bin → motor/comandos
+OLD_HD = os.path.join(SD, "harness")        # layout da skill 0.12.0 (entrada do upgrade; não muda)
+OLD_BD = SD + "/bin"                        # layout da skill 0.12.0 (entrada do upgrade; não muda)
+BIN = "cs-estado"      # mudança oficial 01 (iter31): binário cs-state → cs-estado (nomes.json5 binarios)
+OLD_BIN = "cs-state"   # o binário que a skill 0.12.0 (antes da iter31) instala
 AGENT = "dev-billing"
 VERIFY = "python3 -m unittest tests.test_ok"
 C1 = "AC-1|Dado pedido Quando aplico Então desconta|tests.test_ok"
@@ -90,15 +96,15 @@ def cs_ok(skill, target, *args):
     return out
 
 
-def st(root, *args, actor=None):
-    argv = [sys.executable, os.path.join(root, SD, "harness", "state.py"), "--root", root]
+def st(root, *args, actor=None, hd=HD):
+    argv = [sys.executable, os.path.join(root, hd, "state.py"), "--root", root]
     if actor:
         argv += ["--actor", actor]
     return _run(argv + list(args), root)
 
 
-def st_ok(root, *args, actor=None):
-    code, out, err = st(root, *args, actor=actor)
+def st_ok(root, *args, actor=None, hd=HD):
+    code, out, err = st(root, *args, actor=actor, hd=hd)
     if code != 0:
         raise AssertionError("cs-state %s → %d\n%s%s" % (" ".join(args), code, out[-3000:], err[-3000:]))
     return out
@@ -109,12 +115,12 @@ def bash(root, cmd):
     return _run(["bash", "-c", cmd], root)
 
 
-def hook_bash(root, cmd, actor=None):
+def hook_bash(root, cmd, actor=None, hd=HD):
     """Hook pre-bash REAL do alvo: `.swarm/harness/guard.py pre-bash` com o payload da ferramenta Bash."""
     payload = {"tool_name": "Bash", "tool_use_id": "tu-b", "tool_input": {"command": cmd}, "cwd": root,
                "session_id": "s-iter22"}
     payload.update(actor or {})
-    return _run([sys.executable, os.path.join(root, SD, "harness", "guard.py"), "pre-bash"], root, timeout=120,
+    return _run([sys.executable, os.path.join(root, hd, "guard.py"), "pre-bash"], root, timeout=120,
                 extra={"CLAUDE_PROJECT_DIR": root}, stdin=json.dumps(payload).encode())
 
 
@@ -194,14 +200,15 @@ def make_target(skill, name):
     cs_ok(skill, dest, "emit", "--allow-outside")
     git(dest, "add", "-A")
     git(dest, "commit", "-q", "-m", "gerado pela skill")
-    st_ok(dest, "init")
+    hd, bd = (HD, BD) if skill == SKILL else (OLD_HD, OLD_BD)
+    st_ok(dest, "init", hd=hd)
     out = st_ok(dest, "new", "task", "--tipo", "US", "--agent", AGENT, "--title", TITLE, "--avulsa",
                 "--allowed-path", "src/billing/coupons.py", "--verify-cmd", VERIFY, "--como", "cliente",
-                "--quero", "cupom", "--para", "pagar menos", "--criterio", C1)
+                "--quero", "cupom", "--para", "pagar menos", "--criterio", C1, hd=hd)
     got = CREATED_RE.findall(out)
     if not got:
         raise AssertionError("`new` deveria imprimir `criado <ID> em <path>`: %r" % out)
-    for need in (os.path.join(SD, "harness", "guard.py"), os.path.join(SD, "bin", "cs-state")):
+    for need in (os.path.join(hd, "guard.py"), os.path.join(bd, BIN if skill == SKILL else OLD_BIN)):
         if not os.path.exists(os.path.join(dest, need)):
             raise AssertionError("fixture: %s ausente no alvo" % need)
     return dest, got[0][0]
@@ -222,7 +229,7 @@ def subcommands(root):
     if not m:
         raise AssertionError("cs-state --help sem a lista {sub,...}: %r" % out[:600])
     subs = [s for s in m.group(1).split(",") if s]
-    if len(subs) < 40 or "show" not in subs:
+    if len(subs) < 40 or "mostrar" not in subs:
         raise AssertionError("argparse do cs-state com lista inesperada: %r" % subs)
     return subs
 
@@ -234,7 +241,7 @@ def assert_unblocked(tc, res, what):
 
 
 def assert_show_markdown(tc, root, tid):
-    code, out, err = bash(root, "%s/bin/cs-state show %s" % (SD, tid))
+    code, out, err = bash(root, "%s/%s show %s" % (BD, BIN, tid))
     tc.assertEqual(code, 0, "cs-state show %s → %d: %s%s" % (tid, code, out, err))
     tc.assertRegex(out, r"(?m)^#+ .*%s" % re.escape(tid), "show deveria ter título Markdown com o id: %r" % out[:600])
     tc.assertIn(TITLE, out)
@@ -247,28 +254,28 @@ SUB_ACTOR = {"agent_id": "ag-iter22", "agent_type": AGENT}
 class TestCA01(unittest.TestCase):
     def test_ca01_principal_show_pelo_hook_liberado_e_imprime_markdown(self):
         root, tid = target()
-        cmd = "%s/bin/cs-state show %s" % (SD, tid)
+        cmd = "%s/%s show %s" % (BD, BIN, tid)
         assert_unblocked(self, hook_bash(root, cmd), "principal: " + cmd)
         assert_show_markdown(self, root, tid)
 
     def test_ca01_principal_board_continua_liberado_controle(self):
         root, _ = target()
-        assert_unblocked(self, hook_bash(root, "%s/bin/cs-state board" % SD), "principal: cs-state board")
+        assert_unblocked(self, hook_bash(root, "%s/%s board" % (BD, BIN)), "principal: cs-state board")
 
 
 # ================================================================================================ CA-02
 class TestCA02(unittest.TestCase):
     def test_ca02_subagente_show_pelo_hook_liberado(self):
         root, tid = target()
-        cmd = "%s/bin/cs-state show %s" % (SD, tid)
+        cmd = "%s/%s show %s" % (BD, BIN, tid)
         assert_unblocked(self, hook_bash(root, cmd, SUB_ACTOR), "subagente: " + cmd)
         assert_show_markdown(self, root, tid)
 
     def test_ca02_subagente_mutacao_continua_barrada(self):
         root, tid = target()
-        for cmd in ("%s/bin/cs-state close %s --summary x" % (SD, tid),
-                    "%s/bin/cs-state start %s" % (SD, tid),
-                    "%s/bin/cs-state new task --tipo FIX --avulsa --title x" % SD):
+        for cmd in ("%s/%s close %s --summary x" % (BD, BIN, tid),
+                    "%s/%s start %s" % (BD, BIN, tid),
+                    "%s/%s new task --tipo FIX --avulsa --title x" % (BD, BIN)):
             code, out, err = hook_bash(root, cmd, SUB_ACTOR)
             self.assertEqual(code, 2, "subagente não pode mudar estado (%s): %d %s%s" % (cmd, code, out, err))
 
@@ -279,7 +286,7 @@ class TestCA03(unittest.TestCase):
         root, _ = target()
         sem_regra = []
         for sub in subcommands(root):
-            code, out, err = hook_bash(root, "%s/bin/cs-state %s" % (SD, sub))
+            code, out, err = hook_bash(root, "%s/%s %s" % (BD, BIN, sub))
             if "desconhecido" in out + err:
                 sem_regra.append(sub)
         self.assertEqual(sem_regra, [], "subcomandos do argparse sem regra no guard (o principal recebe "
@@ -334,8 +341,8 @@ def upgraded():
     if "up" not in _TMP:
         root, tid = make_target(old_skill(), "alvo-0.12.0")
         r = {"root": root, "tid": tid}
-        r["guard_before"] = read_text(os.path.join(root, SD, "harness", "guard.py"))
-        r["hook_before"] = hook_bash(root, "%s/bin/cs-state show %s" % (SD, tid))
+        r["guard_before"] = read_text(os.path.join(root, OLD_HD, "guard.py"))
+        r["hook_before"] = hook_bash(root, "%s/%s show %s" % (OLD_BD, OLD_BIN, tid), hd=OLD_HD)
         r["plan"] = cs(SKILL, root, "upgrade")
         r["apply"] = cs(SKILL, root, "upgrade", "--apply", "--allow-outside")
         _TMP["up"] = r
@@ -360,9 +367,9 @@ class TestCA04(unittest.TestCase):
         self.assertIn("0.12.1", out + err, "o plano do upgrade deveria listar a 0.12.1: %s" % (out + err)[-1500:])
         code, out, err = r["apply"]
         self.assertEqual(code, 0, "upgrade --apply → %d: %s%s" % (code, out[-2000:], err[-2000:]))
-        guard_after = read_text(os.path.join(r["root"], SD, "harness", "guard.py"))
+        guard_after = read_text(os.path.join(r["root"], HD, "guard.py"))
         self.assertNotEqual(guard_after, r["guard_before"], "o apply deveria reinstalar o guard do alvo")
-        assert_unblocked(self, hook_bash(r["root"], "%s/bin/cs-state show %s" % (SD, r["tid"])),
+        assert_unblocked(self, hook_bash(r["root"], "%s/%s show %s" % (BD, BIN, r["tid"])),
                          "alvo atualizado: show")
         assert_show_markdown(self, r["root"], r["tid"])
 

@@ -1,0 +1,71 @@
+--- a/campanhas/iter19/oraculo/test_iter19.py
++++ b/campanhas/iter19/oraculo/test_iter19.py
+@@ -365,8 +365,9 @@
+     git(dest, "commit", "-q", "-m", "gerado pela skill")
+     cs_ok(skill, dest, "harness", "install", "--allow-outside", "--git-hook")
+     hook = os.path.join(dest, ".git", "hooks", "pre-commit")
+-    if not os.path.islink(hook) or not os.readlink(hook).endswith("cs-precommit"):
+-        raise AssertionError("pre-commit não ficou ligado ao cs-precommit")
++    hook_name = "cs-pre-commit" if skill == SKILL else "cs-precommit"   # a 0.10.1 instala cs-precommit (iter31)
++    if not os.path.islink(hook) or not os.readlink(hook).endswith(hook_name):
++        raise AssertionError("pre-commit não ficou ligado ao %s" % hook_name)
+     return dest
+ 
+ 
+@@ -386,14 +387,14 @@
+     return _new(root, *a)[0][0]
+ 
+ 
+-def pipeline(root, tid, rel_file, agent="dev-billing", close=True, commit=True):
++def pipeline(root, tid, rel_file, agent="dev-billing", close=True, commit=True, revisor="revisor"):
+     """M2 inteira, sem atalho: dispatch (manual) → submit → verify → review → accept [→ commit → close]."""
+     st_ok(root, "dispatch", tid, "--manual", "--model", "sonnet")
+     write(root, rel_file, "# entregue por %s\n" % tid, mode="a")
+     st_ok(root, "submit", tid, "--files-changed", rel_file, "--check", "unittest: OK", "--risk", "nenhum",
+           "--handoff-notes", "ok", actor=agent)
+     st_ok(root, "verify", tid)
+-    st_ok(root, "review", tid, "--by", "reviewer", "--verdict", "PASS", "--findings", "conferido: teste verde")
++    st_ok(root, "review", tid, "--by", revisor, "--verdict", "PASS", "--findings", "conferido: teste verde")
+     st_ok(root, "accept", tid)
+     if commit:
+         commit_all(root, "entrega %s" % tid)
+@@ -401,7 +402,7 @@
+         st_ok(root, "close", tid, "--summary", "entregue")
+ 
+ 
+-def populate(root):
++def populate(root, revisor="revisor"):
+     """Estado REALISTA pelo motor instalado no alvo (≥ 30 eventos; itens em backlog/, state/ e archive/).
+     Devolve os ids. Tudo commitado pelo pre-commit do alvo (sem --no-verify)."""
+     ids = {}
+@@ -416,7 +417,7 @@
+     st_ok(root, "start", ids["started"])                          # iniciada com AC-1 e AC-2 (alvo do amend)
+     ids["closed"] = _us(root, ["--feature", "FEA-001"], "Total com cupom", "src/billing/total.py")
+     st_ok(root, "start", ids["closed"])
+-    pipeline(root, ids["closed"], "src/billing/total.py")         # fechada → archive/ (mesma árvore)
++    pipeline(root, ids["closed"], "src/billing/total.py", revisor=revisor)  # fechada → archive/ (mesma árvore)
+     got = _new(root, "story", "--tipo", "US", "--title", "Cupom na tela", "--feature", "FEA-001",
+                "--agents", "dev-billing", "--agents", "dev-web", "--como", "cliente", "--quero", "ver o cupom",
+                "--para", "confiar no total", "--criterio", C1, "--verify-cmd", VERIFY)
+@@ -425,10 +426,10 @@
+           "--reason", "estreitar o escopo (DoR)")                 # task não iniciada: emenda o item (R7, iter18)
+     ids["avulsa"] = _us(root, ["--avulsa"], "Ajusta boleto", "src/billing/boleto.py")
+     st_ok(root, "start", ids["avulsa"])
+-    pipeline(root, ids["avulsa"], "src/billing/boleto.py")        # avulsa fechada → archive/tasks/<ano>/<mês>/
++    pipeline(root, ids["avulsa"], "src/billing/boleto.py", revisor=revisor)  # avulsa fechada → archive/tasks/<ano>/<mês>/
+     ids["reopened"] = _us(root, ["--avulsa"], "Ajusta frete", "src/billing/money.py")
+     st_ok(root, "start", ids["reopened"])
+-    pipeline(root, ids["reopened"], "src/billing/money.py")
++    pipeline(root, ids["reopened"], "src/billing/money.py", revisor=revisor)
+     st_ok(root, "reopen", ids["reopened"], "--reason", "regrediu em producao")
+     ids["bug"] = _new(root, "task", "--tipo", "BUG", "--agent", "dev-web", "--title", "Rota quebra", "--backlog",
+                       "--allowed-path", "src/web/app.py", "--verify-cmd", VERIFY, "--reproducao", "accept.test_accept")[0][0]
+@@ -475,7 +476,7 @@
+     if key not in _TMP:
+         skill = SKILL if which == "new" else old_skill()
+         d = make_target(skill, os.path.join(_base_tmp(), "alvo-" + which))
+-        _TMP[key] = (d, populate(d))
++        _TMP[key] = (d, populate(d, revisor="revisor" if which == "new" else "reviewer"))  # agente da versão
+     return _TMP[key]
+ 
+ 

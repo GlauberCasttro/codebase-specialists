@@ -70,6 +70,13 @@ OLD_VERSION = "0.10.1"
 GIT_ENV = {"GIT_AUTHOR_NAME": "Ana", "GIT_AUTHOR_EMAIL": "ana@x", "GIT_COMMITTER_NAME": "Ana",
            "GIT_COMMITTER_EMAIL": "ana@x"}
 SD = ".swarm"
+# mudança oficial 05 (iter31, fase 2, CA-09..CA-13): caminhos da .swarm/ pelo mapa único `pastas` (nomes.json5).
+# A 0.10.1 (alvo antigo, entrada do upgrade) continua no layout antigo: _OLD_ROOTS marca os alvos que ela construiu.
+MOTOR = SD + "/motor/harness"            # pastas.harness
+COMANDOS = SD + "/motor/comandos/"       # pastas.bin
+MEM_INDEX = SD + "/trabalho/memoria/index"   # pastas.memory
+MEM_AGENTS = SD + "/trabalho/memoria/agents"  # pastas["state/memory"]
+_OLD_ROOTS = set()
 AGENT = "dev-cultivo"            # agente do território src/cultivo/**
 OTHER = "dev-painel"             # outro agente (src/painel/**)
 TERRITORY = "src/cultivo/**"
@@ -248,19 +255,22 @@ def domain_facts(extra_terms=0):
     }
 
 
-def make_domain_repo(dest, extra_terms=0):
-    """Repo do domínio inventado (estufa): produto + .swarm/team.json5 + .swarm/facts + mapas. Sem git."""
+def make_domain_repo(dest, extra_terms=0, zonas=True):
+    """Repo do domínio inventado (estufa): produto + .swarm/projeto/time.json5 + .swarm/projeto/fatos + mapas. Sem git.
+    zonas=False: layout da 0.10.1 (team.json5, facts/, knowledge/) para o alvo antigo."""
     shutil.rmtree(dest, ignore_errors=True)
     os.makedirs(dest)
     for rel, txt in PRODUCT.items():
         write(dest, rel, txt)
-    write(dest, SD + "/team.json5", "// fixture iter21\n" + json.dumps(domain_team(), ensure_ascii=False, indent=2))
+    write(dest, SD + ("/projeto/time.json5" if zonas else "/team.json5"), "// fixture iter21\n" + json.dumps(domain_team(), ensure_ascii=False, indent=2))
     for name, data in domain_facts(extra_terms).items():
-        write(dest, SD + "/facts/" + name, "// fixture iter21\n" + json.dumps(data, ensure_ascii=False))
+        rel = {"inventory.json5": "/regeneracao/inventario.json5", "graph.json5": "/regeneracao/grafo.json5"}.get(
+            name, "/projeto/fatos/" + name) if zonas else "/facts/" + name
+        write(dest, SD + rel, "// fixture iter21\n" + json.dumps(data, ensure_ascii=False))
     km = {"deps.json5": {"nodes": [{"id": AGENT}, {"id": OTHER}], "edges": [{"from": OTHER, "to": AGENT, "count": 1}]},
           "collision.json5": {"nodes": [{"id": AGENT}, {"id": OTHER}], "edges": [[OTHER, AGENT]]}}
     for name, data in km.items():
-        write(dest, SD + "/knowledge/" + name, "// fixture iter21\n" + json.dumps(data, ensure_ascii=False))
+        write(dest, SD + ("/projeto/conhecimento/" if zonas else "/knowledge/") + name, "// fixture iter21\n" + json.dumps(data, ensure_ascii=False))
     return dest
 
 
@@ -319,8 +329,8 @@ def cs_ok(skill, target, *args):
 
 
 def tool(root, name, *args, actor=None):
-    """CLI do motor INSTALADO no alvo (.swarm/harness/<name>.py)."""
-    argv = [sys.executable, os.path.join(root, SD, "harness", name + ".py"), "--root", root]
+    """CLI do motor INSTALADO no alvo (.swarm/motor/harness/<name>.py; .swarm/harness/ no alvo da 0.10.1)."""
+    argv = [sys.executable, os.path.join(harness_dir(root), name + ".py"), "--root", root]
     if actor:
         argv += ["--actor", actor]
     return run(argv + list(args), root)
@@ -370,7 +380,13 @@ def new_dir(name):
 def copy_target(tpl, name):
     d = new_dir(name)
     shutil.copytree(tpl, d, symlinks=True)
+    if tpl in _OLD_ROOTS:
+        _OLD_ROOTS.add(d)
     return d
+
+
+def harness_dir(root):
+    return os.path.join(root, SD, "harness") if root in _OLD_ROOTS else os.path.join(root, MOTOR)
 
 
 def notebook_rel(agent):
@@ -442,7 +458,9 @@ def try_commit(root, msg):
 def build_target(skill, dest, platforms="claude-code", hook=True, extra_terms=0):
     """Alvo do domínio: init + harness install + emit pela skill dada, cs-state init, tudo commitado; depois o
     pre-commit ligado (`harness install --git-hook`) e sondado (barra fonte fora de allowed_paths)."""
-    make_domain_repo(dest, extra_terms)
+    make_domain_repo(dest, extra_terms, zonas=(skill == SKILL))
+    if skill != SKILL:
+        _OLD_ROOTS.add(dest)
     git(dest, "init", "-q")
     for k, v in (("gc.auto", "0"), ("gc.autoDetach", "false"), ("maintenance.auto", "false")):
         git(dest, "config", k, v)                # sem gc/maintenance em segundo plano (a cópia do alvo corre com ele)
@@ -457,8 +475,9 @@ def build_target(skill, dest, platforms="claude-code", hook=True, extra_terms=0)
     if hook:
         cs_ok(skill, dest, "harness", "install", "--allow-outside", "--git-hook")
         hk = os.path.join(dest, ".git", "hooks", "pre-commit")
-        if not os.path.islink(hk) or not os.readlink(hk).endswith("cs-precommit"):
-            raise AssertionError("pre-commit não ficou ligado ao cs-precommit")
+        hook_name = "cs-pre-commit" if skill == SKILL else "cs-precommit"   # a 0.10.1 instala cs-precommit (iter31)
+        if not os.path.islink(hk) or not os.readlink(hk).endswith(hook_name):
+            raise AssertionError("pre-commit não ficou ligado ao %s" % hook_name)
         write(dest, "src/painel/app.py", "# sonda\n", mode="a")
         git(dest, "add", "--", "src/painel/app.py")
         code, out, _ = try_commit(dest, "sonda")
@@ -529,7 +548,7 @@ def dispatched_task(root, agent=AGENT, path="src/cultivo/clima.py", title="Ajust
 
 
 def guard(root, mode, payload):
-    return run([sys.executable, os.path.join(root, SD, "harness", "guard.py"), mode], root,
+    return run([sys.executable, os.path.join(harness_dir(root), "guard.py"), mode], root,
                stdin=json.dumps(payload), extra={"CLAUDE_PROJECT_DIR": root})
 
 
@@ -549,7 +568,7 @@ def trail_hits(root, token):
     base = os.path.join(root, SD)
     for dp, dns, fns in os.walk(base):
         rel_dp = os.path.relpath(dp, root).replace(os.sep, "/")
-        if rel_dp.startswith(SD + "/memory/index") or rel_dp.startswith(SD + "/harness"):
+        if rel_dp.startswith(MEM_INDEX) or rel_dp.startswith(MOTOR):
             dns[:] = []
             continue
         for fn in fns:
@@ -621,7 +640,7 @@ class TestM1CadernoGerado(Alvo):
         self.assertIn("marcador-m1c", section_text(blk, "correcoes recebidas"))
         self.assertIn(norm(FOOTGUN), norm(section_text(blk, "armadilhas")), "armadilha do cartão no bloco")
         q = section_text(blk, "quando pesquisar")
-        self.assertIn("cs-mem search", q, "gatilho de pesquisa com o comando")
+        self.assertIn("cs-memoria buscar", q, "gatilho de pesquisa com o comando")
         self.assertTrue(any(re.search(r"\b%s\b" % re.escape(norm(t)), norm(q)) for t, _ in TERMS),
                         "gatilho derivado de termo do território (scan):\n%s" % q)
 
@@ -671,7 +690,7 @@ class TestM2Regeneracao(Alvo):
         correct(self.root, AGENT, "use a chave do pré-requisito marcador-m2d")
         correct(self.root, AGENT, "regue de manhã marcador-m2e sombreamento umidade")
         self.assertIn("marcador-m2d", block_of(self.root, AGENT)[2])
-        lf = [os.path.join(dp, f) for dp, _, fns in os.walk(os.path.join(self.root, SD, "state", "memory", "agents"))
+        lf = [os.path.join(dp, f) for dp, _, fns in os.walk(os.path.join(self.root, MEM_AGENTS))
               for f in fns if f.split(".")[0] == AGENT]
         self.assertEqual(len(lf), 1, lf)
         data = json5io().loads(read_text(lf[0]))
@@ -1074,7 +1093,7 @@ class TestM10Consultei(Alvo):
             code, out, err = tool(self.root, "state", *args)
             parts.append(out + err)
         for dp, dns, fns in os.walk(os.path.join(self.root, SD)):
-            if os.path.relpath(dp, self.root).startswith(os.path.join(SD, "harness")):
+            if os.path.relpath(dp, self.root).startswith(os.path.join(SD, "motor", "harness")):
                 dns[:] = []
                 continue
             for fn in fns:
@@ -1108,7 +1127,7 @@ FAULT_FLAG = "--fault"          # contrato mínimo (ESPEC, M11): quem errou — 
 
 
 def lessons_of(root, agent):
-    d = os.path.join(root, SD, "state", "memory", "agents")
+    d = os.path.join(root, MEM_AGENTS)
     fs = [os.path.join(d, f) for f in (os.listdir(d) if os.path.isdir(d) else []) if f.split(".")[0] == agent]
     out = []
     for f in fs:
@@ -1138,8 +1157,8 @@ class TestM11QuemErrou(Alvo):
         self.assertIn("marcador-m11a", block_of(self.root, AGENT)[2])
 
     def test_m11_correct_skill_pergunta_quem_errou(self):
-        txt = read_text(os.path.join(self.root, ".claude", "skills", "correct", "SKILL.md"))
-        self.assertIn(FAULT_FLAG, txt, "o /correct gerado classifica de quem é o erro")
+        txt = read_text(os.path.join(self.root, ".claude", "skills", "registrar-licao", "SKILL.md"))
+        self.assertIn(FAULT_FLAG, txt, "o /registrar-licao gerado classifica de quem é o erro")
         self.assertIn("brief", txt)
 
 
@@ -1153,7 +1172,7 @@ def jsonl_texts(root):
     out = {}
     for dp, dns, fns in os.walk(os.path.join(root, SD)):
         rel_dp = os.path.relpath(dp, root).replace(os.sep, "/")
-        if rel_dp.startswith(SD + "/memory/index") or rel_dp.startswith(SD + "/harness"):
+        if rel_dp.startswith(MEM_INDEX) or rel_dp.startswith(MOTOR):
             dns[:] = []
             continue
         for fn in fns:
@@ -1245,12 +1264,12 @@ class TestM12Refinamento(Alvo):
         self.assertIn("refinada-m12", inj)
 
     def test_m12_correct_mostra_e_confirma_antes_de_gravar(self):
-        txt = read_text(os.path.join(self.root, ".claude", "skills", "correct", "SKILL.md"))
+        txt = read_text(os.path.join(self.root, ".claude", "skills", "registrar-licao", "SKILL.md"))
         body = norm(txt.split("---", 2)[-1])
-        i_cmd = body.find("cs-mem correct")
+        i_cmd = body.find("cs-memoria registrar-licao")
         i_conf = body.find("confirm")
-        self.assertGreaterEqual(i_conf, 0, "o /correct pede confirmação ao humano")
-        self.assertLess(i_conf, i_cmd, "a confirmação vem ANTES do `cs-mem correct`")
+        self.assertGreaterEqual(i_conf, 0, "o /registrar-licao pede confirmação ao humano")
+        self.assertLess(i_conf, i_cmd, "a confirmação vem ANTES do `cs-memoria registrar-licao`")
         for w in ("errado", "certo", "porque"):
             self.assertIn(w, body[:i_cmd], "mostra a lição formulada (%s) antes de gravar" % w)
         code, h, e = mem(self.root, "correct", "--help")
@@ -1266,15 +1285,15 @@ class TestM12Refinamento(Alvo):
 
 # ================================================================================================ M13
 def documented_check_cmds(root, agent, brief):
-    """O comando `cs-mem check` EXATAMENTE como o cartão emitido e o brief mandam rodar (texto do artefato)."""
+    """O comando `cs-memoria conferir` EXATAMENTE como o cartão emitido e o brief mandam rodar (texto do artefato)."""
     out = []
     card = read_text(os.path.join(root, ".claude", "agents", agent + ".md"))
     for src, txt in (("cartão", card), ("brief", brief)):
-        m = re.search(r"((?:\./)?(?:\.swarm/bin/)?cs-mem check[^`\n(]*)", txt)
+        m = re.search(r"((?:\./)?(?:\.swarm/motor/comandos/)?cs-memoria conferir[^`\n(]*)", txt)
         if m:
             cmd = m.group(1).strip()
             if not cmd.startswith((".swarm/", "./")):
-                cmd = ".swarm/bin/" + cmd
+                cmd = COMANDOS + cmd
             out.append((src, cmd))
     return out
 
@@ -1319,7 +1338,7 @@ class TestM13CheckDocumentado(Alvo):
         correct(self.root, "qa", "use fixture de lote marcador-m13c", paths=("tests/**",))
         brief = st_ok(self.root, "brief", self.tid)
         cmds = documented_check_cmds(self.root, "qa", brief)
-        self.assertEqual(sorted(c for c, _ in cmds), ["brief", "cartão"], "cartão e brief mandam rodar cs-mem check")
+        self.assertEqual(sorted(c for c, _ in cmds), ["brief", "cartão"], "cartão e brief mandam rodar cs-memoria conferir")
         for src, cmd in cmds:
             self.assertNotIn("<", cmd, "o comando do %s tem placeholder que o agente não sabe preencher: %s" % (src, cmd))
             code, out, err = self.run_cmd(cmd)

@@ -52,6 +52,42 @@ NEW_VERSION = (0, 15, 0)
 GIT_ENV = {"GIT_AUTHOR_NAME": "Ana", "GIT_AUTHOR_EMAIL": "ana@x", "GIT_COMMITTER_NAME": "Ana",
            "GIT_COMMITTER_EMAIL": "ana@x"}
 SD = ".swarm"
+# mudança oficial 04 (iter31 fase 2, mapa `pastas` de nomes.json5): a .swarm/ em zonas. O alvo instalado pela skill
+# antiga (0.13.1 ou 0.14.0) continua no layout antigo até o `upgrade --apply` (é a ENTRADA do upgrade); o resto, nas zonas.
+HD = os.path.join(SD, "motor", "harness")                          # harness → motor/harness
+OLD_HD = os.path.join(SD, "harness")
+ZONE_DIRS = {"backlog": os.path.join(SD, "trabalho", "backlog"),     # backlog → trabalho/backlog
+             "state": os.path.join(SD, "trabalho", "estado"),        # state → trabalho/estado
+             "archive": os.path.join(SD, "trabalho", "arquivo")}     # archive → trabalho/arquivo
+OLD_ZONE_DIRS = {z: os.path.join(SD, z) for z in ("backlog", "state", "archive")}
+EVENTS = os.path.join(SD, "trabalho", "eventos.jsonl")               # events.jsonl → trabalho/eventos.jsonl
+OLD_EVENTS = os.path.join(SD, "events.jsonl")
+_OLD_ROOTS = set()   # alvos ainda no layout antigo (instalados pela skill antiga e ainda não atualizados)
+
+
+def _hd(root):
+    return OLD_HD if root in _OLD_ROOTS else HD
+
+
+def _zone_dirs(root):
+    return OLD_ZONE_DIRS if root in _OLD_ROOTS else ZONE_DIRS
+
+
+def _events(root):
+    return OLD_EVENTS if root in _OLD_ROOTS else EVENTS
+
+
+def _run_json5(root):
+    return os.path.join(SD, "run.json5") if root in _OLD_ROOTS else os.path.join(SD, "projeto", "execucao.json5")   # run.json5 → projeto/execucao.json5
+
+
+def _sessoes(root):
+    return os.path.join(SD, "state", "sessoes") if root in _OLD_ROOTS else os.path.join(SD, "trabalho", "sessao")   # state/sessoes → trabalho/sessao
+
+
+def _item_rel(root, zone, path):
+    """<zona>/<caminho dentro da zona>: o mesmo lugar na árvore nos dois layouts (o nome da pasta da zona segue o mapa)."""
+    return os.path.join(zone, os.path.relpath(path, os.path.join(root, _zone_dirs(root)[zone])))
 AGENT = "dev-billing"
 OTHER = "dev-web"
 VERIFY = "python3 -m unittest tests.test_ok"
@@ -85,6 +121,35 @@ for _m in (ITER26_FLAGS, ROUTE_FLAGS, AUTO_FLAGS, STATE_TREE_FLAGS):
 PT_NAMES = sorted(k[2:] for k in PT_TO_EN)
 # flag pt citada: `--nome` inteiro (nem `--no-settings`, nem `--nos` quando se procura `--no`, nem `--metadata`)
 PT_FLAG_RX = re.compile(r"(?<![\w-])--(%s)(?![\w-])" % "|".join(sorted(PT_NAMES, key=len, reverse=True)))
+# mudança oficial (iter31, D-67 item 1, D-73, D-74): a trava se INVERTE — o pt é o nome documentado e o en é aceito por
+# baixo, fora da ajuda e dos textos. EN_TO_PT = os pares acima cujo en tem ESTE pt em nomes.json5 `flags` (literal, não
+# importado do produto). Fora: `--gate` (jargão, D-73: fica en; `--portao` não está na tabela).
+EN_TO_PT = {"--objective": "--objetivo", "--metric": "--metrica", "--goal": "--meta", "--epic": "--epico",
+            "--accept-cmd": "--aceite", "--proving-test": "--teste", "--criterion": "--criterio",
+            "--standalone": "--avulsa", "--return": "--devolver", "--nodes": "--nos", "--regression": "--regressao",
+            "--class": "--classe", "--budget": "--orcamento", "--escalation": "--escalada", "--type": "--tipo",
+            "--covers": "--cobre", "--reason": "--motivo", "--evidence": "--evidencia", "--text": "--texto",
+            "--condition": "--condicao", "--node": "--no", "--provenance": "--procedencia", "--as-a": "--como",
+            "--i-want": "--quero", "--so-that": "--para", "--failing-test": "--reproducao"}
+EN_NAMES = sorted(k[2:] for k in EN_TO_PT)
+EN_FLAG_RX = re.compile(r"(?<![\w-])--(%s)(?![\w-])" % "|".join(sorted(EN_NAMES, key=len, reverse=True)))
+# 2ª rodada (D-78): a tabela única cobre a CLI do MOTOR do alvo (cs-estado, cs-autonomo, cs-rota, cs-memoria,
+# cs-sessao). A CLI do PRODUTO (`cs.py facts|probes|stage`, `{CS}` nos prompts) e ferramentas de fora (`ac.py`, `rg`)
+# não foram renomeadas: na direção en, a citação nesse contexto não conta. Contexto = a linha de tabela, ou o
+# parágrafo/bloco cercado de Markdown, ou a string do código; e os módulos da CLI do produto (scripts/facts,
+# scripts/probes, scripts/stage), cujas flags não estão na tabela.
+PRODUCT_CLI_RX = re.compile(r"cs\.py|\{CS\}|(?<![\w-])cs (?:stage|probes|facts)\b"
+                            r"|\b(?:stage skip|probes (?:check|generate)|facts (?:interpret|spotcheck))\b"
+                            r"|--allow-non-specialist|\bac\.py\b|(?<![\w-])rg -")
+MOTOR_BIN_RX = re.compile(r"(?<![\w-])cs-(?:state|estado|auto|autonomo|route|rota|mem|memoria|session|sessao)"
+                          r"(?![\w-])")
+PRODUCT_CLI_DIRS = tuple(os.path.join("scripts", d) + os.sep for d in ("facts", "probes", "stage"))
+# 3ª rodada (D-79): documentos HISTÓRICOS registram o que se digitava em cada versão e não são reescritos (precedente:
+# o patch do iter28 já trata o docs/09-upgrade.md como histórico). Isentos SÓ na direção en, por LISTA FECHADA de
+# caminhos exatos relativos à skill (igualdade, sem glob/prefixo/pasta): documento novo fora da lista segue travado.
+HISTORICAL_DOCS = tuple(os.path.join("docs", f) for f in ("09-upgrade.md", "ROADMAP-proxima-rodada.md",
+                                                           "ROADMAP-rodada-seguinte.md", "PONTOS-DO-FOUNDER.md",
+                                                           "AUTONOMIA-DESENHO.md"))
 # chaves pt da forma interna da 0.14.0 (hcore.py:254-310 no HEAD 9e908e0), LITERAIS
 ITEM_PT_KEYS = {"tipo", "como", "quero", "para", "criterios", "teste", "reproducao", "motivo", "aceite", "epico",
                 "objetivo", "metrica", "meta", "reaberta", "reaberturas", "historico",
@@ -135,7 +200,7 @@ def cs_ok(skill, target, *args):
 
 def tool(root, name, *args, actor=None, extra=None):
     """bin do motor INSTALADO no alvo (.swarm/harness/<name>.py --root <alvo>), o que .swarm/bin/cs-* chama."""
-    argv = [sys.executable, os.path.join(root, SD, "harness", name + ".py"), "--root", root]
+    argv = [sys.executable, os.path.join(root, _hd(root), name + ".py"), "--root", root]
     if actor:
         argv += ["--actor", actor]
     return _run(argv + list(args), root, extra=extra)
@@ -225,7 +290,7 @@ def all_items(root):
     """{id: (zona, path, dict)} de todos os arquivos de item da árvore (backlog/state/archive)."""
     got = {}
     for zone in ("backlog", "state", "archive"):
-        for dp, _, fns in os.walk(os.path.join(root, SD, zone)):
+        for dp, _, fns in os.walk(os.path.join(root, _zone_dirs(root)[zone])):
             for fn in fns:
                 if not fn.endswith((".json", ".json5")):
                     continue
@@ -386,14 +451,18 @@ def make_target(skill, name, flag="--allow-outside"):
     git(dest, "init", "-q")
     git(dest, "add", "-A")
     git(dest, "commit", "-q", "-m", "init")
+    if skill == SKILL:
+        _OLD_ROOTS.discard(dest)
+    else:
+        _OLD_ROOTS.add(dest)
     cs_ok(skill, dest, "init", "--platforms", "claude-code")
     cs_ok(skill, dest, "harness", "install", flag)
     cs_ok(skill, dest, "emit", flag)
     git(dest, "add", "-A")
     git(dest, "commit", "-q", "-m", "gerado pela skill")
     st_ok(dest, "init")
-    if not os.path.isfile(os.path.join(dest, SD, "events.jsonl")):
-        raise AssertionError("fixture: o alvo não ficou em modo árvore (.swarm/events.jsonl ausente)")
+    if not os.path.isfile(os.path.join(dest, _events(dest))):
+        raise AssertionError("fixture: o alvo não ficou em modo árvore (%s ausente)" % _events(dest))
     return dest
 
 
@@ -403,6 +472,10 @@ def clone(src, name):
         shutil.rmtree(dst, ignore_errors=True)
         try:
             shutil.copytree(src, dst, symlinks=True)
+            if src in _OLD_ROOTS:
+                _OLD_ROOTS.add(dst)
+            else:
+                _OLD_ROOTS.discard(dst)
             return dst
         except shutil.Error:
             if attempt == 2:
@@ -535,12 +608,12 @@ def auto_ok(root, *args):
 
 def approve(root, *flags):
     """`cs-auto approve --by Ana <flags>` no pty com a senha de teste → (exit, saída)."""
-    argv = [sys.executable, os.path.join(root, SD, "harness", "auto.py"), "--root", root, "approve", "--by", HUMAN]
+    argv = [sys.executable, os.path.join(root, _hd(root), "auto.py"), "--root", root, "approve", "--by", HUMAN]
     return run_tty(argv + list(flags), root, _env({"CS_SENHA_FILE": senha_file()}))
 
 
 def mandate(root, mid="MAN-001"):
-    d = os.path.join(root, SD, "state", "mandatos", mid)
+    d = os.path.join(root, _zone_dirs(root)["state"], "mandatos", mid)   # state → trabalho/estado
     fs = [f for f in sorted(os.listdir(d)) if re.match(r"^mandato\.json5?$", f)] if os.path.isdir(d) else []
     if len(fs) != 1:
         raise AssertionError("mandato %s: esperado 1 arquivo mandato.json[5], veio %s" % (mid, fs))
@@ -636,7 +709,7 @@ def _strip_top(d, keys=("relogio", "updated_at")):
 
 def mandate_view(root, mid="MAN-001"):
     """{nome normalizado: conteúdo normalizado} da pasta do mandato (relógio e updated_at fora: medem duração)."""
-    d = os.path.join(root, SD, "state", "mandatos", mid)
+    d = os.path.join(root, _zone_dirs(root)["state"], "mandatos", mid)   # state → trabalho/estado
     out = {}
     for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
         p = os.path.join(d, fn)
@@ -677,7 +750,7 @@ def legacy_0140():
         src, ids = legacy_0131()
         root = clone(src, "base-0140-legada")
         cs_ok(old_skill(), root, "upgrade", "--apply", "--allow-outside")
-        run = read_text(os.path.join(root, SD, "run.json5"))
+        run = read_text(os.path.join(root, _run_json5(root)))
         if not re.search(r'skill_version:\s*"0\.14\.0"', run):
             raise AssertionError("fixture: o alvo legado deveria estar na 0.14.0: %s" % run[:400])
         if item(root, ids["epc"])[2].get("kind") != "epico":
@@ -716,7 +789,8 @@ def emitted_text_lines(root):
     """[(rel, nº, linha)] dos textos emitidos (CLAUDE.md, AGENTS.md, Makefile/*.mk, .claude/**, .cursor, .github,
     .swarm/emit), fora dos cadernos (.claude/agent-memory) — mesma lista da iter26."""
     got, cands = [], []
-    for rel in ("CLAUDE.md", "AGENTS.md", "Makefile", "specialists.mk"):
+    mk = "specialists.mk" if root in _OLD_ROOTS else os.path.join(SD, "motor", "atalhos.mk")   # specialists.mk → .swarm/motor/atalhos.mk
+    for rel in ("CLAUDE.md", "AGENTS.md", "Makefile", mk):
         if os.path.isfile(os.path.join(root, rel)):
             cands.append(rel)
     for d in (".claude", ".cursor", ".github", os.path.join(SD, "emit")):
@@ -737,32 +811,60 @@ def emitted_text_lines(root):
 
 
 # ---------------------------------------------------------------- varredura de flag pt (CA-05, CA-09)
-def _alias_row(line, pt):
-    """linha de TABELA Markdown (começa com `|`) que traz o pt E o seu en: tabela de alias (isenta)."""
-    return line.lstrip().startswith("|") and any(re.search(re.escape(en) + r"(?![\w-])", line) for en in PT_TO_EN[pt])
+def _alias_row(line, pt, en=False):
+    """linha de TABELA Markdown (começa com `|`) que traz o pt E o seu en: tabela de alias (isenta). en=True: `pt` é a
+    flag en achada e o par é o seu pt (EN_TO_PT)."""
+    pares = [EN_TO_PT[pt]] if en else PT_TO_EN[pt]
+    return line.lstrip().startswith("|") and any(re.search(re.escape(x) + r"(?![\w-])", line) for x in pares)
 
 
-def line_hits(rel, i, line):
+def line_hits(rel, i, line, en=False):
     out = []
-    for m in PT_FLAG_RX.finditer(line):
+    for m in (EN_FLAG_RX if en else PT_FLAG_RX).finditer(line):
         pt = m.group(0)
-        if not _alias_row(line, pt):
+        if not _alias_row(line, pt, en):
             out.append("%s:%d: %s  ← %s" % (rel, i, line.strip()[:150], pt))
     return out
 
 
-def text_file_hits(path, rel):
+def product_cli_lines(lines):
+    """2ª rodada (D-78): números (1-based) das linhas em contexto da CLI do produto: (a) a linha que a cita; (b) a
+    linha de prosa sem binário do motor logo depois (sem branco) de uma linha de prosa que cita a CLI do produto e
+    nenhum binário do motor (comando quebrado em duas linhas); (c) o bloco cercado (```) de ajuda `usage: cs.py …`."""
+    skip, prev, fence, usage, first = set(), None, False, False, False
+    for i, ln in enumerate(lines, 1):
+        st_ = ln.strip()
+        if st_.startswith("```"):
+            fence, usage, first, prev = not fence, False, not fence, None
+            continue
+        if fence and first and st_:
+            first = False
+            usage = st_.startswith("usage: ") and bool(PRODUCT_CLI_RX.search(st_))
+        if usage:
+            skip.add(i)
+            continue
+        cli, motor = bool(PRODUCT_CLI_RX.search(ln)), bool(MOTOR_BIN_RX.search(ln))
+        prosa = bool(st_) and not fence and not st_.startswith("|")
+        if cli or (prosa and not motor and prev == "cli"):
+            skip.add(i)
+        prev = ("cli" if cli and not motor else "x") if prosa else None
+    return skip
+
+def text_file_hits(path, rel, en=False):
     try:
         txt = read_text(path)
     except (UnicodeDecodeError, OSError):
         return []
     out = []
-    for i, ln in enumerate(txt.splitlines(), 1):
-        out += line_hits(rel, i, ln)
+    lines = txt.splitlines()
+    skip = product_cli_lines(lines) if en else set()
+    for i, ln in enumerate(lines, 1):
+        if i not in skip:
+            out += line_hits(rel, i, ln, en)
     return out
 
 
-def tree_text_hits(base, rels, exts=None, skip=()):
+def tree_text_hits(base, rels, exts=None, skip=(), en=False):
     out = []
     for rel in rels:
         p = os.path.join(base, rel)
@@ -771,21 +873,21 @@ def tree_text_hits(base, rels, exts=None, skip=()):
             r = os.path.relpath(f, base)
             if "__pycache__" in r or r in skip or (exts and not r.endswith(exts)):
                 continue
-            out += text_file_hits(f, r)
+            out += text_file_hits(f, r, en)
     return out
 
 
-def emitted_hits(root):
+def emitted_hits(root, en=False):
     out = []
     for rel, i, ln in emitted_text_lines(root):
-        out += line_hits(rel, i, ln)
+        out += line_hits(rel, i, ln, en)
     return out
 
 
 BARE_FLAG = re.compile(r"^-{1,2}[A-Za-z][\w-]*$")
 
 
-def code_string_hits(src, rel):
+def code_string_hits(src, rel, en=False):
     """strings do código (ast.Constant, inclusive partes de f-string) que citam flag pt. Isentas: docstrings e a
     string que é SÓ um nome de flag (`"--objetivo"`: tabela de alias / registro no argparse)."""
     try:
@@ -805,12 +907,14 @@ def code_string_hits(src, rel):
             s = node.value
             if BARE_FLAG.match(s.strip()):
                 continue
-            for m in PT_FLAG_RX.finditer(s):
+            if en and PRODUCT_CLI_RX.search(s):          # 2ª rodada (D-78): CLI do produto, fora da tabela
+                continue
+            for m in (EN_FLAG_RX if en else PT_FLAG_RX).finditer(s):
                 out.append("%s:%s: %r  ← %s" % (rel, getattr(node, "lineno", "?"), s.strip()[:120], m.group(0)))
     return out
 
 
-def code_hits(skill):
+def code_hits(skill, en=False):
     """dicas e recusas do código do produto: scripts/**/*.py fora de testes (pastas tests/, test_*.py)."""
     out = []
     base = os.path.join(skill, "scripts")
@@ -820,26 +924,29 @@ def code_hits(skill):
             if not f.endswith(".py") or f.startswith("test_"):
                 continue
             p = os.path.join(d, f)
-            out += code_string_hits(read_text(p), os.path.relpath(p, skill))
+            if en and os.path.relpath(p, skill).startswith(PRODUCT_CLI_DIRS):
+                continue                                  # 2ª rodada (D-78): módulos da CLI do produto
+            out += code_string_hits(read_text(p), os.path.relpath(p, skill), en)
     return out
 
 
-def scan_skill(skill):
-    """{categoria: [citações pt]} da skill (CA-05)."""
-    key = "scan-" + skill
+def scan_skill(skill, en=False):
+    """{categoria: [citações pt]} da skill (CA-05); en=True: citações en que têm nome pt (iter31)."""
+    key = ("scan-en-" if en else "scan-") + skill
     if key not in _TMP:
-        _TMP[key] = _scan_skill(skill)
+        _TMP[key] = _scan_skill(skill, en)
     return _TMP[key]
 
 
-def _scan_skill(skill):
+def _scan_skill(skill, en=False):
     return {
-        "SKILL.md+MODO-DE-USO.md": tree_text_hits(skill, ["SKILL.md", "MODO-DE-USO.md"]),
+        "SKILL.md+MODO-DE-USO.md": tree_text_hits(skill, ["SKILL.md", "MODO-DE-USO.md"], en=en),
         "references (fora migrations.json5)": tree_text_hits(skill, ["references"],
-                                                             skip=(os.path.join("references", "migrations.json5"),)),
-        "docs (*.md)": tree_text_hits(skill, ["docs"], exts=(".md",)),
-        "assets/templates": tree_text_hits(skill, [os.path.join("assets", "templates")]),
-        "código (dicas/recusas)": code_hits(skill),
+                                                             skip=(os.path.join("references", "migrations.json5"),),
+                                                             en=en),
+        "docs (*.md)": tree_text_hits(skill, ["docs"], exts=(".md",), skip=HISTORICAL_DOCS if en else (), en=en),
+        "assets/templates": tree_text_hits(skill, [os.path.join("assets", "templates")], en=en),
+        "código (dicas/recusas)": code_hits(skill, en),
     }
 
 
@@ -954,7 +1061,8 @@ class TestCA01(PairMixin, unittest.TestCase):
         self._pair("close", pre=_pre_close)
 
     def test_ca01_pt_avisa_depreciacao(self):
-        """cada comando pela forma pt: exit 0 e linha de depreciação no stderr citando cada flag pt da árvore usada."""
+        """cada comando pela forma pt: exit 0 e NENHUMA linha de depreciação no stderr (2ª rodada, D-78 item 1: o pt é
+        o nome oficial; o efeito igual ao do en é conferido nos `*_en_igual_pt`)."""
         bad = []
         for name, mk in sorted(CA01_CMDS.items()):
             root, ids = fresh("ca01pt")
@@ -966,23 +1074,23 @@ class TestCA01(PairMixin, unittest.TestCase):
             code, out, err = st(root, *args)
             used = [a for a in args if a in STATE_TREE_FLAGS]
             dl = " ".join(dep_lines(err))
-            miss = [u for u in used if not re.search(re.escape(u) + r"(?![\w-])", dl)]
-            if code != 0 or not dl or miss:
-                bad.append("%s → exit %d; sem aviso de depreciação para %s; stderr=%r" % (name, code, miss or used,
-                                                                                        err[-300:]))
-        self.assertEqual(bad, [], "a flag pt deveria seguir aceita COM aviso no stderr:\n  " + "\n  ".join(bad))
+            if code != 0 or not used or dl:
+                bad.append("%s → exit %d; flags pt %s; aviso de depreciação=%r; stderr=%r" % (name, code, used, dl,
+                                                                                            err[-300:]))
+        self.assertEqual(bad, [], "a flag pt deveria ser aceita SEM aviso de depreciação:\n  " + "\n  ".join(bad))
 
     def test_ca01_help_so_en(self):
         root, _ = fresh_base()
         bad = []
         for path, ens in sorted(CA01_HELP.items()):
             code, out, err = st(root, *(list(path) + ["--help"]))
-            miss = [e for e in ens if not re.search(re.escape(e) + r"(?![\w-])", out)]
-            pts = sorted(set(m.group(0) for m in PT_FLAG_RX.finditer(out)))
-            if code != 0 or miss or pts:
-                bad.append("cs-state %s --help → exit %d; en ausentes %s; pt presentes %s" % (" ".join(path), code,
-                                                                                             miss, pts))
-        self.assertEqual(bad, [], "o --help deveria trazer as flags en e nenhuma pt:\n  " + "\n  ".join(bad))
+            miss = [EN_TO_PT.get(e, e) for e in ens
+                    if not re.search(re.escape(EN_TO_PT.get(e, e)) + r"(?![\w-])", out)]
+            ens_out = sorted(set(m.group(0) for m in EN_FLAG_RX.finditer(out)))
+            if code != 0 or miss or ens_out:
+                bad.append("cs-estado %s --help → exit %d; pt ausentes %s; en presentes %s" % (" ".join(path), code,
+                                                                                              miss, ens_out))
+        self.assertEqual(bad, [], "o --help deveria trazer as flags pt e nenhuma en:\n  " + "\n  ".join(bad))
 
     def test_ca01_controle_par_pt_pt_e_deterministico(self):
         """calibração da comparação: os 8 comandos pela forma pt nos DOIS clones dão a mesma saída e o mesmo disco
@@ -1131,27 +1239,28 @@ class TestCA02(PairMixin, unittest.TestCase):
             code, out, err = auto(R, *args)
             used = [a for a in args if a in AUTO_FLAGS]
             dl = " ".join(dep_lines(err))
-            miss = [u for u in used if not re.search(re.escape(u) + r"(?![\w-])", dl)]
-            if code != 0 or miss:
-                bad.append("cs-auto %s → exit %d; sem aviso para %s; stderr=%r" % (lab, code, miss, err[-300:]))
+            if code != 0 or not used or dl:
+                bad.append("cs-autonomo %s → exit %d; flags pt %s; aviso de depreciação=%r; stderr=%r"
+                           % (lab, code, used, dl, err[-300:]))
         R = clone(src, "ca02pt-" + _uniq("r"))
         _dispatched(R, ids)
         code, out, err = tool(R, "router", "outcome", ids["task"], "--success", "--procedencia", "declarada-no-despacho")
-        if code != 0 or not re.search(r"--procedencia(?![\w-])", " ".join(dep_lines(err))):
-            bad.append("cs-route outcome --procedencia → exit %d; stderr=%r" % (code, err[-300:]))
-        self.assertEqual(bad, [], "a flag pt deveria seguir aceita COM aviso no stderr:\n  " + "\n  ".join(bad))
+        if code != 0 or dep_lines(err):
+            bad.append("cs-rota resultado --procedencia → exit %d; stderr=%r" % (code, err[-300:]))
+        self.assertEqual(bad, [], "a flag pt deveria ser aceita SEM aviso de depreciação:\n  " + "\n  ".join(bad))
 
     def test_ca02_help_so_en(self):
         root, _ = fresh_base()
         bad = []
         for path, ens in sorted(CA02_HELP.items()):
             code, out, err = tool(root, path[0], *(list(path[1:]) + ["--help"]))
-            miss = [e for e in ens if not re.search(re.escape(e) + r"(?![\w-])", out)]
-            pts = sorted(set(m.group(0) for m in PT_FLAG_RX.finditer(out)))
-            if code != 0 or miss or pts:
-                bad.append("%s %s --help → exit %d; en ausentes %s; pt presentes %s" % (
-                    {"auto": "cs-auto", "router": "cs-route"}[path[0]], " ".join(path[1:]), code, miss, pts))
-        self.assertEqual(bad, [], "o --help deveria trazer as flags en e nenhuma pt:\n  " + "\n  ".join(bad))
+            miss = [EN_TO_PT.get(e, e) for e in ens
+                    if not re.search(re.escape(EN_TO_PT.get(e, e)) + r"(?![\w-])", out)]
+            ens_out = sorted(set(m.group(0) for m in EN_FLAG_RX.finditer(out)))
+            if code != 0 or miss or ens_out:
+                bad.append("%s %s --help → exit %d; pt ausentes %s; en presentes %s" % (
+                    {"auto": "cs-autonomo", "router": "cs-rota"}[path[0]], " ".join(path[1:]), code, miss, ens_out))
+        self.assertEqual(bad, [], "o --help deveria trazer as flags pt e nenhuma en:\n  " + "\n  ".join(bad))
 
     def test_ca02_controle_par_pt_pt_e_deterministico(self):
         """calibração da comparação: propose, amend, plan, reflect, escalate, pause, resolve e cs-route outcome pela
@@ -1213,6 +1322,31 @@ def _one_dep_line(self, err, pairs, label, ignored=None):
     self.assertEqual(P, [], "%s: %s" % (label, "; ".join(P)))
 
 
+def _no_dep_line(self, err, pts, label):
+    """2ª rodada (D-78 item 1): o pt é o nome oficial — stderr SEM linha de depreciação e sem aviso citando as flags pt
+    usadas."""
+    self.assertEqual(dep_lines(err), [], "%s: o pt não deveria avisar depreciação: %r" % (label, err[-1200:]))
+    cited = [p for p in pts for ln in err.splitlines()
+             if re.search(r"\baviso\b", ln) and re.search(re.escape(p) + r"(?![\w-])", ln)]
+    self.assertEqual(cited, [], "%s: aviso citando flag pt: %r" % (label, err[-1200:]))
+
+
+def conflict_line_problems(err, pt, en):
+    """2ª rodada (D-77 item 3, P): en e pt da MESMA flag juntos → exatamente UMA linha
+    `<prog>: aviso: <pt> e <en> dados juntos; vale <en>, <pt> ignorado` (en vence, pt ignorado) e nenhuma linha de
+    depreciação."""
+    rx = re.compile(r"^\S+: aviso: %s e %s dados juntos; vale %s, %s ignorado$"
+                    % (re.escape(pt), re.escape(en), re.escape(en), re.escape(pt)))
+    lines = [ln for ln in err.splitlines() if rx.search(ln.strip())]
+    P = []
+    if len(lines) != 1:
+        P.append("deveria haver UMA linha `aviso: %s e %s dados juntos; vale %s, %s ignorado`; veio %d: %r"
+                 % (pt, en, en, pt, len(lines), err[-1200:]))
+    if dep_lines(err):
+        P.append("o pt é o nome oficial: sem linha de depreciação: %r" % err[-1200:])
+    return P
+
+
 class TestCA03(unittest.TestCase):
     def test_ca03_uma_linha_para_n_flags_pt_no_cs_state(self):
         root, ids = fresh("ca03a")
@@ -1221,7 +1355,10 @@ class TestCA03(unittest.TestCase):
         self.assertEqual(code, 0, out + err)
         pairs = [("--tipo", "--type"), ("--como", "--as-a"), ("--quero", "--i-want"), ("--para", "--so-that"),
                  ("--criterio", "--criterion"), ("--teste", "--proving-test")]
-        _one_dep_line(self, err, pairs, "cs-state new task com 6 flags pt")
+        _no_dep_line(self, err, [pt for pt, _ in pairs], "cs-estado criar tarefa com 6 flags pt")
+        d = item(root, CREATED_RE.findall(out)[0][0])[2]
+        self.assertEqual((d.get("type"), d.get("as_a"), d.get("i_want"), d.get("so_that")),
+                         ("US", "cliente", "cupom", "pagar menos"), "efeito das flags pt: %s" % d)
 
     def test_ca03_uma_linha_para_n_flags_pt_no_cs_auto(self):
         root, ids = fresh("ca03b")
@@ -1229,7 +1366,10 @@ class TestCA03(unittest.TestCase):
         self.assertEqual(code, 0, out + err)
         pairs = [(p, AUTO_FLAGS[p]) for p in ("--objetivo", "--nos", "--regressao", "--criterio", "--classe",
                                               "--portao")]
-        _one_dep_line(self, err, pairs, "cs-auto propose com 6 flags pt")
+        _no_dep_line(self, err, [pt for pt, _ in pairs], "cs-autonomo propor com 6 flags pt")
+        m = mandate(root)
+        self.assertEqual((m.get("objetivo"), m.get("classe")), ("Desconto da Ana", "feature"),
+                         "efeito das flags pt no mandato: %s" % m)
 
     def test_ca03_en_vence_no_cs_state(self):
         root, ids = fresh("ca03c")
@@ -1238,7 +1378,8 @@ class TestCA03(unittest.TestCase):
         self.assertEqual(code, 0, "pt e en juntos deveriam ser aceitos: %s%s" % (out, err))
         eid = CREATED_RE.findall(out)[0][0]
         self.assertEqual(item(root, eid)[2].get("objective"), "nota-en", "o en deveria vencer o pt")
-        _one_dep_line(self, err, [], "cs-state new epic --objective + --objetivo", ignored="--objetivo")
+        P = conflict_line_problems(err, "--objetivo", "--objective")
+        self.assertEqual(P, [], "cs-estado criar epico --objective + --objetivo: %s" % "; ".join(P))
 
     def test_ca03_en_vence_no_cs_auto(self):
         root, ids = fresh("ca03d")
@@ -1246,7 +1387,8 @@ class TestCA03(unittest.TestCase):
         code, out, err = auto(root, *args)
         self.assertEqual(code, 0, "pt e en juntos deveriam ser aceitos: %s%s" % (out, err))
         self.assertEqual(mandate(root).get("objetivo"), "Desconto da Ana", "o en (--objective) deveria vencer o pt")
-        _one_dep_line(self, err, [], "cs-auto propose --objective + --objetivo", ignored="--objetivo")
+        P = conflict_line_problems(err, "--objetivo", "--objective")
+        self.assertEqual(P, [], "cs-autonomo propor --objective + --objetivo: %s" % "; ".join(P))
 
     def test_ca03_flag_pt_com_igual(self):
         root, ids = fresh("ca03e")
@@ -1255,15 +1397,14 @@ class TestCA03(unittest.TestCase):
         eid = CREATED_RE.findall(out)[0][0]
         d = item(root, eid)[2]
         self.assertEqual((d.get("objective"), d.get("metric")), ("pix", "conversao"))
-        _one_dep_line(self, err, [("--objetivo", "--objective"), ("--metrica", "--metric")],
-                      "cs-state new epic --objetivo=pix --metrica=conversao")
+        _no_dep_line(self, err, ["--objetivo", "--metrica"], "cs-estado criar epico --objetivo=pix --metrica=conversao")
 
     def test_ca03_no_do_escalate_vira_node(self):
         root, _ = auto_clone("running", "ca03f")
         code, out, err = auto(root, "escalate", "--condicao", "material_ambiguity", "--no", "01")
         self.assertEqual(code, 0, out + err)
         self.assertEqual(mandate(root)["escaladas"][-1].get("no"), "01")
-        _one_dep_line(self, err, [("--condicao", "--condition"), ("--no", "--node")], "cs-auto escalate --no 01")
+        _no_dep_line(self, err, ["--condicao", "--no"], "cs-autonomo escalar --no 01")
 
     def test_ca03_controle_criterio_da_linha_unica(self):
         """calibração do critério: a forma boa passa; a de hoje (uma linha por flag), a vazia e a sem `ignorad`
@@ -1280,6 +1421,16 @@ class TestCA03(unittest.TestCase):
         both = "aviso: depreciada: --objetivo → --objective (ignorada: --objective também foi dado e vale)"
         self.assertEqual(dep_line_problems(both, [], ignored="--objetivo"), [])
         self.assertTrue(dep_line_problems("aviso: depreciada: --objetivo → --objective", [], ignored="--objetivo"))
+        # 2ª rodada (D-77 item 3): o aviso de valor conflitante en × pt
+        ok = "cs-estado: aviso: --objetivo e --objective dados juntos; vale --objective, --objetivo ignorado\n"
+        self.assertEqual(conflict_line_problems(ok, "--objetivo", "--objective"), [])
+        self.assertTrue(conflict_line_problems("", "--objetivo", "--objective"))
+        self.assertTrue(conflict_line_problems(ok + ok, "--objetivo", "--objective"))
+        self.assertTrue(conflict_line_problems(
+            "cs-estado: aviso: --objetivo e --objective dados juntos; vale --objetivo, --objective ignorado\n",
+            "--objetivo", "--objective"))
+        self.assertTrue(conflict_line_problems(ok + "cs-estado: aviso: --objetivo depreciada\n", "--objetivo",
+                                               "--objective"))
 
     def test_ca03_controle_prefixo_no_dash_nao_e_alias(self):
         """controle: `--no-settings`/`--no-makefile` do `harness install` não são o `--no` do escalate."""
@@ -1339,14 +1490,14 @@ class TestCA04(PairMixin, unittest.TestCase):
 
     def test_ca04_emit_include_emitted_igual_alias(self):
         A, B = self._pair_cs("cs.py emit", fresh_base()[0],
-                             lambda R: os.remove(os.path.join(R, ".claude", "orchestrator.md")), ["emit"])
-        self.assertTrue(os.path.isfile(os.path.join(A, ".claude", "orchestrator.md")), "emit não reescreveu fora")
+                             lambda R: os.remove(os.path.join(R, ".claude", "orquestrador.md")), ["emit"])
+        self.assertTrue(os.path.isfile(os.path.join(A, ".claude", "orquestrador.md")), "emit não reescreveu fora")
 
     def test_ca04_harness_install_include_emitted_igual_alias(self):
         A, B = self._pair_cs("cs.py harness install", fresh_base()[0],
-                             lambda R: os.remove(os.path.join(R, ".claude", "hooks", "cs-guard.sh")),
+                             lambda R: os.remove(os.path.join(R, ".claude", "hooks", "cs-guarda.sh")),
                              ["harness", "install"])
-        self.assertTrue(os.path.isfile(os.path.join(A, ".claude", "hooks", "cs-guard.sh")))
+        self.assertTrue(os.path.isfile(os.path.join(A, ".claude", "hooks", "cs-guarda.sh")))
 
     def test_ca04_upgrade_apply_include_emitted_igual_alias(self):
         self._pair_cs("cs.py upgrade --apply", legacy_0140()[0], lambda R: None, ["upgrade", "--apply"])
@@ -1365,12 +1516,12 @@ class TestCA04(PairMixin, unittest.TestCase):
 
     def test_ca04_recusa_do_emit_cita_include_emitted(self):
         root, _ = fresh("ca04r1")
-        os.remove(os.path.join(root, ".claude", "orchestrator.md"))
+        os.remove(os.path.join(root, ".claude", "orquestrador.md"))
         self._refusal(root, ["emit"], "cs.py emit")
 
     def test_ca04_recusa_do_harness_install_cita_include_emitted(self):
         root, _ = fresh("ca04r2")
-        os.remove(os.path.join(root, ".claude", "hooks", "cs-guard.sh"))
+        os.remove(os.path.join(root, ".claude", "hooks", "cs-guarda.sh"))
         self._refusal(root, ["harness", "install"], "cs.py harness install")
 
     def test_ca04_recusa_do_upgrade_cita_include_emitted(self):
@@ -1383,7 +1534,7 @@ class TestCA04(PairMixin, unittest.TestCase):
 
     def test_ca04_allow_outside_avisa_depreciacao(self):
         root, _ = fresh("ca04d")
-        os.remove(os.path.join(root, ".claude", "orchestrator.md"))
+        os.remove(os.path.join(root, ".claude", "orquestrador.md"))
         code, out, err = cs(SKILL, root, "emit", ALLOW)
         self.assertEqual(code, 0, out + err)
         self.assertTrue([ln for ln in dep_lines(err) if ALLOW in ln],
@@ -1411,15 +1562,15 @@ class TestCA04(PairMixin, unittest.TestCase):
         """calibração da comparação: emit e upgrade --apply (alvo 0.13.1) com --allow-outside nos DOIS clones dão a
         mesma saída e o mesmo disco fora de .swarm/ (a forma boa conhecida passa)."""
         self._pair_cs("cs.py emit (allow×allow)", fresh_base()[0],
-                      lambda R: os.remove(os.path.join(R, ".claude", "orchestrator.md")), ["emit"], flag_a=ALLOW)
+                      lambda R: os.remove(os.path.join(R, ".claude", "orquestrador.md")), ["emit"], flag_a=ALLOW)
         self._pair_cs("cs.py upgrade --apply 0.13.1 (allow×allow)", legacy_0131()[0], lambda R: None,
                       ["upgrade", "--apply"], flag_a=ALLOW)
 
     def test_ca04_controle_allow_outside_continua_escrevendo(self):
         root, _ = fresh("ca04c")
-        os.remove(os.path.join(root, ".claude", "orchestrator.md"))
+        os.remove(os.path.join(root, ".claude", "orquestrador.md"))
         cs_ok(SKILL, root, "emit", ALLOW)
-        self.assertTrue(os.path.isfile(os.path.join(root, ".claude", "orchestrator.md")))
+        self.assertTrue(os.path.isfile(os.path.join(root, ".claude", "orquestrador.md")))
 
     def test_ca04_controle_plano_da_0140_cita_events_sem_caminho(self):
         """controle: o plano da 0.14.0 (num alvo 0.13.1) cita `events.jsonl` sem `.swarm/` — o D acima mede algo."""
@@ -1435,26 +1586,26 @@ class TestCA04(PairMixin, unittest.TestCase):
 # ================================================================================================ CA-05
 class TestCA05(unittest.TestCase):
     def _none(self, hits, what):
-        self.assertEqual(hits, [], "%s cita flag pt (%d):\n  %s" % (what, len(hits), "\n  ".join(hits[:40])))
+        self.assertEqual(hits, [], "%s cita flag en (%d):\n  %s" % (what, len(hits), "\n  ".join(hits[:40])))
 
     def test_ca05_textos_emitidos_sem_flag_pt(self):
         root, _ = fresh_base()
-        self._none(emitted_hits(root), "texto emitido no alvo")
+        self._none(emitted_hits(root, en=True), "texto emitido no alvo")
 
     def test_ca05_skill_e_modo_de_uso_sem_flag_pt(self):
-        self._none(scan_skill(SKILL)["SKILL.md+MODO-DE-USO.md"], "SKILL.md/MODO-DE-USO.md")
+        self._none(scan_skill(SKILL, en=True)["SKILL.md+MODO-DE-USO.md"], "SKILL.md/MODO-DE-USO.md")
 
     def test_ca05_references_sem_flag_pt(self):
-        self._none(scan_skill(SKILL)["references (fora migrations.json5)"], "references/")
+        self._none(scan_skill(SKILL, en=True)["references (fora migrations.json5)"], "references/")
 
     def test_ca05_docs_sem_flag_pt(self):
-        self._none(scan_skill(SKILL)["docs (*.md)"], "docs/")
+        self._none(scan_skill(SKILL, en=True)["docs (*.md)"], "docs/")
 
     def test_ca05_templates_sem_flag_pt(self):
-        self._none(scan_skill(SKILL)["assets/templates"], "assets/templates/ (fonte dos textos emitidos)")
+        self._none(scan_skill(SKILL, en=True)["assets/templates"], "assets/templates/ (fonte dos textos emitidos)")
 
     def test_ca05_dicas_e_recusas_do_codigo_sem_flag_pt(self):
-        self._none(scan_skill(SKILL)["código (dicas/recusas)"], "string do código (dica/recusa)")
+        self._none(scan_skill(SKILL, en=True)["código (dicas/recusas)"], "string do código (dica/recusa)")
 
     def test_ca05_recusa_do_dor_cita_criterion(self):
         """US sem critério e sem história (como/quero/para): a recusa do DoR estático do `new task` cita --criterion e
@@ -1466,10 +1617,10 @@ class TestCA05(unittest.TestCase):
             code, out, err = st(root, *args)
             txt = out + err
             self.assertNotEqual(code, 0, "%s de US sem critério deveria recusar (DoR): %s" % (args[1], txt))
-            self.assertRegex(txt, r"--criterion(?![\w-])", "a recusa do DoR (%s) deveria citar --criterion:\n%s"
+            self.assertRegex(txt, r"--criterio(?![\w-])", "a recusa do DoR (%s) deveria citar --criterio:\n%s"
                              % (args[1], txt))
-            self.assertEqual(sorted(set(m.group(0) for m in PT_FLAG_RX.finditer(txt))), [],
-                             "a recusa do DoR (%s) cita flag pt:\n%s" % (args[1], txt))
+            self.assertEqual(sorted(set(m.group(0) for m in EN_FLAG_RX.finditer(txt))), [],
+                             "a recusa do DoR (%s) cita flag en:\n%s" % (args[1], txt))
 
     def test_ca05_controle_varredura_acha_flag_pt_na_0140(self):
         """controle: a mesma varredura acha citações pt na skill 0.14.0 e nos textos emitidos por ela."""
@@ -1488,6 +1639,28 @@ class TestCA05(unittest.TestCase):
         self.assertTrue(code_string_hits('raise X("use --criterio AC-1|...")\n', "t.py"))
         self.assertTrue(code_string_hits('x = f"US sem --como {k}"\n', "t.py"))
         self.assertEqual(code_string_hits('def f():\n    """--objetivo é alias de --objective."""\n', "t.py"), [])
+        # iter31: o mesmo critério na direção invertida (en reprova, tabela de alias isenta, --gate é jargão)
+        self.assertEqual(line_hits("x.md", 1, "| `--objetivo` | `--objective` | alias |", en=True), [])
+        self.assertTrue(line_hits("x.md", 1, "| `--objective` | texto sem o pt |", en=True))
+        self.assertTrue(line_hits("x.md", 1, "use cs-estado criar epico --objective X", en=True))
+        self.assertEqual(line_hits("x.md", 1, "cs-autonomo propor --gate revisor --nos 2", en=True), [])
+        self.assertEqual(code_string_hits('T = {"--objective": "--objetivo", "--node": "--no"}\n', "t.py", en=True), [])
+        self.assertTrue(code_string_hits('raise X("use --criterion AC-1|...")\n', "t.py", en=True))
+        # 2ª rodada (D-78): a CLI do produto (fora da tabela) não conta na direção en; a do motor segue contando
+        self.assertEqual(product_cli_lines(["`cs.py stage skip rt.1 --reason \"x\"`"]), {1})
+        self.assertEqual(product_cli_lines(["por `cs.py facts interpret`, que exige", "`--evidence` (arquivo)", "",
+                                            "descartar `drop --reason`"]), {1, 2})
+        self.assertEqual(product_cli_lines(["```text", "usage: cs.py stage skip [-h] --reason REASON", "",
+                                            "  --reason REASON", "```", "| `cs-estado fechar` | `--reason` |"]),
+                         {2, 3, 4})
+        self.assertEqual(product_cli_lines(["```", "cs-estado criar epico --objective", "cs.py harness install",
+                                            "```"]), {3})
+        self.assertEqual(product_cli_lines(["- traz `cs-state drop <id> --reason` e", "--after <v> --reason` para",
+                                            "o plano (`cs.py upgrade`) lista"]), {3})
+        self.assertEqual(product_cli_lines(["| `cs.py probes check --reason` |", "| `cs-estado drop --reason` |"]),
+                         {1})
+        self.assertEqual(code_string_hits('x = "cs.py stage skip %s --reason ..."\n', "t.py", en=True), [])
+        self.assertTrue(code_string_hits('x = "descartar: cs-state drop %s --reason ..."\n', "t.py", en=True))
 
 
 # ================================================================================================ CA-06
@@ -1691,7 +1864,7 @@ MEASURE = r'''
 import json, os, sys
 sys.dont_write_bytecode = True
 root, out = sys.argv[1], sys.argv[2]
-sys.path.insert(0, os.path.join(root, ".swarm", "harness"))
+sys.path.insert(0, sys.argv[3])
 import hcore
 res = {}
 b = hcore.load_board(root)
@@ -1700,7 +1873,7 @@ res["sessions"] = b.get("sessions") or []
 import session
 p, rec = session.last_stamp(root)
 res["stamp"] = rec
-events, cerr, _ = hcore.read_chain(os.path.join(root, ".swarm", "events.jsonl"))
+events, cerr, _ = hcore.read_chain(sys.argv[4])
 res["chain_err"] = cerr
 res["n_events"] = len(events)
 try:
@@ -1728,7 +1901,8 @@ with open(out, "w", encoding="utf-8") as f:
 def measure(root):
     """forma interna pelo motor INSTALADO no alvo (subprocesso com sys.path = <alvo>/.swarm/harness)."""
     out = os.path.join(_base_tmp(), "medida-%s.json" % _uniq("m"))
-    code, o, e = _run([sys.executable, "-B", "-c", MEASURE, root, out], root)
+    code, o, e = _run([sys.executable, "-B", "-c", MEASURE, root, out, os.path.join(root, _hd(root)),
+                       os.path.join(root, _events(root))], root)
     if code != 0:
         raise AssertionError("medição da forma interna (hcore.load_board do motor do alvo) falhou: %s%s" % (o, e))
     with open(out, encoding="utf-8") as f:
@@ -1760,7 +1934,7 @@ def canon(x):
 
 def tput_items(root, since=0):
     out = []
-    for ln in read_text(os.path.join(root, SD, "events.jsonl")).splitlines()[since:]:
+    for ln in read_text(os.path.join(root, _events(root))).splitlines()[since:]:
         ev = json.loads(ln)
         for op in ev.get("ops") or []:
             if op and op[0] == "tput" and len(op) > 3:
@@ -1776,7 +1950,8 @@ def ca08_state():
         old = measure(src)
         root = clone(src, "ca08-atualizado")
         cs_ok(SKILL, root, "upgrade", "--apply", ALLOW)
-        a = read_bytes(os.path.join(root, SD, "harness", "hcore.py"))
+        _OLD_ROOTS.discard(root)   # o upgrade 0.19.0 (mover-para-zonas) leva o alvo para as zonas
+        a = read_bytes(os.path.join(root, HD, "hcore.py"))
         b = read_bytes(os.path.join(SKILL, "scripts", "harness", "engine", "hcore.py"))
         if a != b:
             raise AssertionError("fixture: o motor instalado no alvo não é o da skill sob teste (hcore.py difere)")
@@ -1823,7 +1998,7 @@ class TestCA08(unittest.TestCase):
     def test_ca08_eventos_novos_gravam_item_en(self):
         src, root0, ids, old, new = ca08_state()
         root = clone(root0, "ca08-eventos-" + _uniq("e"))
-        n = len(read_text(os.path.join(root, SD, "events.jsonl")).splitlines())
+        n = len(read_text(os.path.join(root, _events(root))).splitlines())
         new_id(root, "epico", "--title", "Nova da Ana", "--objetivo", "frete")
         tid = new_id(root, "task", *_us_pt("Nova task da Ana", "src/billing/taxa.py", "--sprint", ids["spr"]))
         st_ok(root, "start", tid)
@@ -1846,7 +2021,7 @@ class TestCA08(unittest.TestCase):
             bad += item_pt_paths({k: v for k, v in d.items() if k not in ("_generated_by", "status")}, iid)
         self.assertEqual(bad, [])
         src, _ = legacy_0140()
-        sd = os.path.join(src, SD, "state", "sessoes")
+        sd = os.path.join(src, _sessoes(src))
         stamps = [load_any(os.path.join(sd, f)) for f in sorted(os.listdir(sd)) if f.endswith(".json")]
         self.assertTrue(stamps, "fixture sem carimbo .json")
         self.assertEqual(session_pt_paths(stamps[-1], "arquivo"), [])
@@ -1888,7 +2063,7 @@ class TestCA08(unittest.TestCase):
             new_id(root, "task", "--tipo", "BUG", "--agent", AGENT, "--title", "Bug da Ana", "--allowed-path",
                    "src/billing/bug.py", "--verify-cmd", VERIFY, "--reproducao", "tests.test_red", "--sprint",
                    ids["spr"])
-            texts.append(dict((norm_text(os.path.relpath(p, root)), norm_text(read_text(p)))
+            texts.append(dict((norm_text(_item_rel(root, z, p)), norm_text(read_text(p)))
                               for _, (z, p, d) in all_items(root).items()))
         old, new = texts
         self.assertEqual(sorted(old), sorted(new), "conjunto de arquivos de item diferente da 0.14.0")
@@ -1902,9 +2077,10 @@ def ca09_state():
     if "ca09" not in _TMP:
         src, ids = legacy_0140()
         root = clone(src, "ca09-atualizado")
-        r = {"root": root, "ids": ids, "events0": read_bytes(os.path.join(root, SD, "events.jsonl")),
+        r = {"root": root, "ids": ids, "events0": read_bytes(os.path.join(root, _events(root))),
              "kind0": item(root, ids["epc"])[2].get("kind")}
         r["apply"] = cs(SKILL, root, "upgrade", "--apply", INCLUDE)
+        _OLD_ROOTS.discard(root)   # o upgrade 0.19.0 (mover-para-zonas) leva o alvo para as zonas
         _TMP["ca09"] = r
     return _TMP["ca09"]
 
@@ -1931,13 +2107,13 @@ class TestCA09(unittest.TestCase):
 
     def test_ca09_events_jsonl_intacto(self):
         r = self._applied()
-        self.assertEqual(read_bytes(os.path.join(r["root"], SD, "events.jsonl")), r["events0"],
+        self.assertEqual(read_bytes(os.path.join(r["root"], EVENTS)), r["events0"],
                          "o upgrade não pode reescrever events.jsonl")
 
     def test_ca09_textos_emitidos_sem_flag_pt(self):
         r = self._applied()
-        hits = emitted_hits(r["root"])
-        self.assertEqual(hits, [], "depois do upgrade os textos emitidos citam flag pt (%d):\n  %s"
+        hits = emitted_hits(r["root"], en=True)
+        self.assertEqual(hits, [], "depois do upgrade os textos emitidos citam flag en (%d):\n  %s"
                          % (len(hits), "\n  ".join(hits[:30])))
 
     def test_ca09_version_0150(self):
@@ -1947,7 +2123,7 @@ class TestCA09(unittest.TestCase):
         ents = [m for m in cat.get("migrations") or [] if str(m.get("to")) == "0.15.0"]
         self.assertEqual(len(ents), 1, "o catálogo deveria ter exatamente uma entrada to: 0.15.0")
         r = self._applied()
-        run = read_text(os.path.join(r["root"], SD, "run.json5"))
+        run = read_text(os.path.join(r["root"], _run_json5(r["root"])))
         m = re.search(r'skill_version:\s*"([\d.]+)"', run)
         self.assertTrue(m and vtuple(m.group(1)) >= NEW_VERSION, "run.json5 do alvo: %s" % (m and m.group(1)))
 

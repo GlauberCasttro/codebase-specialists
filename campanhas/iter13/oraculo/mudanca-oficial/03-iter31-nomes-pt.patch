@@ -1,0 +1,133 @@
+--- a/campanhas/iter13/oraculo/test_menores.py
++++ b/campanhas/iter13/oraculo/test_menores.py
+@@ -53,30 +53,32 @@
+ # ====================================================================== R1 — interfaces fixadas
+ # (nome, só-humano?, binário, subcomando principal que o corpo tem de citar como `.swarm/bin/<bin> <sub>`)
+ SKILLS = (
+-    ("board", False, "cs-state", "board"),
+-    ("new-epic", False, "cs-state", "new epic"),   # 0.14.0 (iter26): `new epic` (também casa `new epico`)
+-    ("new-sprint", False, "cs-state", "new sprint"),
+-    ("new-feature", False, "cs-state", "new feature"),
+-    ("new-task", False, "cs-state", "new task"),
+-    ("new-story", False, "cs-state", "new story"),
+-    ("close-task", True, "cs-state", "close"),
+-    ("close-feature", True, "cs-state", "close"),
+-    ("close-sprint", True, "cs-state", "close"),
+-    ("close-epic", True, "cs-state", "close"),
+-    ("close-story", True, "cs-state", "close"),
+-    ("reopen", True, "cs-state", "reopen"),
+-    ("park", True, "cs-state", "park"),
+-    ("move", True, "cs-state", "move"),
+-    ("auto-status", False, "cs-auto", "status"),
+-    ("auto-plan", False, "cs-auto", "plan"),
+-    ("auto-tick", False, "cs-auto", "tick"),
+-    ("auto-report", False, "cs-auto", "report"),
+-    ("auto-approve", True, "cs-auto", "approve"),
+-    ("auto-amend", True, "cs-auto", "amend"),
+-    ("auto-resolve", True, "cs-auto", "resolve"),
+-    ("auto-stop", True, "cs-auto", "stop"),
+-    ("auto-abort", True, "cs-auto", "abort"),
++    # mudança oficial 03 (iter31, D-65/D-76): nomes pt da tabela única (nomes.json5 skills/binarios/subcomandos).
++    # As 5 skills humanas auto-approve/amend/resolve/stop/abort SAEM (B-100): o ato humano vai para o terminal e é
++    # exigido em HUMAN_ACTS_B100 (abaixo). Os nomes `test_*_23_*` ficam (nenhum def renomeado).
++    ("quadro-de-trabalho", False, "cs-estado", "quadro"),
++    ("criar-epico", False, "cs-estado", "criar epico"),
++    ("criar-sprint", False, "cs-estado", "criar sprint"),
++    ("criar-feature", False, "cs-estado", "criar feature"),
++    ("criar-tarefa", False, "cs-estado", "criar tarefa"),
++    ("criar-historia", False, "cs-estado", "criar historia"),
++    ("fechar-tarefa", True, "cs-estado", "fechar"),
++    ("fechar-feature", True, "cs-estado", "fechar"),
++    ("fechar-sprint", True, "cs-estado", "fechar"),
++    ("fechar-epico", True, "cs-estado", "fechar"),
++    ("fechar-historia", True, "cs-estado", "fechar"),
++    ("reabrir-item", True, "cs-estado", "reabrir"),
++    ("pausar-feature", True, "cs-estado", "pausar"),
++    ("mover-item-do-quadro", True, "cs-estado", "mover"),
++    ("status-feature-autonoma", False, "cs-autonomo", "status"),
++    ("planejar-feature-autonoma", False, "cs-autonomo", "planejar"),
++    ("avancar-feature-autonoma", False, "cs-autonomo", "avancar"),
++    ("relatorio-feature-autonoma", False, "cs-autonomo", "relatorio"),
+ )
++# B-100 (CA-02 da iter31): os atos humanos do modo autônomo não são mais skills; a skill de consulta
++# `status-feature-autonoma` cita o comando de terminal exato de cada um (`.swarm/bin/cs-autonomo <ato> ...`).
++HUMAN_ACTS_B100_SKILL = "status-feature-autonoma"
++HUMAN_ACTS_B100 = ("aprovar", "emendar", "resolver", "parar", "abortar")
+ # Caminho de saída por plataforma (FIXADO — ver ESPEC.md §2.1).
+ OUT = {
+     "claude-code": ".claude/skills/{n}/SKILL.md",   # já existe (regressão)
+@@ -177,16 +179,15 @@
+         self._check_platform("claude-code")
+ 
+     def test_guard_continua_bloqueando_os_comandos_humanos_citados(self):
+-        """O texto não é a única barreira: o comando `cs-auto` humano que cada skill não-Claude cita continua sendo
+-        reconhecido como ato HUMANO pelo guard (decide_bash → auto.human_act_in_command)."""
++        """O texto não é a única barreira: o comando `cs-autonomo` humano que a skill não-Claude cita (B-100: na
++        `status-feature-autonoma`, como comando de terminal) continua sendo reconhecido como ato HUMANO pelo guard
++        (decide_bash → auto.human_act_in_command)."""
+         import auto  # noqa: E402  (motor da skill)
+         for platform in NEW_PLATFORMS:
+-            for name, human, binary, sub in SKILLS:
+-                if binary != "cs-auto" or not human:
+-                    continue
+-                rel, text = self.skill_file(platform, name)
+-                cmds = [c for c in cited_commands(text, "cs-auto") if c.split()[1:2] == [sub]]
+-                self.assertTrue(cmds, "%s não cita `.swarm/bin/cs-auto %s ...`" % (rel, sub))
++            for sub in HUMAN_ACTS_B100:
++                rel, text = self.skill_file(platform, HUMAN_ACTS_B100_SKILL)
++                cmds = [c for c in cited_commands(text, "cs-autonomo") if c.split()[1:2] == [sub]]
++                self.assertTrue(cmds, "%s não cita `.swarm/bin/cs-autonomo %s ...`" % (rel, sub))
+                 for c in cmds:
+                     self.assertTrue(auto.human_act_in_command(c), "guard deixaria passar %r (%s)" % (c, rel))
+ 
+@@ -215,7 +216,7 @@
+             self.assertEqual(code, 0, err)
+             block = out.split("outside:", 1)[1] if "outside:" in out else ""
+             for platform in NEW_PLATFORMS:
+-                rel = OUT[platform].format(n="close-task")
++                rel = OUT[platform].format(n="fechar-tarefa")
+                 self.assertIn(rel, block, "escrita fora de %s/ precisa aparecer no bloco outside: %s" % (SD, rel))
+         finally:
+             shutil.rmtree(root, ignore_errors=True)
+@@ -229,20 +230,20 @@
+ 
+     def test_validate_verde_logo_apos_emit(self):
+         for platform in NEW_PLATFORMS:
+-            self.skill_file(platform, "board")  # precondição: as saídas existem
++            self.skill_file(platform, "quadro-de-trabalho")  # precondição: as saídas existem
+         code, out, err = self.validate()
+         self.assertEqual(code, 0, out + err)
+ 
+     def test_validate_acusa_skill_ausente(self):
+         for platform in NEW_PLATFORMS:
+-            rel, _ = self.skill_file(platform, "close-task")
++            rel, _ = self.skill_file(platform, "fechar-tarefa")
+             os.remove(self.p(rel))
+             self._fails_naming(rel, "ausente")
+             emit_run("--target", self.root, "--platforms", ALL, "--allow-outside")
+ 
+     def test_validate_acusa_edicao_que_tira_a_politica(self):
+         for platform in NEW_PLATFORMS:
+-            rel, text = self.skill_file(platform, "auto-approve")
++            rel, text = self.skill_file(platform, "fechar-tarefa")  # B-100: a skill humana do modo autônomo saiu
+             if platform in DMI_PLATFORMS:
+                 bad = re.sub(r"(?m)^disable-model-invocation:.*\n", "", text)
+             else:
+@@ -255,7 +256,7 @@
+ 
+     def test_validate_acusa_orfao_gerado(self):
+         for platform in NEW_PLATFORMS:
+-            src_rel, text = self.skill_file(platform, "board")
++            src_rel, text = self.skill_file(platform, "quadro-de-trabalho")
+             rel = OUT[platform].format(n="skill-que-saiu")
+             os.makedirs(os.path.dirname(self.p(rel)), exist_ok=True)
+             with open(self.p(rel), "w", encoding="utf-8") as fh:
+@@ -495,7 +496,7 @@
+ 
+ 
+ def wrapper(root, *args):
+-    return _run([os.path.join(root, SD, "bin", "cs-state")] + list(args), root)
++    return _run([os.path.join(root, SD, "bin", "cs-estado")] + list(args), root)
+ 
+ 
+ def files_named(base, name):

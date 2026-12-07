@@ -52,24 +52,52 @@ GEN_TOKEN = "codebase-specialists:generated"
 HUMAN_ONLY_TEXT = "só o humano executa"
 
 # ====================================================================== R1 — interfaces fixadas
-RENAMES = (("salvar-sessao", "save-session"), ("carregar-sessao", "load-session"), ("corrigir", "correct"),
-           ("planejar-sprint", "plan-sprint"), ("new-epico", "new-epic"), ("close-epico", "close-epic"))
+# Mudança oficial 03 (iter31, D-65/D-67/D-76): a trava se INVERTE. Os 6 nomes en que a 0.9.0 introduziu viram os nomes
+# pt da tabela única (nomes.json5 `skills`); os en passam a ser os nomes antigos proibidos, e os da 0.8.x que seguem
+# obsoletos (new-epico, close-epico, corrigir) continuam proibidos.
+NAMES_090 = ("save-session", "load-session", "correct", "plan-sprint", "new-epic", "close-epic")   # histórico (0.9.0)
+RENAMES = (("save-session", "salvar-sessao"), ("load-session", "carregar-sessao"), ("correct", "registrar-licao"),
+           ("plan-sprint", "planejar-sprint"), ("new-epic", "criar-epico"), ("close-epic", "fechar-epico"))
 OLD = dict(RENAMES)
 NEW_NAMES = tuple(n for _, n in RENAMES)
-# Nome antigo como NOME de skill/comando (a prosa "corrigir" em português continua permitida):
-#  - os 5 hifenizados em qualquer lugar (não são palavras do português);
-#  - corrigir como `/corrigir` (comando ou caminho .../corrigir/), `corrigir` em crase, ou `name: corrigir`.
+# As 6 que a skill 0.8.x de referência gera no Claude Code (pré-condição do alvo legado; não mudam).
+OLD_08 = ("salvar-sessao", "carregar-sessao", "corrigir", "planejar-sprint", "new-epico", "close-epico")
+# 0.8.x → nome atual (nomes.json5 `skills`, composto com a 0.9.0); None = saiu (nomes.json5 `skills_removidas`, B-100).
+V08 = {"salvar-sessao": "salvar-sessao", "carregar-sessao": "carregar-sessao", "corrigir": "registrar-licao",
+       "planejar-sprint": "planejar-sprint", "new-epico": "criar-epico", "close-epico": "fechar-epico",
+       "board": "quadro-de-trabalho", "new-sprint": "criar-sprint", "new-feature": "criar-feature",
+       "new-story": "criar-historia", "new-task": "criar-tarefa", "close-feature": "fechar-feature",
+       "close-sprint": "fechar-sprint", "close-story": "fechar-historia", "close-task": "fechar-tarefa",
+       "move": "mover-item-do-quadro", "reopen": "reabrir-item", "park": "pausar-feature",
+       "feature-autonoma": "iniciar-feature-autonoma", "auto-status": "status-feature-autonoma",
+       "auto-plan": "planejar-feature-autonoma", "auto-tick": "avancar-feature-autonoma",
+       "auto-report": "relatorio-feature-autonoma",
+       "auto-approve": None, "auto-amend": None, "auto-resolve": None, "auto-stop": None, "auto-abort": None}
+V08_CHANGED = {o: n for o, n in V08.items() if n != o}            # renomeadas ou removidas desde a 0.8.x
+OBSOLETE = set(OLD) | set(V08_CHANGED)                              # nome de pasta de skill que não pode ser gerada
+# B-100: os atos humanos saem como skill; a consulta mostra o comando de terminal (nomes.json5 `atos_humanos` +
+# `subcomandos.cs-auto`; binário `cs-autonomo`).
+HUMAN_ACTS_PT = ("aprovar", "emendar", "resolver", "parar", "abortar")
+# Arquivos que SÃO o mapa antigo→novo (compatibilidade do inglês, D-65): podem citar os nomes antigos, como o catálogo.
+MAP_FILES = ("nomes.json5", "nomes.py")
+# 2ª rodada (D-78 item 2): a isenção vale só no caminho exato onde o motor instala o mapa no alvo (como a do catálogo).
+# mudança oficial 04 (iter31 fase 2, CA-09..CA-13): o motor mora em `.swarm/motor/harness/` (nomes.json5 `pastas.harness`).
+MAP_PATHS = tuple(".swarm/motor/harness/" + f for f in MAP_FILES)
+# Nome antigo como NOME de skill/comando (a prosa "corrigir"/"correct" continua permitida):
+#  - os hifenizados em qualquer lugar (não são palavras do português);
+#  - correct/corrigir como `/correct` (comando ou caminho .../correct/), em crase, ou `name: correct`.
 OLD_NAME_RE = re.compile(
-    r"(?<![\w-])(?:salvar-sessao|carregar-sessao|planejar-sprint|new-epico|close-epico)(?![\w-])"
-    r"|/corrigir(?![\w-]|\.md)"
-    r"|`corrigir`"
-    r"|(?m:^name:\s*[\"']?corrigir[\"']?\s*$)")
+    r"(?<![\w-])(?:save-session|load-session|plan-sprint|new-epic|close-epic|new-epico|close-epico)(?![\w-])"
+    r"|/(?:correct|corrigir)(?![\w-]|\.md)"
+    r"|`(?:correct|corrigir)`"
+    r"|(?m:^name:\s*[\"']?(?:correct|corrigir)[\"']?\s*$)")
 # Fontes da skill que não podem citar os nomes antigos (fora de seção de migração/legado nos guias).
 SOURCE_GLOBS_ROOT = ("SKILL.md", "MODO-DE-USO.md")
 SOURCE_DIRS = ("assets/templates", "references", "docs", "scripts")
 SOURCE_EXT = (".md", ".py", ".json5", ".json", ".mdc", ".toml", ".sh", ".txt", ".yaml", ".yml", ".tmpl")
 # Registros históricos (decisões/roteiro já tomados) e o lugar onde o mapa antigo→novo pode morar.
-SOURCE_EXEMPT = ("references/migrations.json5", "docs/PONTOS-DO-FOUNDER.md", "docs/ROADMAP-rodada-seguinte.md")
+SOURCE_EXEMPT = ("references/migrations.json5", "docs/PONTOS-DO-FOUNDER.md", "docs/ROADMAP-rodada-seguinte.md",
+                 "scripts/harness/engine/nomes.json5", "scripts/harness/engine/nomes.py")   # iter31: o mapa en→pt
 SOURCE_EXEMPT_DIRS = ("scripts/upgrade/",)
 MIGRATION_HEADING_RE = re.compile(r"migra|legad|0\.9", re.I)
 
@@ -178,19 +206,34 @@ def dmi(fm):
 
 
 def skill_names(target, platform):
-    """Nomes de skill gerados numa plataforma: <dir>/<n>/SKILL.md com marcador de gerado (sem `*-playbooks`)."""
+    """Nomes de skill gerados numa plataforma: <dir>/<n>/SKILL.md com marcador de gerado (sem `seguir-roteiros-do-*`)."""
     base = os.path.join(target, SKILL_DIRS[platform])
     out = {}
     if not os.path.isdir(base):
         return out
     for n in sorted(os.listdir(base)):
         p = os.path.join(base, n, "SKILL.md")
-        if n.endswith("-playbooks") or not os.path.isfile(p):
+        if n.startswith(AGENT_SKILL_NEW) or n.endswith(AGENT_SKILL_OLD) or not os.path.isfile(p):
             continue
         txt = read(p)
         if GEN_TOKEN in txt:
             out[n] = txt
     return out
+
+
+# 2ª rodada (D-78; mapa §1, nomes.json5 `skill_por_agente`): skill por agente `<agente>-playbooks` (0.8.x) →
+# `seguir-roteiros-do-<agente>`. Fica fora de skill_names (nas duas formas, como a 0.8.x já ficava) e é conferida à parte.
+AGENT_SKILL_OLD, AGENT_SKILL_NEW = "-playbooks", "seguir-roteiros-do-"
+
+
+def agent_skill_names(target, platform, gen=False):
+    """Skills por agente geradas numa plataforma (as duas formas): <dir>/<n>/SKILL.md (gen=True: com o marcador)."""
+    base = os.path.join(target, SKILL_DIRS[platform])
+    if not os.path.isdir(base):
+        return set()
+    return {n for n in os.listdir(base) if (n.endswith(AGENT_SKILL_OLD) or n.startswith(AGENT_SKILL_NEW))
+            and os.path.isfile(os.path.join(base, n, "SKILL.md"))
+            and (not gen or GEN_TOKEN in read(os.path.join(base, n, "SKILL.md")))}
 
 
 def cited_bins(body):
@@ -215,7 +258,9 @@ def scan_tree_for_old(root, skip_top=(".git",), only=None):
             if only is not None and rel not in only:
                 continue
             parts = rel.split("/")
-            named = [x for x in parts[:-1] if x in OLD]
+            if os.path.join(d, f).replace(os.sep, "/").endswith(tuple("/" + m for m in MAP_PATHS)):
+                continue
+            named = [x for x in parts[:-1] if x in OBSOLETE]
             try:
                 with open(os.path.join(d, f), "rb") as fh:
                     txt = fh.read().decode("utf-8")
@@ -308,8 +353,14 @@ def copy_target(src):
     return dst
 
 
-def manifest_paths(target):
-    p = os.path.join(target, ".swarm", "emit", "manifest.json5")
+# mudança oficial 04 (iter31 fase 2): manifesto do emit em `regeneracao/manifesto-emit.json5` (pastas.emit/manifest.json5);
+# o alvo 0.8.x PRISTINO (entrada do upgrade) continua no layout antigo e é lido pelo caminho antigo, explícito.
+MANIFEST_REL = os.path.join(".swarm", "regeneracao", "manifesto-emit.json5")
+MANIFEST_REL_08 = os.path.join(".swarm", "emit", "manifest.json5")
+
+
+def manifest_paths(target, rel=MANIFEST_REL):
+    p = os.path.join(target, rel)
     txt = read(p)
     return sorted(set(re.findall(r'path:\s*"([^"]+)"', txt) + re.findall(r'"path":\s*"([^"]+)"', txt)))
 
@@ -347,18 +398,34 @@ class TestR1InitProjetoNovo(unittest.TestCase):
         for plat in PLATFORMS:
             old, new = skill_names(self.old, plat), skill_names(self.root, plat)
             for n in sorted(old):
-                want = OLD.get(n, n)
+                want = V08.get(n, n)
+                if want is None:                       # B-100: ato humano saiu como skill (conferido abaixo)
+                    continue
                 if want not in new:
                     errs.append("%s: %s (0.8.x: %s) não gerada" % (plat, want, n))
             for n in sorted(new):
-                if n in OLD:
+                if n in OBSOLETE:
                     errs.append("%s: nome antigo gerado: %s/%s" % (plat, SKILL_DIRS[plat], n))
                 fm, _ = frontmatter(new[n])
                 if plat != "codex" or fm.get("name"):
                     if fm.get("name") != n:
                         errs.append("%s: %s/SKILL.md com name=%r (deveria ser o nome da pasta)" % (plat, n, fm.get("name")))
-            renamed_here = [o for o in old if o in OLD]
-            if plat == "claude-code" and sorted(renamed_here) != sorted(OLD):
+            removed = [o for o in old if o in V08 and V08[o] is None]
+            if removed:
+                st = new.get("status-feature-autonoma", "")
+                for a in HUMAN_ACTS_PT:
+                    if not re.search(r"cs-autonomo\s+%s(?![\w-])" % a, st):
+                        errs.append("%s: status-feature-autonoma não mostra o comando de terminal `cs-autonomo %s`"
+                                    " (B-100)" % (plat, a))
+            old_ag, new_ag = agent_skill_names(self.old, plat, gen=True), agent_skill_names(self.root, plat)
+            for n in sorted(o for o in old_ag if o.endswith(AGENT_SKILL_OLD)):
+                want = AGENT_SKILL_NEW + n[:-len(AGENT_SKILL_OLD)]
+                if want not in new_ag:
+                    errs.append("%s: %s (0.8.x: %s) não gerada" % (plat, want, n))
+            for n in sorted(x for x in new_ag if x.endswith(AGENT_SKILL_OLD)):
+                errs.append("%s: nome antigo gerado: %s/%s" % (plat, SKILL_DIRS[plat], n))
+            renamed_here = [o for o in old if o in OLD_08]
+            if plat == "claude-code" and sorted(renamed_here) != sorted(OLD_08):
                 errs.append("pré-condição: a 0.8.x deveria gerar as 6 no Claude Code, gerou %s" % renamed_here)
         self.assertEqual(errs, [], "\n  ".join([""] + errs))
 
@@ -390,10 +457,10 @@ class TestR1InitProjetoNovo(unittest.TestCase):
 
     def test_claude_md_e_orchestrator_citam_os_novos(self):
         claude_md = read(os.path.join(self.root, "CLAUDE.md"))
-        for n in ("/save-session", "/load-session", "/correct", "/plan-sprint"):
+        for n in ("/salvar-sessao", "/carregar-sessao", "/registrar-licao", "/planejar-sprint"):
             self.assertRegex(claude_md, re.escape(n) + r"(?![\w-])", "CLAUDE.md não cita %s" % n)
-        orch = read(os.path.join(self.root, ".claude", "orchestrator.md"))
-        self.assertRegex(orch, r"/correct(?![\w-])", ".claude/orchestrator.md não cita /correct")
+        orch = read(os.path.join(self.root, ".claude", "orquestrador.md"))
+        self.assertRegex(orch, r"/registrar-licao(?![\w-])", ".claude/orquestrador.md não cita /registrar-licao")
 
     def test_emit_validate_verde(self):
         rc, out, err = cs(SKILL, self.root, "emit", "validate")
@@ -462,10 +529,14 @@ class TestR2UpgradeDe08(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         src = old_target()
-        cls.old_manifest = manifest_paths(src)
+        cls.old_manifest = manifest_paths(src, MANIFEST_REL_08)
+        cls.p08_paths = [p for p in cls.old_manifest
+                         if re.match(r"^\.(claude|cursor|github|agents)/skills/([^/]+)/SKILL\.md$", p)
+                         and p.split("/")[2] in OLD_08]
+        # iter31: o upgrade troca as da 0.8.x cujo nome mudou (V08_CHANGED); as removidas (B-100) só saem
         cls.old_skill_paths = [p for p in cls.old_manifest
                                if re.match(r"^\.(claude|cursor|github|agents)/skills/([^/]+)/SKILL\.md$", p)
-                               and p.split("/")[2] in OLD]
+                               and p.split("/")[2] in V08_CHANGED]
         # alvo do PLANO
         cls.plan_t = copy_target(src)
         for rel, txt in USER_OUTSIDE_MANIFEST.items():
@@ -496,8 +567,8 @@ class TestR2UpgradeDe08(unittest.TestCase):
                          % (self.apply_out[-3000:], self.apply_err[-3000:]))
 
     def test_precondicao_alvo_08_tem_as_antigas_no_manifesto(self):
-        names = sorted(set(p.split("/")[2] for p in self.old_skill_paths))
-        self.assertEqual(names, sorted(OLD), "o alvo 0.8.x deveria ter as 6 antigas no manifesto")
+        names = sorted(set(p.split("/")[2] for p in self.p08_paths))
+        self.assertEqual(names, sorted(OLD_08), "o alvo 0.8.x deveria ter as 6 antigas no manifesto")
 
     def test_plano_lista_a_troca_e_nao_escreve(self):
         self.assertEqual(self.plan_rc, 0, self.plan_out + self.plan_err)
@@ -510,7 +581,9 @@ class TestR2UpgradeDe08(unittest.TestCase):
             elif not any(re.search(r"\b(delete|remove|remov)", l, re.I) for l in lines):
                 errs.append("plano cita %s sem dizer que remove: %s" % (p, lines))
             parts = p.split("/")
-            newp = "/".join(parts[:2] + [OLD[parts[2]]] + parts[3:])
+            if V08_CHANGED[parts[2]] is None:          # B-100: só sai
+                continue
+            newp = "/".join(parts[:2] + [V08_CHANGED[parts[2]]] + parts[3:])
             if not any(newp in l for l in self.plan_out.splitlines()):
                 errs.append("plano não cita a criação de %s" % newp)
         self.assertEqual(errs, [], "\n  ".join([""] + errs) + "\n--- plano:\n" + self.plan_out[-4000:])
@@ -521,11 +594,13 @@ class TestR2UpgradeDe08(unittest.TestCase):
         for p in self.old_skill_paths:
             d = os.path.dirname(os.path.join(self.t, p))
             parts = p.split("/")
-            newp = os.path.join(self.t, *(parts[:2] + [OLD[parts[2]]] + parts[3:]))
             if os.path.lexists(os.path.join(self.t, p)):
                 errs.append("SKILL.md antiga sobrou: %s" % p)
             if p != os.path.join(os.path.dirname(HUMAN_IN_GENERATED), "SKILL.md") and os.path.lexists(d):
                 errs.append("pasta antiga sobrou: %s/ (%s)" % (os.path.dirname(p), os.listdir(d)))
+            if V08_CHANGED[parts[2]] is None:          # B-100: só sai
+                continue
+            newp = os.path.join(self.t, *(parts[:2] + [V08_CHANGED[parts[2]]] + parts[3:]))
             if not os.path.isfile(newp) or GEN_TOKEN not in read(newp):
                 errs.append("nova não gerada: %s" % os.path.relpath(newp, self.t))
         self.assertEqual(errs, [], "\n  ".join([""] + errs))
@@ -535,16 +610,16 @@ class TestR2UpgradeDe08(unittest.TestCase):
         rc, out, err = cs(SKILL, self.t, "emit", "validate")
         self.assertEqual(rc, 0, "emit validate depois do upgrade:\n" + out + err)
         man = manifest_paths(self.t)
-        self.assertEqual([p for p in man if OLD_NAME_RE.search(p) or any("/%s/" % o in p for o in OLD)], [],
+        self.assertEqual([p for p in man if OLD_NAME_RE.search(p) or any("/%s/" % o in p for o in OBSOLETE)], [],
                          "manifesto ainda lista nome antigo")
         bad = scan_tree_for_old(self.t, only=set(man))
-        bad += scan_tree_for_old(os.path.join(self.t, ".swarm", "bin"))
-        bad += scan_tree_for_old(os.path.join(self.t, ".swarm", "harness"))
+        bad += scan_tree_for_old(os.path.join(self.t, ".swarm", "motor", "comandos"))
+        bad += scan_tree_for_old(os.path.join(self.t, ".swarm", "motor", "harness"))
         self.assertEqual(bad, [], "nome antigo em artefato gerado depois do upgrade:\n  "
                          + "\n  ".join("%s: %s" % b for b in bad))
         orphans = []
         for plat, base in SKILL_DIRS.items():
-            for o in OLD:
+            for o in sorted(OBSOLETE):
                 p = os.path.join(self.t, base, o, "SKILL.md")
                 if os.path.isfile(p) and GEN_TOKEN in read(p):
                     orphans.append(os.path.relpath(p, self.t))
@@ -567,7 +642,7 @@ class TestR2UpgradeDe08(unittest.TestCase):
 
     def test_apply_grava_versao_e_e_idempotente(self):
         self._applied()
-        run_txt = read(os.path.join(self.t, ".swarm", "run.json5"))
+        run_txt = read(os.path.join(self.t, ".swarm", "projeto", "execucao.json5"))
         m = re.search(r'skill_version"?\s*:\s*"([^"]+)"', run_txt)
         self.assertTrue(m, "run.json5 sem skill_version")
         self.assertEqual(m.group(1), skill_version())
@@ -586,7 +661,7 @@ class TestR2UpgradeDe08(unittest.TestCase):
         self.assertTrue(m, "migrations.json5 sem entrada {to: \"0.9.0\"}")
         entry = m.group(1)
         self.assertRegex(entry, r'kind:\s*"emit"', "entrada 0.9.0 sem a ação emit")
-        self.assertTrue(any(n in entry for n in NEW_NAMES), "o `why` da 0.9.0 não cita os nomes novos")
+        self.assertTrue(any(n in entry for n in NAMES_090), "o `why` da 0.9.0 não cita os nomes novos")
 
 
 # ====================================================================== R3 — guia gerado do código
@@ -717,8 +792,12 @@ class TestR3GuiaGeradoDoCodigo(unittest.TestCase):
         return rows
 
     def test_precondicao_verdade_tem_todas_as_familias(self):
-        for n in NEW_NAMES + ("board", "close-task", "auto-status", "auto-approve", "feature-autonoma"):
+        for n in NEW_NAMES + ("quadro-de-trabalho", "fechar-tarefa", "status-feature-autonoma",
+                              "iniciar-feature-autonoma"):
             self.assertIn(n, self.truth, "pré-condição: o emit deveria gerar /%s" % n)
+        # B-100 (iter31): a família dos atos humanos do modo autônomo saiu como skill
+        for n in (o for o, v in V08.items() if v is None):
+            self.assertNotIn(n, self.truth, "B-100: /%s não pode mais ser gerada (ato humano só no terminal)" % n)
 
     def test_guia_cobre_cada_skill_gerada_com_quem_roda_e_argumento(self):
         errs = check_guide_against(self._rows(), self.truth)
@@ -768,28 +847,28 @@ class TestR3CheckReprovaDivergencia(unittest.TestCase):
         self.assertEqual(rc, 0, out + err)
 
     def test_reprova_skill_faltando(self):
-        line = self._row_line("save-session")
+        line = self._row_line("salvar-sessao")
         self._plant(self.block.replace(line + "\n", "", 1))
-        self._assert_fails_naming("save-session", "skill faltando no guia")
+        self._assert_fails_naming("salvar-sessao", "skill faltando no guia")
 
     def test_reprova_skill_sobrando(self):
-        line = self._row_line("board")
-        fake = line.replace("/board", "/skill-fantasma-iter15", 1)
+        line = self._row_line("quadro-de-trabalho")
+        fake = line.replace("/quadro-de-trabalho", "/skill-fantasma-iter15", 1)
         self._plant(self.block.replace(line, line + "\n" + fake, 1))
         self._assert_fails_naming("skill-fantasma-iter15", "skill sobrando no guia")
 
     def test_reprova_politica_de_quem_roda_trocada(self):
-        line = self._row_line("close-task")
+        line = self._row_line("fechar-tarefa")
         cells = re.split(r"(?<!\\)\|", line)
         hdr = [l for l in self.block.splitlines() if l.strip().startswith("|")][0]
         hcells = [norm_cell(c).lower() for c in re.split(r"(?<!\\)\|", hdr)]
         qi = [i for i, c in enumerate(hcells) if GUIDE_COLS["quem"] in c][0]
         cells[qi] = " o modelo pode chamar sozinho "
         self._plant(self.block.replace(line, "|".join(cells), 1))
-        self._assert_fails_naming("close-task", "política de quem roda trocada")
+        self._assert_fails_naming("fechar-tarefa", "política de quem roda trocada")
 
     def test_write_regenera_e_preserva_o_resto(self):
-        line = self._row_line("correct")
+        line = self._row_line("registrar-licao")
         self._plant(self.block.replace(line + "\n", "", 1))
         rc, out, err = cs(self.copy, self.cwd, "skills-guide", "--write")
         self.assertEqual(rc, 0, out + err)
@@ -804,12 +883,12 @@ class TestR3CheckReprovaDivergencia(unittest.TestCase):
         src = read(pp)
         self.assertIn(HINT_PROBE_OLD, src, "pré-condição do oráculo: argument-hint de close-task em platforms.py")
         write(pp, src.replace(HINT_PROBE_OLD, HINT_PROBE_NEW, 1))
-        self._assert_fails_naming("close-task", "guia velho depois de mudar o código")
+        self._assert_fails_naming("fechar-tarefa", "guia velho depois de mudar o código")
         rc, out, err = cs(self.copy, self.cwd, "skills-guide", "--write")
         self.assertEqual(rc, 0, out + err)
         rows, errs = parse_guide(guide_block(read(self.guide)))
         self.assertEqual(errs, [])
-        self.assertEqual(rows["close-task"]["arg"], norm_cell(json.loads(HINT_PROBE_NEW)))
+        self.assertEqual(rows["fechar-tarefa"]["arg"], norm_cell(json.loads(HINT_PROBE_NEW)))
         rc, out, err = self.check()
         self.assertEqual(rc, 0, out + err)
 
@@ -818,7 +897,7 @@ class TestR3CheckReprovaDivergencia(unittest.TestCase):
 
 def r4_repo(skill, plain=R4_PLAIN, top=R4_TOP):
     root = make_fixture_repo(skill)
-    team_p = os.path.join(root, ".swarm", "team.json5")
+    team_p = os.path.join(root, ".swarm", "projeto", "time.json5")
     team = json.loads(re.sub(r"^//[^\n]*\n", "", read(team_p)))
     ids = ["rules.inv%03d" % i for i in range(plain)] + ["rat.adr%d" % i for i in range(top)]
     team["agents"][0]["invariants"] = ids
@@ -826,7 +905,7 @@ def r4_repo(skill, plain=R4_PLAIN, top=R4_TOP):
     claims = {i: ("Invariante %s: o faturamento nunca viola a regra %s" % (i, i)) for i in ids}
     claims["rule.no-float-money"] = "Nenhum float em src/billing"
     facts = [{"id": i, "claim": c, "evidence": [{"file": "src/billing/money.py", "line": 1}]} for i, c in claims.items()]
-    write(os.path.join(root, ".swarm", "facts", "rules.json5"), "// fixture iter15 R4\n" + json.dumps({"facts": facts}))
+    write(os.path.join(root, ".swarm", "projeto", "fatos", "rules.json5"), "// fixture iter15 R4\n" + json.dumps({"facts": facts}))
     return root, ids, claims
 
 
@@ -884,11 +963,16 @@ class TestR4InvariantesAlemDoOrcamento(unittest.TestCase):
     def test_codex_nested_ou_territorio_tambem_corta(self):
         self._emitted()
         cands = [os.path.join(self.root, "src", "billing", "AGENTS.md"),
-                 os.path.join(self.root, ".swarm", "territories", "dev-billing.json5")]
+                 os.path.join(self.root, ".swarm", "projeto", "contexto", "territorios", "dev-billing.json5")]
+        texts = [read(p) for p in cands if os.path.isfile(p)]
+        # mudança oficial 04 (iter31 fase 2, mapa §6): o contexto aninhado do Codex vai para .swarm/projeto/contexto/<pasta>.md
+        nested = [cands[0], os.path.join(self.root, ".swarm", "projeto", "contexto", "src", "billing.md")]
+        cands.append(nested[1])
         texts = [read(p) for p in cands if os.path.isfile(p)]
         self.assertTrue(texts, "Codex: nem AGENTS.md aninhado nem território compartilhado de dev-billing")
-        if os.path.isfile(cands[0]):
-            self.assertRegex(read(cands[0]), MAIS_RE, "src/billing/AGENTS.md sem a linha 'Mais N invariante(s)'")
+        for p in nested:
+            if os.path.isfile(p):
+                self.assertRegex(read(p), MAIS_RE, "%s sem a linha 'Mais N invariante(s)'" % os.path.relpath(p, self.root))
 
 
 class TestR4PoucosInvariantesSemCorte(unittest.TestCase):

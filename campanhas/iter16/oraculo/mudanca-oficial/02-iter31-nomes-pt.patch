@@ -1,0 +1,28 @@
+--- a/campanhas/iter16/oraculo/test_uso_real.py
++++ b/campanhas/iter16/oraculo/test_uso_real.py
+@@ -846,7 +846,7 @@
+             c, o, e = cs(cls.root, *args)
+             if c != 0:
+                 raise AssertionError("cs.py %s → %d\n%s%s" % (" ".join(args), c, o[-2000:], e[-2000:]))
+-        with open(os.path.join(cls.root, ".claude", "orchestrator.md"), encoding="utf-8") as fh:
++        with open(os.path.join(cls.root, ".claude", "orquestrador.md"), encoding="utf-8") as fh:
+             cls.orch = fh.read()
+ 
+     @classmethod
+@@ -862,12 +862,12 @@
+         sec = self.section()
+         steps = re.split(r"(?m)^\d+\.\s", sec)
+         hit = [st for st in steps if re.search(r"(?i)\bcomm?it", st) and "allowed_paths" in st
+-               and "PASS" in st and "cs-state close" in st]
++               and "PASS" in st and "cs-estado fechar" in st]
+         self.assertTrue(hit, "nenhum passo de `Como o fluxo anda` manda commitar os allowed_paths após o PASS e "
+-                             "antes do `cs-state close`:\n%s" % sec)
++                             "antes do `cs-estado fechar`:\n%s" % sec)
+         st = hit[0]
+-        self.assertLess(re.search(r"(?i)\bcomm?it", st).start(), st.index("cs-state close"),
+-                        "o commit vem ANTES do `cs-state close`: %s" % st)
++        self.assertLess(re.search(r"(?i)\bcomm?it", st).start(), st.index("cs-estado fechar"),
++                        "o commit vem ANTES do `cs-estado fechar`: %s" % st)
+ 
+ 
+ # ================================================================================================ U12 — namespace em string

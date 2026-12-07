@@ -1,0 +1,148 @@
+--- a/campanhas/iter28/oraculo/test_iter28.py
++++ b/campanhas/iter28/oraculo/test_iter28.py
+@@ -52,6 +52,49 @@
+ GIT_ENV = {"GIT_AUTHOR_NAME": "Ana", "GIT_AUTHOR_EMAIL": "ana@x", "GIT_COMMITTER_NAME": "Ana",
+            "GIT_COMMITTER_EMAIL": "ana@x"}
+ SD = ".swarm"
++# mudança oficial 03 (iter31 fase 2, mapa `pastas` de nomes.json5): a .swarm/ em zonas. O alvo instalado pela skill
++# 0.15.0 continua no layout antigo até o `upgrade --apply` (é a ENTRADA do upgrade); o resto, nas zonas.
++HD = os.path.join(SD, "motor", "harness")                          # harness → motor/harness
++OLD_HD = os.path.join(SD, "harness")
++ZONE_DIRS = {"backlog": os.path.join(SD, "trabalho", "backlog"),     # backlog → trabalho/backlog
++             "state": os.path.join(SD, "trabalho", "estado"),        # state → trabalho/estado
++             "archive": os.path.join(SD, "trabalho", "arquivo")}     # archive → trabalho/arquivo
++OLD_ZONE_DIRS = {z: os.path.join(SD, z) for z in ("backlog", "state", "archive")}
++EVENTS = os.path.join(SD, "trabalho", "eventos.jsonl")               # events.jsonl → trabalho/eventos.jsonl
++OLD_EVENTS = os.path.join(SD, "events.jsonl")
++_OLD_ROOTS = set()   # alvos ainda no layout antigo (instalados pela skill antiga e ainda não atualizados)
++
++
++def _hd(root):
++    return OLD_HD if root in _OLD_ROOTS else HD
++
++
++def _zone_dirs(root):
++    return OLD_ZONE_DIRS if root in _OLD_ROOTS else ZONE_DIRS
++
++
++def _events(root):
++    return OLD_EVENTS if root in _OLD_ROOTS else EVENTS
++
++
++def _run_json5(root):
++    return os.path.join(SD, "run.json5") if root in _OLD_ROOTS else os.path.join(SD, "projeto", "execucao.json5")   # run.json5 → projeto/execucao.json5
++
++
++# entradas do mapa `pastas` que a fixture do board plano (make_repo(with_state=True) da 0.15.0) usa; o motor 0.19.0
++# tem um layout só, então o clone que roda a skill sob teste recebe a MESMA fixture já nas zonas (bytes intactos).
++FLAT_TO_ZONES = (("state", os.path.join("trabalho", "estado")),          # state → trabalho/estado
++                 ("facts", os.path.join("projeto", "fatos")),            # facts → projeto/fatos
++                 ("knowledge", os.path.join("projeto", "conhecimento")),  # knowledge → projeto/conhecimento
++                 ("team.json5", os.path.join("projeto", "time.json5")))  # team.json5 → projeto/time.json5
++
++
++def _flat_to_zones(root):
++    for old, new in FLAT_TO_ZONES:
++        src, dst = os.path.join(root, SD, old), os.path.join(root, SD, new)
++        if os.path.exists(src):
++            os.makedirs(os.path.dirname(dst), exist_ok=True)
++            shutil.move(src, dst)
+ AG = "dev-billing"
+ AG2 = "dev-web"
+ VERIFY = "python3 -m unittest tests.test_ok"
+@@ -112,7 +155,7 @@
+ 
+ def st(root, *args):
+     """cs-state do PRÓPRIO alvo (o motor instalado: .swarm/harness/state.py --root <alvo>)."""
+-    return _run([sys.executable, os.path.join(root, SD, "harness", "state.py"), "--root", root] + list(args), root)
++    return _run([sys.executable, os.path.join(root, _hd(root), "state.py"), "--root", root] + list(args), root)
+ 
+ 
+ def st_ok(root, *args):
+@@ -191,7 +234,7 @@
+     """{id: (zona, path, dict)} de todos os arquivos de item da árvore (backlog/state/archive)."""
+     got = {}
+     for zone in ZONES:
+-        for dp, _, fns in os.walk(os.path.join(root, SD, zone)):
++        for dp, _, fns in os.walk(os.path.join(root, _zone_dirs(root)[zone])):
+             for fn in fns:
+                 if not fn.endswith((".json", ".json5")):
+                     continue
+@@ -240,7 +283,7 @@
+ 
+ 
+ def events(root):
+-    p = os.path.join(root, SD, "events.jsonl")
++    p = os.path.join(root, _events(root))
+     return [json.loads(ln) for ln in read_text(p).splitlines() if ln.strip()]
+ 
+ 
+@@ -334,14 +377,18 @@
+     git(dest, "init", "-q")
+     git(dest, "add", "-A")
+     git(dest, "commit", "-q", "-m", "init")
++    if skill == SKILL:
++        _OLD_ROOTS.discard(dest)
++    else:
++        _OLD_ROOTS.add(dest)
+     cs_ok(skill, dest, "init", "--platforms", "claude-code")
+     cs_ok(skill, dest, "harness", "install", "--include-emitted")
+     cs_ok(skill, dest, "emit", "--include-emitted")
+     git(dest, "add", "-A")
+     git(dest, "commit", "-q", "-m", "gerado pela skill")
+     st_ok(dest, "init")
+-    if not os.path.isfile(os.path.join(dest, SD, "events.jsonl")):
+-        raise AssertionError("fixture: o alvo não ficou em modo árvore (.swarm/events.jsonl ausente)")
++    if not os.path.isfile(os.path.join(dest, _events(dest))):
++        raise AssertionError("fixture: o alvo não ficou em modo árvore (%s ausente)" % _events(dest))
+     return dest
+ 
+ 
+@@ -351,6 +398,10 @@
+         shutil.rmtree(dst, ignore_errors=True)
+         try:
+             shutil.copytree(src, dst, symlinks=True)
++            if src in _OLD_ROOTS:
++                _OLD_ROOTS.add(dst)
++            else:
++                _OLD_ROOTS.discard(dst)
+             return dst
+         except shutil.Error:
+             if attempt == 2:
+@@ -837,6 +888,7 @@
+         base = flat_base()
+         a = clone(base, "plana-" + _uniq("old"))
+         b = clone(base, "plana-" + _uniq("new"))
++        _flat_to_zones(b)   # mudança oficial 03: a skill sob teste lê o board plano nas zonas
+         old = run_flat(old_skill(), a)
+         new = run_flat(SKILL, b)
+         ok_old = set(k for k, code, _ in old if code == 0)
+@@ -1277,10 +1329,11 @@
+         git(src, "add", "-A")
+         git(src, "commit", "-q", "-m", "arvore da Ana (0.15.0)")
+         root = clone(src, "ca07-atualizado")
+-        r = {"src": src, "root": root, "ids": ids, "events0": read_bytes(os.path.join(root, SD, "events.jsonl")),
++        r = {"src": src, "root": root, "ids": ids, "events0": read_bytes(os.path.join(root, _events(root))),
+              "status0": item(root, ids["us"])[2].get("status"),
+              "validate0": st(root, "validate", "--strict")[0]}
+         r["apply"] = cs(SKILL, root, "upgrade", "--apply", "--include-emitted")
++        _OLD_ROOTS.discard(root)   # o upgrade 0.19.0 (mover-para-zonas) leva o alvo para as zonas
+         r["snap1"] = snapshot(root)
+         r["apply2"] = cs(SKILL, root, "upgrade", "--apply", "--include-emitted")
+         r["snap2"] = snapshot(root)
+@@ -1320,13 +1373,13 @@
+         kinds = [a.get("kind") for a in ent[0].get("actions") or []]
+         for k in ("harness", "item-status", "emit"):
+             self.assertIn(k, kinds, "a entrada nova deveria ter a ação %s (tem %s)" % (k, kinds))
+-        run = read_text(os.path.join(self._applied()["root"], SD, "run.json5"))
++        run = read_text(os.path.join(self._applied()["root"], _run_json5(self._applied()["root"])))
+         m = re.search(r'skill_version:\s*"([\d.]+)"', run)
+         self.assertTrue(m and vtuple(m.group(1)) == vtuple(v), "run.json5 do alvo: %s" % (m and m.group(1)))
+ 
+     def test_ca07_controle_events_jsonl_intacto(self):
+         r = self._applied()
+-        self.assertEqual(read_bytes(os.path.join(r["root"], SD, "events.jsonl")), r["events0"],
++        self.assertEqual(read_bytes(os.path.join(r["root"], EVENTS)), r["events0"],
+                          "o upgrade não pode reescrever events.jsonl")
+ 
+     def test_ca07_controle_validate_strict_e_reaplicar_nao_muda(self):

@@ -1,0 +1,75 @@
+--- a/campanhas/iter23/oraculo/test_iter23.py
++++ b/campanhas/iter23/oraculo/test_iter23.py
+@@ -607,7 +607,7 @@
+     CASES = [
+         ("allowed_path reservado", ("reservad", ".claude"),
+          _us("Notas", RESERVED, "--backlog")),
+-        ("FIX sem --fixes/--teste", ("fixes", "teste"),
++        ("FIX sem --fixes/--teste", ("corrige", "teste"),
+          ["--tipo", "FIX", "--agent", AGENT, "--title", "Fix", "--allowed-path", "src/billing/pix.py",
+           "--verify-cmd", VERIFY, "--backlog"]),
+         ("CHORE sem --motivo", ("motivo",),
+@@ -622,7 +622,7 @@
+         ("BUG sem --reproducao", ("reproducao",),
+          ["--tipo", "BUG", "--agent", AGENT, "--title", "Bug", "--allowed-path", "src/billing/cupom2.py",
+           "--verify-cmd", VERIFY, "--backlog"]),
+-        ("task sem --verify-cmd", ("verify",),
++        ("task sem --verify-cmd", ("verificacao",),
+          ["--tipo", "US", "--agent", AGENT, "--title", "US", "--allowed-path", "src/billing/boleto.py",
+           "--como", "a", "--quero", "b", "--para", "c", "--criterio", C1, "--backlog"]),
+     ]
+@@ -727,7 +727,7 @@
+             self.assertIn(us, json.dumps(item(root, spr)[2]) + json.dumps(find_item(root, us)),
+                           "sprint plan passou mas não vinculou %s: %s" % (us, txt))
+         else:
+-            self.assertRegex(txt, r"cs-state plan\b", "sprint plan recusado na árvore deveria apontar `cs-state plan "
++            self.assertRegex(txt, r"cs-estado planejar\b", "sprint plan recusado na árvore deveria apontar `cs-estado planejar "
+                                                       "<id> --sprint <SPR>`: %s" % txt)
+ 
+     def test_ca06_controle_plan_de_task_na_sprint(self):
+@@ -737,12 +737,13 @@
+ 
+ 
+ # ================================================================================================ CA-07
+-CMD_RE = re.compile(r"cs-state\s+(add|new|sprint\s+plan|plan|move)\b(\s+(?:[a-z]+|\.\.\.|<[^>]+>))?")
+-FORBIDDEN_RE = re.compile(r"cs-state\s+add\s+(epic|feature|story)\b")
++CMD_RE = re.compile(r"cs-(?:state|estado)\s+(add|new|sprint\s+plan|plan|move|adicionar|criar|sprint\s+planejar|planejar|mover)\b"
++                    r"(\s+(?:[a-z]+|\.\.\.|<[^>]+>))?")
++FORBIDDEN_RE = re.compile(r"cs-(?:state\s+add\s+(epic|feature|story)|estado\s+adicionar\s+(epico|feature|historia))\b")
+ 
+ 
+ def emitted_texts(root):
+-    files = ["CLAUDE.md", ".claude/orchestrator.md", ".claude/skills/plan-sprint/SKILL.md", "Makefile",
++    files = ["CLAUDE.md", ".claude/orquestrador.md", ".claude/skills/planejar-sprint/SKILL.md", "Makefile",
+              "specialists.mk"]
+     ad = os.path.join(root, ".claude", "agents")
+     files += [".claude/agents/" + f for f in sorted(os.listdir(ad)) if f.endswith(".md")] if os.path.isdir(ad) else []
+@@ -757,7 +758,7 @@
+             for m in CMD_RE.finditer(ln):
+                 verb = re.sub(r"\s+", " ", m.group(1))
+                 kind = (m.group(2) or "").strip() or None
+-                if verb not in ("add", "new"):
++                if verb not in ("add", "new", "adicionar", "criar"):
+                     kind = None
+                 got.setdefault((verb, kind), []).append("%s:%d" % (f, n))
+     return got
+@@ -810,6 +811,19 @@
+         concrete[("new", None)] = concrete[("new", "epico")]
+         for k in ("...", "<tipo>", "<kind>"):
+             concrete[("new", k)] = concrete[("new", "epico")]
++        # mudança oficial (iter31, D-65/D-74): o texto emitido cita o nome pt; o citado executa pelo nome pt
++        concrete[("criar", "epico")] = lambda: ["criar", "epico", "--title", nm(), "--objetivo", "x"]
++        concrete[("criar", "sprint")] = lambda: ["criar", "sprint", "--meta", nm()]
++        concrete[("criar", "feature")] = lambda: ["criar", "feature", "--title", nm(), "--backlog", "--aceite",
++                                                  ACEITE_RED]
++        concrete[("criar", "tarefa")] = lambda: ["criar", "tarefa"] + _us(nm(), "src/billing/taxa.py", "--backlog")
++        concrete[("criar", "historia")] = lambda: ["criar", "historia"] + concrete[("new", "story")]()[2:]
++        concrete[("adicionar", "tarefa")] = lambda: ["adicionar", "tarefa"] + concrete[("add", "task")]()[2:]
++        concrete[("planejar", None)] = lambda: ["planejar", task_backlog(), "--sprint", spr]
++        concrete[("mover", None)] = lambda: ["mover", task_backlog(), "--avulsa"]
++        concrete[("sprint planejar", None)] = lambda: ["sprint", "planejar"] + concrete[("sprint plan", None)]()[2:]
++        for k in (None, "...", "<tipo>", "<kind>"):
++            concrete[("criar", k)] = concrete[("criar", "epico")]
+         bad = []
+         for key, where in sorted(cmds.items(), key=lambda kv: (kv[0][0], kv[0][1] or "")):
+             label = "cs-state %s%s (%s)" % (key[0], " " + key[1] if key[1] else "", ", ".join(where[:3]))

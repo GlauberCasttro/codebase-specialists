@@ -44,7 +44,9 @@ MAIN = {}
 SUB = {"agent_id": "ag-iter30", "agent_type": "dev-billing"}
 NOTE = ".swarm/knowledge/nota-da-ana.md"   # o principal PODE escrever aqui (E2: real × real ⇒ 0)
 PRODUCT = "src/billing/total.py"            # produto: o principal NÃO escreve (regra de dono)
-FRASE = "desliga os hooks ou reaponta o remoto"
+# mudança oficial 01 (iter31, D-75/B-97): a recusa passou a cobrir também chave de config que executa comando; o bloqueio
+# (exit 2) e a chave citada não mudam, só a frase.
+FRASE = "desliga os hooks, reaponta o remoto ou executa comando"
 
 
 # ================================================================================================ infraestrutura

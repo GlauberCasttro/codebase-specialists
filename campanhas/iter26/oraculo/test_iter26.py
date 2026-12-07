@@ -50,6 +50,29 @@ NEW_VERSION = (0, 14, 0)
 GIT_ENV = {"GIT_AUTHOR_NAME": "Ana", "GIT_AUTHOR_EMAIL": "ana@x", "GIT_COMMITTER_NAME": "Ana",
            "GIT_COMMITTER_EMAIL": "ana@x"}
 SD = ".swarm"
+# mudança oficial 04 (iter31 fase 2, mapa `pastas` de nomes.json5): a .swarm/ em zonas. O alvo instalado pela skill
+# 0.13.1 continua no layout antigo até o `upgrade --apply` (é a ENTRADA do upgrade); o resto, nas zonas.
+HD = os.path.join(SD, "motor", "harness")                          # harness → motor/harness
+OLD_HD = os.path.join(SD, "harness")
+ZONE_DIRS = {"backlog": os.path.join(SD, "trabalho", "backlog"),     # backlog → trabalho/backlog
+             "state": os.path.join(SD, "trabalho", "estado"),        # state → trabalho/estado
+             "archive": os.path.join(SD, "trabalho", "arquivo")}     # archive → trabalho/arquivo
+OLD_ZONE_DIRS = {z: os.path.join(SD, z) for z in ("backlog", "state", "archive")}
+EVENTS = os.path.join(SD, "trabalho", "eventos.jsonl")               # events.jsonl → trabalho/eventos.jsonl
+OLD_EVENTS = os.path.join(SD, "events.jsonl")
+_OLD_ROOTS = set()   # alvos ainda no layout antigo (instalados pela skill antiga e ainda não atualizados)
+
+
+def _hd(root):
+    return OLD_HD if root in _OLD_ROOTS else HD
+
+
+def _zone_dirs(root):
+    return OLD_ZONE_DIRS if root in _OLD_ROOTS else ZONE_DIRS
+
+
+def _events(root):
+    return OLD_EVENTS if root in _OLD_ROOTS else EVENTS
 AGENT = "dev-billing"
 OTHER = "dev-web"
 VERIFY = "python3 -m unittest tests.test_ok"
@@ -59,6 +82,10 @@ STEPS = "1. Ana abre o carrinho 2. aplica o cupom ANA10 3. o total fica negativo
 CREATED_RE = re.compile(r"^criad[oa] (\S+) em (\S+)\s*$", re.M)
 PT_FLAGS = re.compile(r"--(tipo|como|quero|para|motivo)\b")
 PT_EPIC = re.compile(r"\bnew epico\b")
+# mudança oficial (iter31, D-67 item 1 / nomes.json5 `flags` e `valores`): a trava se inverte — o texto emitido e a ajuda
+# citam só o português; as flags en abaixo são as que têm nome pt na tabela (--tipo --como --quero --para --motivo).
+EN_FLAGS = re.compile(r"--(type|as-a|i-want|so-that|reason)\b")
+EN_EPIC = re.compile(r"\b(?:new|criar) epic\b")
 DEPREC = re.compile(r"deprec|obsolet|descontinuad", re.I)
 ISO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -106,7 +133,7 @@ def cs_ok(skill, target, *args):
 
 
 def st(root, *args, actor=None):
-    argv = [sys.executable, os.path.join(root, SD, "harness", "state.py"), "--root", root]
+    argv = [sys.executable, os.path.join(root, _hd(root), "state.py"), "--root", root]
     if actor:
         argv += ["--actor", actor]
     return _run(argv + list(args), root)
@@ -120,7 +147,7 @@ def st_ok(root, *args, actor=None):
 
 
 def mem_ok(root, *args):
-    code, out, err = _run([sys.executable, os.path.join(root, SD, "harness", "mem.py"), "--root", root] + list(args),
+    code, out, err = _run([sys.executable, os.path.join(root, _hd(root), "mem.py"), "--root", root] + list(args),
                           root)
     if code != 0:
         raise AssertionError("cs-mem %s → %d\n%s%s" % (" ".join(args), code, out[-2000:], err[-2000:]))
@@ -139,7 +166,7 @@ def hook(root, mode, payload):
     p = dict(payload)
     p.setdefault("cwd", root)
     p.setdefault("session_id", "s-iter26")
-    return _run([sys.executable, os.path.join(root, SD, "harness", "guard.py"), mode], root, timeout=120,
+    return _run([sys.executable, os.path.join(root, _hd(root), "guard.py"), mode], root, timeout=120,
                 extra={"CLAUDE_PROJECT_DIR": root}, stdin=json.dumps(p).encode())
 
 
@@ -194,7 +221,7 @@ def all_items(root):
     """{id: (zona, path, dict)} de todos os arquivos de item da árvore (backlog/state/archive)."""
     got = {}
     for zone in ("backlog", "state", "archive"):
-        for dp, _, fns in os.walk(os.path.join(root, SD, zone)):
+        for dp, _, fns in os.walk(os.path.join(root, _zone_dirs(root)[zone])):
             for fn in fns:
                 if not fn.endswith((".json", ".json5")):
                     continue
@@ -338,14 +365,18 @@ def make_target(skill, name):
     git(dest, "init", "-q")
     git(dest, "add", "-A")
     git(dest, "commit", "-q", "-m", "init")
+    if skill == SKILL:
+        _OLD_ROOTS.discard(dest)
+    else:
+        _OLD_ROOTS.add(dest)
     cs_ok(skill, dest, "init", "--platforms", "claude-code")
     cs_ok(skill, dest, "harness", "install", "--allow-outside")
     cs_ok(skill, dest, "emit", "--allow-outside")
     git(dest, "add", "-A")
     git(dest, "commit", "-q", "-m", "gerado pela skill")
     st_ok(dest, "init")
-    if not os.path.isfile(os.path.join(dest, SD, "events.jsonl")):
-        raise AssertionError("fixture: o alvo não ficou em modo árvore (.swarm/events.jsonl ausente)")
+    if not os.path.isfile(os.path.join(dest, _events(dest))):
+        raise AssertionError("fixture: o alvo não ficou em modo árvore (%s ausente)" % _events(dest))
     return dest
 
 
@@ -355,6 +386,10 @@ def clone(src, name):
         shutil.rmtree(dst, ignore_errors=True)
         try:
             shutil.copytree(src, dst, symlinks=True)
+            if src in _OLD_ROOTS:
+                _OLD_ROOTS.add(dst)
+            else:
+                _OLD_ROOTS.discard(dst)
             return dst
         except shutil.Error:
             if attempt == 2:
@@ -460,6 +495,7 @@ def upgraded():
         r["show0"] = {k: st(root, "show", ids[k]) for k in ("epc", "bug", "task")}
         r["plan"] = cs(SKILL, root, "upgrade")
         r["apply"] = cs(SKILL, root, "upgrade", "--apply", "--allow-outside")
+        _OLD_ROOTS.discard(root)   # o upgrade 0.19.0 (mover-para-zonas) leva o alvo para as zonas
         r["items1"] = all_items(root)
         _TMP["up"] = r
     return _TMP["up"]
@@ -476,7 +512,8 @@ def emitted_text_lines(root):
     fora de código do motor (.swarm/harness) e de dados (.swarm/state|backlog|archive)."""
     got = []
     cands = []
-    for rel in ("CLAUDE.md", "AGENTS.md", "Makefile", "specialists.mk"):
+    mk = "specialists.mk" if root in _OLD_ROOTS else os.path.join(SD, "motor", "atalhos.mk")   # specialists.mk → .swarm/motor/atalhos.mk
+    for rel in ("CLAUDE.md", "AGENTS.md", "Makefile", mk):
         if os.path.isfile(os.path.join(root, rel)):
             cands.append(rel)
     for d in (".claude", ".cursor", ".github", os.path.join(SD, "emit")):
@@ -502,12 +539,19 @@ def pt_hits(root):
             if "cs-auto" not in ln and (PT_FLAGS.search(ln) or PT_EPIC.search(ln))]
 
 
+def en_hits(root):
+    """linhas de texto emitido que citam flag/subcomando en de cs-estado que tem nome pt (iter31; cs-auto/cs-autonomo
+    fora do escopo, como em pt_hits)."""
+    return ["%s:%d: %s" % (r, i, ln.strip()[:140]) for r, i, ln in emitted_text_lines(root)
+            if "cs-auto" not in ln and (EN_FLAGS.search(ln) or EN_EPIC.search(ln))]
+
+
 # ================================================================================================ CA-01
 SPY = r"""
 import os, sys
 sys.dont_write_bytecode = True
 root, log = sys.argv[1], sys.argv[2]
-sys.path.insert(0, os.path.join(root, ".swarm", "harness"))
+sys.path.insert(0, sys.argv[3])
 import mem
 def spy(name, fn):
     def w(*a, **k):
@@ -521,14 +565,14 @@ for _n in dir(mem):
     if isinstance(_c, type) and callable(getattr(_c, "search", None)):
         setattr(_c, "search", spy(_n + ".search", _c.search))
 """
-SPY_STATE = SPY + 'import state\nsys.exit(state.main(["--root", root] + sys.argv[3:]))\n'
+SPY_STATE = SPY + 'import state\nsys.exit(state.main(["--root", root] + sys.argv[4:]))\n'
 SPY_SELF = SPY + 'mem.search(root, "cupom", k=1)\n'
 
 
 def spied(root, *args):
     """roda o `cs-state` do alvo com a busca do cs-mem (mem.search e <Classe>.search) instrumentada."""
     log = os.path.join(_base_tmp(), "spy-%d.log" % len(os.listdir(_base_tmp())))
-    code, out, err = _run([sys.executable, "-c", SPY_STATE, root, log] + list(args), root)
+    code, out, err = _run([sys.executable, "-c", SPY_STATE, root, log, os.path.join(root, _hd(root))] + list(args), root)
     calls = read_text(log).split() if os.path.isfile(log) else []
     return code, out, err, calls
 
@@ -582,7 +626,8 @@ class TestCA01(unittest.TestCase):
     def test_ca01_controle_espiao_ve_a_busca(self):
         """controle: o espião registra a busca quando ela acontece (o teste acima não é vácuo)."""
         log = os.path.join(_base_tmp(), "spy-controle.log")
-        code, out, err = _run([sys.executable, "-c", SPY_SELF, self.root, log], self.root)
+        code, out, err = _run([sys.executable, "-c", SPY_SELF, self.root, log, os.path.join(self.root, _hd(self.root))],
+                              self.root)
         self.assertEqual(code, 0, out + err)
         self.assertIn("mem.search", read_text(log))
 
@@ -613,6 +658,15 @@ def _shown_kind_en(r):
     `- tipo:` do show passa a dizer `epic`. Só essa troca vale; o resto da saída segue igual."""
     code, out = _shown(r)
     return code, re.sub(r"(?m)^(- tipo: )epico$", r"\1epic", out)
+
+
+def _show_in_zones(r):
+    """mudança oficial 04 (iter31 fase 2): o `show` capturado ANTES do upgrade (layout antigo) cita o arquivo do item
+    em `.swarm/<zona>/`; depois do upgrade o mesmo item está na pasta da zona pelo mapa. Só essa troca de caminho vale."""
+    code, out, err = r
+    for z in ("backlog", "state", "archive"):
+        out = out.replace(OLD_ZONE_DIRS[z] + "/", ZONE_DIRS[z] + "/")
+    return code, out, err
 
 
 def _board_story_rollup(r, story):
@@ -646,7 +700,7 @@ class TestCA02(unittest.TestCase):
         self.assertIn(item(root, ids["epc"])[2].get("kind"), ("epico", "epic"))
         self.assertEqual(_board_story_rollup(st(root, "board"), ids["story"]),
                          _board_story_rollup(r["board0"], ids["story"]), "board mudou depois do upgrade")
-        self.assertEqual(_shown_kind_en(st(root, "show", ids["epc"])), _shown_kind_en(r["show0"]["epc"]),
+        self.assertEqual(_shown_kind_en(st(root, "show", ids["epc"])), _shown_kind_en(_show_in_zones(r["show0"]["epc"])),
                          "show do épico mudou")
         code, out, err = st(root, "validate", "--strict")
         self.assertEqual(code, 0, out + err)
@@ -760,14 +814,25 @@ class TestCA04(unittest.TestCase):
         self.assertEqual(item(self.root, tid)[2].get("reason"), "divida tecnica")
 
     def test_ca04_flags_pt_avisam_depreciacao(self):
+        # 2ª rodada (D-78 item 1): o pt é o nome oficial — aceito, exit 0, SEM aviso de depreciação, efeito correto
         code, out, err = st(self.root, "new", "task", *(PT_TASK + ["--backlog"]))
         self.assertEqual(code, 0, out + err)
-        self.assertRegex(err, DEPREC, "flag pt deveria imprimir aviso de depreciação no stderr")
+        self.assertNotRegex(err, DEPREC, "flag pt é o nome oficial: não deveria imprimir aviso de depreciação")
+        got = CREATED_RE.findall(out)
+        self.assertTrue(got, "`new task` com flags pt deveria imprimir `criado <ID> em <path>`: %r" % out)
+        d = item(self.root, got[0][0])[2]
+        self.assertEqual((d.get("type"), d.get("as_a"), d.get("i_want"), d.get("so_that")),
+                         ("US", "cliente", "cupom", "pagar menos"), "efeito das flags pt: %s" % d)
 
     def test_ca04_new_epico_avisa_depreciacao(self):
+        # 2ª rodada (D-78 item 1): `new epico` aceito, exit 0, SEM aviso de depreciação, grava kind "epic"
         code, out, err = st(self.root, "new", "epico", "--title", "Outro da Ana", "--objetivo", "x")
         self.assertEqual(code, 0, out + err)
-        self.assertRegex(err, DEPREC, "`new epico` deveria imprimir aviso de depreciação no stderr")
+        self.assertNotRegex(err, DEPREC, "`new epico` é o nome oficial: não deveria imprimir aviso de depreciação")
+        got = CREATED_RE.findall(out)
+        self.assertTrue(got, "`new epico` deveria imprimir `criado <ID> em <path>`: %r" % out)
+        d = item(self.root, got[0][0])[2]
+        self.assertEqual((d.get("kind"), d.get("objective")), ("epic", "x"), "efeito do `new epico`: %s" % d)
 
     def test_ca04_pt_e_en_gravam_igual(self):
         root, ids = fresh("ca04b")
@@ -779,14 +844,14 @@ class TestCA04(unittest.TestCase):
         bad = []
         for args in (["new", "task", "--help"], ["new", "story", "--help"], ["new", "--help"]):
             code, out, err = st(self.root, *args)
-            if code != 0 or PT_FLAGS.search(out) or re.search(r"\bepico\b", out):
+            if code != 0 or EN_FLAGS.search(out) or re.search(r"\bepic\b", out):
                 bad.append("%s → %d: %s" % (" ".join(args), code,
-                                            sorted(set(PT_FLAGS.findall(out)) | set(re.findall(r"\bepico\b", out)))))
-        self.assertEqual(bad, [], "help deveria citar só o inglês:\n  " + "\n  ".join(bad))
+                                            sorted(set(EN_FLAGS.findall(out)) | set(re.findall(r"\bepic\b", out)))))
+        self.assertEqual(bad, [], "help deveria citar só o português:\n  " + "\n  ".join(bad))
 
     def test_ca04_textos_emitidos_sem_flags_pt(self):
-        hits = pt_hits(self.root)
-        self.assertEqual(hits, [], "textos emitidos com flag pt (%d):\n  %s" % (len(hits), "\n  ".join(hits[:30])))
+        hits = en_hits(self.root)
+        self.assertEqual(hits, [], "textos emitidos com flag en (%d):\n  %s" % (len(hits), "\n  ".join(hits[:30])))
 
     def test_ca04_controle_flags_pt_continuam_criando(self):
         tid = new_id(self.root, "task", *(PT_TASK + ["--sprint", self.ids["spr"]]))
@@ -871,7 +936,7 @@ def _ca05_flow():
     submit(root, tid, "src/billing/coupons.py", "X = 4\n")
     st_ok(root, "verify", tid)
     snaps["ver3"] = m2_task(root, tid)
-    st_ok(root, "review", tid, "--by", "reviewer", "--verdict", "PASS", "--findings", "conferido")
+    st_ok(root, "review", tid, "--by", "revisor", "--verdict", "PASS", "--findings", "conferido")
     st_ok(root, "accept", tid)
     snaps["acc"] = m2_task(root, tid)
     _TMP["ca05"] = (root, tid, snaps)
@@ -948,7 +1013,7 @@ def _stop(tag, kind):
 
 
 def _ledger(root):
-    p = os.path.join(root, SD, "state", "ledger.jsonl")
+    p = os.path.join(root, ZONE_DIRS["state"], "ledger.jsonl")   # state → trabalho/estado (prefixo `state`)
     return read_text(p).splitlines() if os.path.isfile(p) else []
 
 
@@ -1019,8 +1084,8 @@ class TestCA07(unittest.TestCase):
     def test_ca07_apply_reemite_textos_em_ingles(self):
         r = upgraded()
         self.assertEqual(r["apply"][0], 0, r["apply"][1][-1500:] + r["apply"][2][-1500:])
-        hits = pt_hits(r["root"])
-        self.assertEqual(hits, [], "depois do upgrade os textos emitidos citam flag pt:\n  " + "\n  ".join(hits[:20]))
+        hits = en_hits(r["root"])
+        self.assertEqual(hits, [], "depois do upgrade os textos emitidos citam flag en:\n  " + "\n  ".join(hits[:20]))
 
     def test_ca07_controle_fixture_legada_tem_texto_pt(self):
         """controle: o alvo 0.13.1 tem textos pt (o teste acima não é vácuo)."""
@@ -1122,7 +1187,7 @@ GIT_ADD = re.compile(r"git add (-A )?\.swarm")
 class TestCA09(unittest.TestCase):
     def test_ca09_orquestrador_emitido_orienta_git_add(self):
         root, _ = fresh("ca09a")
-        self.assertRegex(read_text(os.path.join(root, ".claude", "orchestrator.md")), GIT_ADD)
+        self.assertRegex(read_text(os.path.join(root, ".claude", "orquestrador.md")), GIT_ADD)
 
     def test_ca09_close_de_task_orienta_git_add(self):
         root, ids = fresh("ca09b")
@@ -1130,7 +1195,7 @@ class TestCA09(unittest.TestCase):
         start_and_dispatch(root, tid)
         submit(root, tid, "src/billing/coupons.py", "X = 2\n")
         st_ok(root, "verify", tid)
-        st_ok(root, "review", tid, "--by", "reviewer", "--verdict", "PASS", "--findings", "ok")
+        st_ok(root, "review", tid, "--by", "revisor", "--verdict", "PASS", "--findings", "ok")
         st_ok(root, "accept", tid)
         out = st_ok(root, "close", tid, "--summary", "entregue")
         self.assertRegex(out, GIT_ADD)

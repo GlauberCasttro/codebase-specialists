@@ -1,0 +1,11 @@
+--- a/campanhas/iter25/oraculo/test_iter25.py
++++ b/campanhas/iter25/oraculo/test_iter25.py
+@@ -386,7 +386,7 @@
+     steps("submit")
+     st_ok(root, "verify", tid)
+     steps("verify")
+-    st_ok(root, "review", tid, "--by", "reviewer", "--verdict", "PASS", "--findings", "conferido: teste verde")
++    st_ok(root, "review", tid, "--by", "revisor", "--verdict", "PASS", "--findings", "conferido: teste verde")
+     steps("review")
+     st_ok(root, "accept", tid)
+     steps("accept")

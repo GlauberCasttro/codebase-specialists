@@ -1,0 +1,242 @@
+--- a/campanhas/iter27/oraculo/test_iter27.py
++++ b/campanhas/iter27/oraculo/test_iter27.py
+@@ -52,6 +52,42 @@
+ GIT_ENV = {"GIT_AUTHOR_NAME": "Ana", "GIT_AUTHOR_EMAIL": "ana@x", "GIT_COMMITTER_NAME": "Ana",
+            "GIT_COMMITTER_EMAIL": "ana@x"}
+ SD = ".swarm"
++# mudança oficial 04 (iter31 fase 2, mapa `pastas` de nomes.json5): a .swarm/ em zonas. O alvo instalado pela skill
++# antiga (0.13.1 ou 0.14.0) continua no layout antigo até o `upgrade --apply` (é a ENTRADA do upgrade); o resto, nas zonas.
++HD = os.path.join(SD, "motor", "harness")                          # harness → motor/harness
++OLD_HD = os.path.join(SD, "harness")
++ZONE_DIRS = {"backlog": os.path.join(SD, "trabalho", "backlog"),     # backlog → trabalho/backlog
++             "state": os.path.join(SD, "trabalho", "estado"),        # state → trabalho/estado
++             "archive": os.path.join(SD, "trabalho", "arquivo")}     # archive → trabalho/arquivo
++OLD_ZONE_DIRS = {z: os.path.join(SD, z) for z in ("backlog", "state", "archive")}
++EVENTS = os.path.join(SD, "trabalho", "eventos.jsonl")               # events.jsonl → trabalho/eventos.jsonl
++OLD_EVENTS = os.path.join(SD, "events.jsonl")
++_OLD_ROOTS = set()   # alvos ainda no layout antigo (instalados pela skill antiga e ainda não atualizados)
++
++
++def _hd(root):
++    return OLD_HD if root in _OLD_ROOTS else HD
++
++
++def _zone_dirs(root):
++    return OLD_ZONE_DIRS if root in _OLD_ROOTS else ZONE_DIRS
++
++
++def _events(root):
++    return OLD_EVENTS if root in _OLD_ROOTS else EVENTS
++
++
++def _run_json5(root):
++    return os.path.join(SD, "run.json5") if root in _OLD_ROOTS else os.path.join(SD, "projeto", "execucao.json5")   # run.json5 → projeto/execucao.json5
++
++
++def _sessoes(root):
++    return os.path.join(SD, "state", "sessoes") if root in _OLD_ROOTS else os.path.join(SD, "trabalho", "sessao")   # state/sessoes → trabalho/sessao
++
++
++def _item_rel(root, zone, path):
++    """<zona>/<caminho dentro da zona>: o mesmo lugar na árvore nos dois layouts (o nome da pasta da zona segue o mapa)."""
++    return os.path.join(zone, os.path.relpath(path, os.path.join(root, _zone_dirs(root)[zone])))
+ AGENT = "dev-billing"
+ OTHER = "dev-web"
+ VERIFY = "python3 -m unittest tests.test_ok"
+@@ -164,7 +200,7 @@
+ 
+ def tool(root, name, *args, actor=None, extra=None):
+     """bin do motor INSTALADO no alvo (.swarm/harness/<name>.py --root <alvo>), o que .swarm/bin/cs-* chama."""
+-    argv = [sys.executable, os.path.join(root, SD, "harness", name + ".py"), "--root", root]
++    argv = [sys.executable, os.path.join(root, _hd(root), name + ".py"), "--root", root]
+     if actor:
+         argv += ["--actor", actor]
+     return _run(argv + list(args), root, extra=extra)
+@@ -254,7 +290,7 @@
+     """{id: (zona, path, dict)} de todos os arquivos de item da árvore (backlog/state/archive)."""
+     got = {}
+     for zone in ("backlog", "state", "archive"):
+-        for dp, _, fns in os.walk(os.path.join(root, SD, zone)):
++        for dp, _, fns in os.walk(os.path.join(root, _zone_dirs(root)[zone])):
+             for fn in fns:
+                 if not fn.endswith((".json", ".json5")):
+                     continue
+@@ -415,14 +451,18 @@
+     git(dest, "init", "-q")
+     git(dest, "add", "-A")
+     git(dest, "commit", "-q", "-m", "init")
++    if skill == SKILL:
++        _OLD_ROOTS.discard(dest)
++    else:
++        _OLD_ROOTS.add(dest)
+     cs_ok(skill, dest, "init", "--platforms", "claude-code")
+     cs_ok(skill, dest, "harness", "install", flag)
+     cs_ok(skill, dest, "emit", flag)
+     git(dest, "add", "-A")
+     git(dest, "commit", "-q", "-m", "gerado pela skill")
+     st_ok(dest, "init")
+-    if not os.path.isfile(os.path.join(dest, SD, "events.jsonl")):
+-        raise AssertionError("fixture: o alvo não ficou em modo árvore (.swarm/events.jsonl ausente)")
++    if not os.path.isfile(os.path.join(dest, _events(dest))):
++        raise AssertionError("fixture: o alvo não ficou em modo árvore (%s ausente)" % _events(dest))
+     return dest
+ 
+ 
+@@ -432,6 +472,10 @@
+         shutil.rmtree(dst, ignore_errors=True)
+         try:
+             shutil.copytree(src, dst, symlinks=True)
++            if src in _OLD_ROOTS:
++                _OLD_ROOTS.add(dst)
++            else:
++                _OLD_ROOTS.discard(dst)
+             return dst
+         except shutil.Error:
+             if attempt == 2:
+@@ -564,12 +608,12 @@
+ 
+ def approve(root, *flags):
+     """`cs-auto approve --by Ana <flags>` no pty com a senha de teste → (exit, saída)."""
+-    argv = [sys.executable, os.path.join(root, SD, "harness", "auto.py"), "--root", root, "approve", "--by", HUMAN]
++    argv = [sys.executable, os.path.join(root, _hd(root), "auto.py"), "--root", root, "approve", "--by", HUMAN]
+     return run_tty(argv + list(flags), root, _env({"CS_SENHA_FILE": senha_file()}))
+ 
+ 
+ def mandate(root, mid="MAN-001"):
+-    d = os.path.join(root, SD, "state", "mandatos", mid)
++    d = os.path.join(root, _zone_dirs(root)["state"], "mandatos", mid)   # state → trabalho/estado
+     fs = [f for f in sorted(os.listdir(d)) if re.match(r"^mandato\.json5?$", f)] if os.path.isdir(d) else []
+     if len(fs) != 1:
+         raise AssertionError("mandato %s: esperado 1 arquivo mandato.json[5], veio %s" % (mid, fs))
+@@ -665,7 +709,7 @@
+ 
+ def mandate_view(root, mid="MAN-001"):
+     """{nome normalizado: conteúdo normalizado} da pasta do mandato (relógio e updated_at fora: medem duração)."""
+-    d = os.path.join(root, SD, "state", "mandatos", mid)
++    d = os.path.join(root, _zone_dirs(root)["state"], "mandatos", mid)   # state → trabalho/estado
+     out = {}
+     for fn in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+         p = os.path.join(d, fn)
+@@ -706,7 +750,7 @@
+         src, ids = legacy_0131()
+         root = clone(src, "base-0140-legada")
+         cs_ok(old_skill(), root, "upgrade", "--apply", "--allow-outside")
+-        run = read_text(os.path.join(root, SD, "run.json5"))
++        run = read_text(os.path.join(root, _run_json5(root)))
+         if not re.search(r'skill_version:\s*"0\.14\.0"', run):
+             raise AssertionError("fixture: o alvo legado deveria estar na 0.14.0: %s" % run[:400])
+         if item(root, ids["epc"])[2].get("kind") != "epico":
+@@ -745,7 +789,8 @@
+     """[(rel, nº, linha)] dos textos emitidos (CLAUDE.md, AGENTS.md, Makefile/*.mk, .claude/**, .cursor, .github,
+     .swarm/emit), fora dos cadernos (.claude/agent-memory) — mesma lista da iter26."""
+     got, cands = [], []
+-    for rel in ("CLAUDE.md", "AGENTS.md", "Makefile", "specialists.mk"):
++    mk = "specialists.mk" if root in _OLD_ROOTS else os.path.join(SD, "motor", "atalhos.mk")   # specialists.mk → .swarm/motor/atalhos.mk
++    for rel in ("CLAUDE.md", "AGENTS.md", "Makefile", mk):
+         if os.path.isfile(os.path.join(root, rel)):
+             cands.append(rel)
+     for d in (".claude", ".cursor", ".github", os.path.join(SD, "emit")):
+@@ -1819,7 +1864,7 @@
+ import json, os, sys
+ sys.dont_write_bytecode = True
+ root, out = sys.argv[1], sys.argv[2]
+-sys.path.insert(0, os.path.join(root, ".swarm", "harness"))
++sys.path.insert(0, sys.argv[3])
+ import hcore
+ res = {}
+ b = hcore.load_board(root)
+@@ -1828,7 +1873,7 @@
+ import session
+ p, rec = session.last_stamp(root)
+ res["stamp"] = rec
+-events, cerr, _ = hcore.read_chain(os.path.join(root, ".swarm", "events.jsonl"))
++events, cerr, _ = hcore.read_chain(sys.argv[4])
+ res["chain_err"] = cerr
+ res["n_events"] = len(events)
+ try:
+@@ -1856,7 +1901,8 @@
+ def measure(root):
+     """forma interna pelo motor INSTALADO no alvo (subprocesso com sys.path = <alvo>/.swarm/harness)."""
+     out = os.path.join(_base_tmp(), "medida-%s.json" % _uniq("m"))
+-    code, o, e = _run([sys.executable, "-B", "-c", MEASURE, root, out], root)
++    code, o, e = _run([sys.executable, "-B", "-c", MEASURE, root, out, os.path.join(root, _hd(root)),
++                       os.path.join(root, _events(root))], root)
+     if code != 0:
+         raise AssertionError("medição da forma interna (hcore.load_board do motor do alvo) falhou: %s%s" % (o, e))
+     with open(out, encoding="utf-8") as f:
+@@ -1888,7 +1934,7 @@
+ 
+ def tput_items(root, since=0):
+     out = []
+-    for ln in read_text(os.path.join(root, SD, "events.jsonl")).splitlines()[since:]:
++    for ln in read_text(os.path.join(root, _events(root))).splitlines()[since:]:
+         ev = json.loads(ln)
+         for op in ev.get("ops") or []:
+             if op and op[0] == "tput" and len(op) > 3:
+@@ -1904,7 +1950,8 @@
+         old = measure(src)
+         root = clone(src, "ca08-atualizado")
+         cs_ok(SKILL, root, "upgrade", "--apply", ALLOW)
+-        a = read_bytes(os.path.join(root, SD, "harness", "hcore.py"))
++        _OLD_ROOTS.discard(root)   # o upgrade 0.19.0 (mover-para-zonas) leva o alvo para as zonas
++        a = read_bytes(os.path.join(root, HD, "hcore.py"))
+         b = read_bytes(os.path.join(SKILL, "scripts", "harness", "engine", "hcore.py"))
+         if a != b:
+             raise AssertionError("fixture: o motor instalado no alvo não é o da skill sob teste (hcore.py difere)")
+@@ -1951,7 +1998,7 @@
+     def test_ca08_eventos_novos_gravam_item_en(self):
+         src, root0, ids, old, new = ca08_state()
+         root = clone(root0, "ca08-eventos-" + _uniq("e"))
+-        n = len(read_text(os.path.join(root, SD, "events.jsonl")).splitlines())
++        n = len(read_text(os.path.join(root, _events(root))).splitlines())
+         new_id(root, "epico", "--title", "Nova da Ana", "--objetivo", "frete")
+         tid = new_id(root, "task", *_us_pt("Nova task da Ana", "src/billing/taxa.py", "--sprint", ids["spr"]))
+         st_ok(root, "start", tid)
+@@ -1974,7 +2021,7 @@
+             bad += item_pt_paths({k: v for k, v in d.items() if k not in ("_generated_by", "status")}, iid)
+         self.assertEqual(bad, [])
+         src, _ = legacy_0140()
+-        sd = os.path.join(src, SD, "state", "sessoes")
++        sd = os.path.join(src, _sessoes(src))
+         stamps = [load_any(os.path.join(sd, f)) for f in sorted(os.listdir(sd)) if f.endswith(".json")]
+         self.assertTrue(stamps, "fixture sem carimbo .json")
+         self.assertEqual(session_pt_paths(stamps[-1], "arquivo"), [])
+@@ -2016,7 +2063,7 @@
+             new_id(root, "task", "--tipo", "BUG", "--agent", AGENT, "--title", "Bug da Ana", "--allowed-path",
+                    "src/billing/bug.py", "--verify-cmd", VERIFY, "--reproducao", "tests.test_red", "--sprint",
+                    ids["spr"])
+-            texts.append(dict((norm_text(os.path.relpath(p, root)), norm_text(read_text(p)))
++            texts.append(dict((norm_text(_item_rel(root, z, p)), norm_text(read_text(p)))
+                               for _, (z, p, d) in all_items(root).items()))
+         old, new = texts
+         self.assertEqual(sorted(old), sorted(new), "conjunto de arquivos de item diferente da 0.14.0")
+@@ -2030,9 +2077,10 @@
+     if "ca09" not in _TMP:
+         src, ids = legacy_0140()
+         root = clone(src, "ca09-atualizado")
+-        r = {"root": root, "ids": ids, "events0": read_bytes(os.path.join(root, SD, "events.jsonl")),
++        r = {"root": root, "ids": ids, "events0": read_bytes(os.path.join(root, _events(root))),
+              "kind0": item(root, ids["epc"])[2].get("kind")}
+         r["apply"] = cs(SKILL, root, "upgrade", "--apply", INCLUDE)
++        _OLD_ROOTS.discard(root)   # o upgrade 0.19.0 (mover-para-zonas) leva o alvo para as zonas
+         _TMP["ca09"] = r
+     return _TMP["ca09"]
+ 
+@@ -2059,7 +2107,7 @@
+ 
+     def test_ca09_events_jsonl_intacto(self):
+         r = self._applied()
+-        self.assertEqual(read_bytes(os.path.join(r["root"], SD, "events.jsonl")), r["events0"],
++        self.assertEqual(read_bytes(os.path.join(r["root"], EVENTS)), r["events0"],
+                          "o upgrade não pode reescrever events.jsonl")
+ 
+     def test_ca09_textos_emitidos_sem_flag_pt(self):
+@@ -2075,7 +2123,7 @@
+         ents = [m for m in cat.get("migrations") or [] if str(m.get("to")) == "0.15.0"]
+         self.assertEqual(len(ents), 1, "o catálogo deveria ter exatamente uma entrada to: 0.15.0")
+         r = self._applied()
+-        run = read_text(os.path.join(r["root"], SD, "run.json5"))
++        run = read_text(os.path.join(r["root"], _run_json5(r["root"])))
+         m = re.search(r'skill_version:\s*"([\d.]+)"', run)
+         self.assertTrue(m and vtuple(m.group(1)) >= NEW_VERSION, "run.json5 do alvo: %s" % (m and m.group(1)))
+ 

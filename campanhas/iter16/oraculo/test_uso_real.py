@@ -144,7 +144,7 @@ class TestU1BomGrafoDoScan(unittest.TestCase):
         code, out, err = cs(cls.root, "scan", "--no-exec")
         if code != 0:
             raise AssertionError("scan falhou (%d): %s" % (code, out + err))
-        g = json5_load(os.path.join(cls.root, ".swarm", "facts", "graph.json5"))
+        g = json5_load(os.path.join(cls.root, ".swarm", "regeneracao", "grafo.json5"))
         cls.edges = set((e[0], e[1]) for e in g["edges"])
         cls.edge_lines = {(e[0], e[1]): e[3] for e in g["edges"]}
         cls.nodes = {n["path"]: n for n in g["nodes"]}
@@ -339,8 +339,8 @@ class TestU3RefinoNoFastSemPainel(unittest.TestCase):
         self.root = self.tsynth.make_repo()
         from team.derive import derive
         derive(self.root)
-        self.put(".swarm/tmp/card.json5", card(AGENT))
-        code, o, e = cs(self.root, "team", "card", "set", AGENT, "--file", ".swarm/tmp/card.json5")
+        self.put(".swarm/trabalho/temporario/card.json5", card(AGENT))
+        code, o, e = cs(self.root, "team", "card", "set", AGENT, "--file", ".swarm/trabalho/temporario/card.json5")
         self.assertEqual(code, 0, o + e)
         self.assertFalse(os.path.exists(self.panel()), "pré-condição: sem painel (--fast)")
 
@@ -373,13 +373,13 @@ class TestU3RefinoNoFastSemPainel(unittest.TestCase):
     def better(self):
         c = card(AGENT, anchors=("src/billing/invoice.py", "src/billing/refund.py"))
         c["mission"] = "Mantém %s correto (refinado após exame reprovado)." % AGENT
-        return self.put(".swarm/tmp/better.json5", c)
+        return self.put(".swarm/trabalho/temporario/better.json5", c)
 
     def assert_refused_panel(self, res):
         code, o, e = res
         self.assertEqual(code, 2, o + e)
         self.assertIn("não consolidado", e)
-        self.assertIn(".swarm/panel/%s.json5" % AGENT, e)
+        self.assertIn(".swarm/regeneracao/painel/%s.json5" % AGENT, e)
 
     # ---- defeito: o refino liberado pelo exame reprovado era recusado sem painel
     def test_reprovado_com_refino_aberto_revisa_com_file(self):
@@ -416,7 +416,7 @@ class TestU3RefinoNoFastSemPainel(unittest.TestCase):
         self.cycles({AGENT: [cycle("FAIL")]})
         worse = card(AGENT, anchors=("src/billing/inexistente_iter16.py",))
         code, o, e = cs(self.root, "team", "card", "revise", AGENT, "--file",
-                        self.put(".swarm/tmp/worse.json5", worse), "--note", "x")
+                        self.put(".swarm/trabalho/temporario/worse.json5", worse), "--note", "x")
         self.assertEqual(code, 2, o + e)
         self.assertIn("inexistente_iter16.py", e)
         self.assertFalse(self.status().get("refines"), "nada gravado")
@@ -441,9 +441,9 @@ class TestU3RefinoNoFastSemPainel(unittest.TestCase):
     def test_conserto_de_existencia_sem_painel_continua(self):
         bad = card(AGENT, anchors=("src/billing/invoice.py", "src/billing/nao_existe.py"))
         self.assertEqual(cs(self.root, "team", "card", "set", AGENT, "--file",
-                            self.put(".swarm/tmp/bad.json5", bad))[0], 0)
+                            self.put(".swarm/trabalho/temporario/bad.json5", bad))[0], 0)
         code, o, e = cs(self.root, "team", "card", "revise", AGENT, "--file",
-                        self.put(".swarm/tmp/fix.json5", card(AGENT)), "--note", "conserto de existência")
+                        self.put(".swarm/trabalho/temporario/fix.json5", card(AGENT)), "--note", "conserto de existência")
         self.assertEqual(code, 0, o + e)
         st = self.status()
         self.assertEqual(len(st.get("existence_fixes") or []), 1, st)
@@ -452,7 +452,7 @@ class TestU3RefinoNoFastSemPainel(unittest.TestCase):
         self.assertNotIn("revised", st)
         # consertado (sem falta) e sem refino: volta a exigir painel
         self.assert_refused_panel(cs(self.root, "team", "card", "revise", AGENT, "--file",
-                                     ".swarm/tmp/fix.json5", "--note", "outra"))
+                                     ".swarm/trabalho/temporario/fix.json5", "--note", "outra"))
 
 
 # ================================================================================================ U4 — history
@@ -544,7 +544,7 @@ def _team_repo(extra_files=None):
 
 def _add_rationale(root, tsynth, facts):
     """Acrescenta fatos de rationale (e seus ids no índice) ao repo sintético de team/tests/synth.py."""
-    fdir = os.path.join(root, ".swarm", "facts")
+    fdir = os.path.join(root, ".swarm", "projeto", "fatos")
     rat = json5_load(os.path.join(fdir, "rationale.json5"))
     idx = json5_load(os.path.join(fdir, "index.json5"))
     for f in facts:
@@ -649,7 +649,7 @@ class TestU11CopiaDoExameComPainelPendente(unittest.TestCase):
         shutil.rmtree(self.out, ignore_errors=True)
 
     def report(self):
-        return json5_load(os.path.join(self.root, ".swarm", "probes", "reports", "%s.json5" % self.AGENT))
+        return json5_load(os.path.join(self.root, ".swarm", "regeneracao", "sondas", "reports", "%s.json5" % self.AGENT))
 
     def test_copia_fica_com_painel_pendente_e_sai_depois_do_painel(self):
         from probes.generate import load_bank
@@ -717,11 +717,11 @@ class TestU5CheckDiffDepoisDoAceite(unittest.TestCase):
         self.root = os.path.realpath(tempfile.mkdtemp(prefix="cs-iter16-diff-"))
         for rel, txt in U5_FILES.items():
             write_bytes(self.root, rel, txt.encode("utf-8"))
-        write_bytes(self.root, ".swarm/team.json5", json.dumps(U5_TEAM).encode("utf-8"))
-        write_bytes(self.root, ".swarm/facts/rules.json5", b'{"facts": []}')
-        write_bytes(self.root, ".swarm/facts/business_rules.json5", b"[]")
-        write_bytes(self.root, ".swarm/facts/glossary.json5", b"[]")
-        write_bytes(self.root, ".swarm/knowledge/collision.json5", b'{"do_not_parallelize": []}')
+        write_bytes(self.root, ".swarm/projeto/time.json5", json.dumps(U5_TEAM).encode("utf-8"))
+        write_bytes(self.root, ".swarm/projeto/fatos/rules.json5", b'{"facts": []}')
+        write_bytes(self.root, ".swarm/projeto/fatos/business_rules.json5", b"[]")
+        write_bytes(self.root, ".swarm/projeto/fatos/glossary.json5", b"[]")
+        write_bytes(self.root, ".swarm/projeto/conhecimento/collision.json5", b'{"do_not_parallelize": []}')
         git(self.root, "init", "-q")
         commit_all(self.root, "init")
         self.ok("init")
@@ -846,7 +846,7 @@ class TestU5OrchestratorInstruiCommitAntesDoClose(unittest.TestCase):
             c, o, e = cs(cls.root, *args)
             if c != 0:
                 raise AssertionError("cs.py %s → %d\n%s%s" % (" ".join(args), c, o[-2000:], e[-2000:]))
-        with open(os.path.join(cls.root, ".claude", "orchestrator.md"), encoding="utf-8") as fh:
+        with open(os.path.join(cls.root, ".claude", "orquestrador.md"), encoding="utf-8") as fh:
             cls.orch = fh.read()
 
     @classmethod
@@ -862,12 +862,12 @@ class TestU5OrchestratorInstruiCommitAntesDoClose(unittest.TestCase):
         sec = self.section()
         steps = re.split(r"(?m)^\d+\.\s", sec)
         hit = [st for st in steps if re.search(r"(?i)\bcomm?it", st) and "allowed_paths" in st
-               and "PASS" in st and "cs-state close" in st]
+               and "PASS" in st and "cs-estado fechar" in st]
         self.assertTrue(hit, "nenhum passo de `Como o fluxo anda` manda commitar os allowed_paths após o PASS e "
-                             "antes do `cs-state close`:\n%s" % sec)
+                             "antes do `cs-estado fechar`:\n%s" % sec)
         st = hit[0]
-        self.assertLess(re.search(r"(?i)\bcomm?it", st).start(), st.index("cs-state close"),
-                        "o commit vem ANTES do `cs-state close`: %s" % st)
+        self.assertLess(re.search(r"(?i)\bcomm?it", st).start(), st.index("cs-estado fechar"),
+                        "o commit vem ANTES do `cs-estado fechar`: %s" % st)
 
 
 # ================================================================================================ U12 — namespace em string
@@ -894,7 +894,7 @@ class TestU12NamespaceEmStringCSharp(unittest.TestCase):
         code, out, err = cs(cls.root, "scan", "--no-exec")
         if code != 0:
             raise AssertionError("scan falhou (%d): %s" % (code, out + err))
-        g = json5_load(os.path.join(cls.root, ".swarm", "facts", "graph.json5"))
+        g = json5_load(os.path.join(cls.root, ".swarm", "regeneracao", "grafo.json5"))
         cls.edges = set((e[0], e[1]) for e in g["edges"])
 
     @classmethod

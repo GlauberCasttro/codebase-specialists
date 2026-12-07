@@ -53,6 +53,86 @@ SD = ".swarm"
 ZONES = ("backlog", "state", "archive")
 GENESIS = "0" * 64
 
+# mudança oficial 05 (iter31 fase 2, CA-09..CA-13): a 0.19.0 tem UM layout, a `.swarm/` em zonas. Mapa ÚNICO antigo →
+# novo, relativo a .swarm/, copiado de nomes.json5 `pastas` (casa por prefixo de segmentos; o mais longo vence).
+# O alvo 0.10.1 (template "old", antes do upgrade) continua no layout antigo: é a ENTRADA do upgrade. Os testes seguem
+# escrevendo caminhos no layout antigo (chave canônica); `sd_rel` os traduz quando o alvo está em zonas.
+PASTAS = {
+    "bin": "motor/comandos", "harness": "motor/harness", "harness/adapters": "motor/harness/adaptadores",
+    "specialists.mk": "motor/atalhos.mk", "facts": "projeto/fatos",
+    "facts/inventory.json5": "regeneracao/inventario.json5", "facts/graph.json5": "regeneracao/grafo.json5",
+    "knowledge": "projeto/conhecimento", "team.json5": "projeto/time.json5", "run.json5": "projeto/execucao.json5",
+    "territories": "projeto/contexto/territorios", "state": "trabalho/estado", "backlog": "trabalho/backlog",
+    "archive": "trabalho/arquivo", "events.jsonl": "trabalho/eventos.jsonl", "memory": "trabalho/memoria",
+    "state/memory": "trabalho/memoria", "session": "trabalho/sessao", "state/sessoes": "trabalho/sessao",
+    "INDEX.md": "trabalho/INDICE.md", "approvals.jsonl": "projeto/aprovacoes/approvals.jsonl",
+    "team-approvals.jsonl": "projeto/aprovacoes/team-approvals.jsonl",
+    "acceptance.json5": "projeto/aprovacoes/acceptance.json5", "emit/manifest.json5": "regeneracao/manifesto-emit.json5",
+    "playbooks": "regeneracao/roteiros", "probes": "regeneracao/sondas", "panel": "regeneracao/painel",
+    "cards": "regeneracao/cartoes", "stages": "regeneracao/etapas", "evidence": "regeneracao/evidencias",
+    "interview.jsonl": "regeneracao/entrevista.jsonl", "team-derivation.json5": "regeneracao/team-derivation.json5",
+    "team-validation.json5": "regeneracao/team-validation.json5", "spotcheck.jsonl": "regeneracao/spotcheck.jsonl",
+    "ledger.jsonl": "regeneracao/ledger.jsonl", "report.md": "regeneracao/report.md", "tmp": "trabalho/temporario",
+    "backups": "trabalho/copias", "brief-schema.json5": "docs/brief-schema.json5",
+}
+
+
+def em_zonas(root):
+    """O alvo está no layout 0.19.0 (motor instalado em .swarm/motor/)? O alvo 0.10.1 antes do upgrade não está."""
+    return os.path.isdir(os.path.join(root, SD, "motor"))
+
+
+def sd_rel(root, rel):
+    """Caminho (relativo a .swarm/) no layout do alvo: no layout em zonas, traduz pelo PASTAS (prefixo de segmentos,
+    o mais longo vence); o gêmeo `.json` de um `.json5` do mapa segue o mesmo destino. Caminho já novo passa intacto."""
+    if not em_zonas(root):
+        return rel
+    return pelo_mapa(rel)
+
+
+def pelo_mapa(rel):
+    """Tradução pura de um caminho (relativo a .swarm/) do layout antigo para as zonas, pelo PASTAS."""
+    segs = rel.split("/")
+    for n in range(len(segs), 0, -1):
+        key = "/".join(segs[:n])
+        twin = n == len(segs) and key.endswith(".json") and (key + "5") in PASTAS
+        if key in PASTAS or twin:
+            new = PASTAS[key + "5"][:-1] if twin and key not in PASTAS else PASTAS[key]
+            return "/".join([new] + segs[n:])
+    return rel
+
+
+MOTOR_ANTIGO = ("bin", "harness", "specialists.mk")   # o motor antigo; o `harness install` da skill sob teste grava o novo
+
+
+def mover_para_zonas(root):
+    """Rodada 4 (D-85): leva a .swarm/ de um alvo no layout antigo para as zonas PELO MAPA (bytes intactos), sem
+    `upgrade` (que converteria as chaves pt e o CA02 perderia o objeto). O motor antigo sai: quem instala o novo é o
+    `harness install` da skill sob teste. `.engine/` fica (pastas_fixas)."""
+    base = os.path.join(root, SD)
+    for name in MOTOR_ANTIGO:
+        p = os.path.join(base, name)
+        if os.path.isdir(p) and not os.path.islink(p):
+            shutil.rmtree(p)
+        elif os.path.lexists(p):
+            os.remove(p)
+    moves = []
+    for dp, dns, fns in os.walk(base):
+        dns[:] = [d for d in dns if not (dp == base and d == ".engine")]
+        for fn in fns:
+            rel = os.path.relpath(os.path.join(dp, fn), base).replace(os.sep, "/")
+            if pelo_mapa(rel) != rel:
+                moves.append(rel)
+    for rel in moves:
+        dst = os.path.join(base, pelo_mapa(rel))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.move(os.path.join(base, rel), dst)
+    for dp, dns, fns in os.walk(base, topdown=False):         # pasta antiga vazia: nasce a nova, a antiga sai
+        rel = os.path.relpath(dp, base).replace(os.sep, "/")
+        if dp != base and not os.listdir(dp) and pelo_mapa(rel) != rel:
+            os.makedirs(os.path.join(base, pelo_mapa(rel)), exist_ok=True)
+            os.rmdir(dp)
+
 VERIFY = "python3 -m unittest tests.test_ok"
 ACEITE = "python3 -m unittest accept.test_accept"          # vermelho: a feature tem o que entregar
 G1 = "Dado pedido Quando aplico Então desconta"
@@ -115,8 +195,8 @@ def cs_ok(skill, target, *args):
 
 
 def tool(root, name, *args, actor=None):
-    """CLI do motor INSTALADO no alvo (.swarm/harness/<name>.py) — o caminho oficial do alvo."""
-    argv = [sys.executable, os.path.join(root, SD, "harness", name + ".py"), "--root", root]
+    """CLI do motor INSTALADO no alvo (.swarm/motor/harness/<name>.py; no 0.10.1, .swarm/harness/) — o caminho oficial."""
+    argv = [sys.executable, sd_path(root, "harness/" + name + ".py"), "--root", root]
     if actor:
         argv += ["--actor", actor]
     return _run(argv + list(args), root)
@@ -201,17 +281,24 @@ def copy_target(tpl, name):
 # ---------------------------------------------------------------------------------------------- leitura do estado
 def entity_files(root, include_sessions=True):
     """Arquivos de estado de entidade nas zonas (relativos a .swarm/): itens da árvore + carimbos de sessão.
-    Fora: logs (*.jsonl), INDEX/markdown, memória do cs-mem (state/memory/) e visões do mandato (mandatos/)."""
+    Fora: logs (*.jsonl), INDEX/markdown, memória do cs-mem (state/memory/) e visões do mandato (mandatos/).
+    mo05 (iter31 fase 2): devolve o caminho na chave canônica (layout antigo); em zonas, o carimbo de sessão saiu de
+    state/sessoes/ para trabalho/sessao/ (mapa), que também recebe o antigo session/resume.json5 — fora das zonas antes,
+    fora daqui agora."""
     out = []
-    for z in ZONES:
-        base = os.path.join(root, SD, z)
+    zonas = list(ZONES) + (["state/sessoes"] if em_zonas(root) else [])
+    for z in zonas:
+        base = sd_path(root, z)
         for dp, dns, fns in os.walk(base):
-            rel_dp = os.path.relpath(dp, os.path.join(root, SD)).replace(os.sep, "/")
+            sub = os.path.relpath(dp, base).replace(os.sep, "/")
+            rel_dp = z if sub == "." else z + "/" + sub
             if rel_dp.startswith("state/memory") or "/mandatos" in "/" + rel_dp:
                 dns[:] = []
                 continue
             for f in fns:
                 if f.endswith(".jsonl") or f.endswith(".md") or f.startswith("."):
+                    continue
+                if z == "state/sessoes" and sub == "." and f == "resume.json5":
                     continue
                 rel = rel_dp + "/" + f
                 if not include_sessions and rel.startswith("state/sessoes/"):
@@ -225,7 +312,14 @@ def item_files(root):
 
 
 def sd_path(root, rel):
-    return os.path.join(root, SD, rel)
+    return os.path.join(root, SD, sd_rel(root, rel))
+
+
+def depois_do_upgrade(root, rel):
+    """Caminho relativo ao alvo gravado ANTES do upgrade (layout antigo) → onde ele está DEPOIS (zonas, pelo mapa)."""
+    if rel.startswith(SD + "/"):
+        return SD + "/" + sd_rel(root, rel[len(SD) + 1:])
+    return rel
 
 
 def find_path(root, ident):
@@ -365,8 +459,9 @@ def make_target(skill, dest):
     git(dest, "commit", "-q", "-m", "gerado pela skill")
     cs_ok(skill, dest, "harness", "install", "--allow-outside", "--git-hook")
     hook = os.path.join(dest, ".git", "hooks", "pre-commit")
-    if not os.path.islink(hook) or not os.readlink(hook).endswith("cs-precommit"):
-        raise AssertionError("pre-commit não ficou ligado ao cs-precommit")
+    hook_name = "cs-pre-commit" if skill == SKILL else "cs-precommit"   # a 0.10.1 instala cs-precommit (iter31)
+    if not os.path.islink(hook) or not os.readlink(hook).endswith(hook_name):
+        raise AssertionError("pre-commit não ficou ligado ao %s" % hook_name)
     return dest
 
 
@@ -386,14 +481,14 @@ def _us(root, parent, title, path, crits=(C1,), agent="dev-billing"):
     return _new(root, *a)[0][0]
 
 
-def pipeline(root, tid, rel_file, agent="dev-billing", close=True, commit=True):
+def pipeline(root, tid, rel_file, agent="dev-billing", close=True, commit=True, revisor="revisor"):
     """M2 inteira, sem atalho: dispatch (manual) → submit → verify → review → accept [→ commit → close]."""
     st_ok(root, "dispatch", tid, "--manual", "--model", "sonnet")
     write(root, rel_file, "# entregue por %s\n" % tid, mode="a")
     st_ok(root, "submit", tid, "--files-changed", rel_file, "--check", "unittest: OK", "--risk", "nenhum",
           "--handoff-notes", "ok", actor=agent)
     st_ok(root, "verify", tid)
-    st_ok(root, "review", tid, "--by", "reviewer", "--verdict", "PASS", "--findings", "conferido: teste verde")
+    st_ok(root, "review", tid, "--by", revisor, "--verdict", "PASS", "--findings", "conferido: teste verde")
     st_ok(root, "accept", tid)
     if commit:
         commit_all(root, "entrega %s" % tid)
@@ -401,7 +496,7 @@ def pipeline(root, tid, rel_file, agent="dev-billing", close=True, commit=True):
         st_ok(root, "close", tid, "--summary", "entregue")
 
 
-def populate(root):
+def populate(root, revisor="revisor"):
     """Estado REALISTA pelo motor instalado no alvo (≥ 30 eventos; itens em backlog/, state/ e archive/).
     Devolve os ids. Tudo commitado pelo pre-commit do alvo (sem --no-verify)."""
     ids = {}
@@ -416,7 +511,7 @@ def populate(root):
     st_ok(root, "start", ids["started"])                          # iniciada com AC-1 e AC-2 (alvo do amend)
     ids["closed"] = _us(root, ["--feature", "FEA-001"], "Total com cupom", "src/billing/total.py")
     st_ok(root, "start", ids["closed"])
-    pipeline(root, ids["closed"], "src/billing/total.py")         # fechada → archive/ (mesma árvore)
+    pipeline(root, ids["closed"], "src/billing/total.py", revisor=revisor)  # fechada → archive/ (mesma árvore)
     got = _new(root, "story", "--tipo", "US", "--title", "Cupom na tela", "--feature", "FEA-001",
                "--agents", "dev-billing", "--agents", "dev-web", "--como", "cliente", "--quero", "ver o cupom",
                "--para", "confiar no total", "--criterio", C1, "--verify-cmd", VERIFY)
@@ -425,10 +520,10 @@ def populate(root):
           "--reason", "estreitar o escopo (DoR)")                 # task não iniciada: emenda o item (R7, iter18)
     ids["avulsa"] = _us(root, ["--avulsa"], "Ajusta boleto", "src/billing/boleto.py")
     st_ok(root, "start", ids["avulsa"])
-    pipeline(root, ids["avulsa"], "src/billing/boleto.py")        # avulsa fechada → archive/tasks/<ano>/<mês>/
+    pipeline(root, ids["avulsa"], "src/billing/boleto.py", revisor=revisor)  # avulsa fechada → archive/tasks/<ano>/<mês>/
     ids["reopened"] = _us(root, ["--avulsa"], "Ajusta frete", "src/billing/money.py")
     st_ok(root, "start", ids["reopened"])
-    pipeline(root, ids["reopened"], "src/billing/money.py")
+    pipeline(root, ids["reopened"], "src/billing/money.py", revisor=revisor)
     st_ok(root, "reopen", ids["reopened"], "--reason", "regrediu em producao")
     ids["bug"] = _new(root, "task", "--tipo", "BUG", "--agent", "dev-web", "--title", "Rota quebra", "--backlog",
                       "--allowed-path", "src/web/app.py", "--verify-cmd", VERIFY, "--reproducao", "accept.test_accept")[0][0]
@@ -475,7 +570,7 @@ def template(which):
     if key not in _TMP:
         skill = SKILL if which == "new" else old_skill()
         d = make_target(skill, os.path.join(_base_tmp(), "alvo-" + which))
-        _TMP[key] = (d, populate(d))
+        _TMP[key] = (d, populate(d, revisor="revisor" if which == "new" else "reviewer"))  # agente da versão
     return _TMP[key]
 
 
@@ -693,6 +788,7 @@ class TestCA02(Base):
     def _old_with_new_engine(self):
         tpl, ids = template("old")
         r = copy_target(tpl, "ca02-pt")
+        mover_para_zonas(r)                  # rodada 4 (D-85): o motor 0.19.0 só lê as zonas; as chaves pt ficam
         cs_ok(SKILL, r, "harness", "install", "--allow-outside")
         return r, ids
 
@@ -946,7 +1042,8 @@ class TestCA05(Base):
         self.addCleanup(shutil.rmtree, r, True)
         git(r, "add", "-A")
         staged = git(r, "diff", "--cached", "--name-only").split()
-        self.assertTrue(any(s.endswith(".json") and "/state/" in s for s in staged), "nada de estado staged")
+        est = "/%s/" % sd_rel(r, "state")                     # depois do upgrade: /trabalho/estado/ (mapa `state`)
+        self.assertTrue(any(s.endswith(".json") and est in s for s in staged), "nada de estado staged")
         head = git(r, "rev-parse", "HEAD").strip()
         code, out, err = _run(["git", "-C", r, "-c", "core.hooksPath=" + os.path.join(r, ".git", "hooks"),
                                "commit", "-q", "-m", "upgrade 0.11.0"], r)
@@ -959,7 +1056,7 @@ class TestCA05(Base):
         r = copy_target(self.root, "ca05-orfao")
         self.addCleanup(shutil.rmtree, r, True)
         old = self.r["items_before"][0]
-        write(r, os.path.join(SD, old), self.r["text_before"][old])
+        write(r, os.path.relpath(sd_path(r, old), r), self.r["text_before"][old])   # na zona (mapa `state`)
         code, out = validate(r)
         self.assertNotEqual(code, 0, "um .json5 de estado que sobrou deve ser acusado pelo validate")
         self.assertIn(os.path.basename(old), out, out)
@@ -1032,18 +1129,23 @@ class TestCA06(Base):
         r = applied()
         self.assertEqual(r["apply"][0], 0, r["apply"][1] + r["apply"][2])
         for rel, b in sorted(r["jsonl_before"].items()):
-            p = os.path.join(r["root"], rel)
+            p = os.path.join(r["root"], depois_do_upgrade(r["root"], rel))
             self.assertTrue(os.path.isfile(p), "log sumiu: %s" % rel)
             self.assertTrue(read_bytes(p).startswith(b), "log reescrito (só anexar): %s" % rel)
         for rel in (SD + "/memory/episodes.jsonl",):           # memória do cs-mem: nem anexa
             if rel in r["jsonl_before"]:
-                self.assertEqual(read_bytes(os.path.join(r["root"], rel)), r["jsonl_before"][rel], rel)
+                self.assertEqual(read_bytes(os.path.join(r["root"], depois_do_upgrade(r["root"], rel))),
+                                 r["jsonl_before"][rel], rel)
 
     def test_ca06_upgrade_config_memoria_mandato_continuam(self):
         r = applied()
         self.assertEqual(r["apply"][0], 0, r["apply"][1] + r["apply"][2])
         root = r["root"]
-        self.assertEqual(read_bytes(sd_path(root, "team.json5")), r["team_before"], "team.json5 igual")
+        # rodada 4 (D-85): o upgrade renomeia o agente reviewer → revisor (tabela `agentes`); só o valor de `name:` muda
+        esperado, n = re.subn(rb'((?:"name"|\bname)\s*:\s*)"reviewer"', rb'\1"revisor"', r["team_before"])
+        self.assertGreaterEqual(n, 1, "fixture: o team.json5 de antes tem o agente reviewer")
+        self.assertEqual(read_bytes(sd_path(root, "team.json5")), esperado,
+                         "team.json5 igual byte a byte, salvo name: \"reviewer\" → \"revisor\"")
         for rel in ("run.json5", "harness/config.json5", "harness/machines.json5", "harness/routing.json5"):
             self.assertTrue(os.path.isfile(sd_path(root, rel)), rel)
             self.assertFalse(os.path.exists(sd_path(root, rel[:-1])), rel)

@@ -1,0 +1,94 @@
+--- a/campanhas/iter29/oraculo/test_iter29.py
++++ b/campanhas/iter29/oraculo/test_iter29.py
+@@ -849,7 +849,7 @@
+     st_ok(root, "submit", t, "--files-changed", "src/billing/coupons.py", "--check", "unittest: OK", "--risk",
+           "nenhum", "--handoff-notes", "ok")
+     st_ok(root, "verify", t)
+-    st_ok(root, "review", t, "--by", "reviewer", "--verdict", "PASS", "--findings", "conferido pela Ana")
++    st_ok(root, "review", t, "--by", "revisor", "--verdict", "PASS", "--findings", "conferido pela Ana")
+     acc = st(root, "accept", t)
+     return {"root": root, "task": t, "accept": acc, "before": before}
+ 
+@@ -1113,7 +1113,7 @@
+             st_ok(root, "submit", t, "--files-changed", "src/billing/coupons.py", "--check", "unittest: OK",
+                   "--risk", "nenhum", "--handoff-notes", "ok")
+             st_ok(root, "verify", t)
+-            st_ok(root, "review", t, "--by", "reviewer", "--verdict", verdict, "--findings",
++            st_ok(root, "review", t, "--by", "revisor", "--verdict", verdict, "--findings",
+                   REVIEW_FAIL if verdict == "FAIL" else "conferido")
+             if verdict == "FAIL":
+                 st_ok(root, "reject", t, "--reason", "cupom da Ana aplicado depois do frete")
+@@ -1451,10 +1451,10 @@
+ 
+ 
+ # ================================================================================================ CA-08
+-FORMAT_TEXTS = ["assets/templates/product-process.md", "assets/templates/state/new-story.md",
+-                "assets/templates/state/new-task.md", "references/harness.md", "docs/02-harness.md",
++FORMAT_TEXTS = ["assets/templates/product-process.md", "assets/templates/state/criar-historia.md",
++                "assets/templates/state/criar-tarefa.md", "references/harness.md", "docs/02-harness.md",
+                 "docs/06-referencia-cli.md", "docs/10-arvore-de-estado.md"]
+-TEST_FLAG = re.compile(r"--failing-test|--proving-test")
++TEST_FLAG = re.compile(r"--reproducao(?![\w-])|--teste(?![\w-])")
+ EX_PYTEST = re.compile(r"[\w./-]+\.py::\w")
+ EX_CMD = re.compile(r"cmd:\s?[<\w`'\"]")
+ EX_NET_ID = re.compile(r"\b[A-Z]\w*(?:\.[A-Za-z_]\w*){3,}\b")
+@@ -1473,12 +1473,12 @@
+ 
+ 
+ def session_ref_ok(txt):
+-    """seção `cs-session save` da referência da CLI cita árvore + load + did/next/blocked/decision."""
+-    m = re.search(r"#### `cs-session save`(.*?)(?=\n#### |\n## |\Z)", txt, re.S)
++    """seção `cs-sessao salvar` da referência da CLI cita árvore + carregar + did/next/blocked/decision."""
++    m = re.search(r"#### `cs-sessao salvar`(.*?)(?=\n#### |\n## |\Z)", txt, re.S)
+     if not m:
+         return False
+     sec = m.group(1)
+-    return bool(re.search(r"árvore", sec) and re.search(r"\bload\b", sec)
++    return bool(re.search(r"árvore", sec) and re.search(r"\bcarregar\b", sec)
+                 and all(re.search(r"\b%s\b" % w, sec) for w in ("did", "next", "blocked", "decision")))
+ 
+ 
+@@ -1495,26 +1495,26 @@
+             txt = text(rel)
+             if TEST_FLAG.search(txt):
+                 miss += ["%s: %s" % (rel, x) for x in format_problems(txt)]
+-        self.assertEqual(miss, [], "textos que mostram --failing-test/--proving-test sem os formatos aceitos")
++        self.assertEqual(miss, [], "textos que mostram --reproducao/--teste sem os formatos aceitos")
+ 
+     def test_ca08_referencia_do_save_na_arvore(self):
+         self.assertTrue(session_ref_ok(text("docs/06-referencia-cli.md")),
+-                        "docs/06-referencia-cli.md (#### `cs-session save`) deveria dizer que na árvore "
+-                        "did/next/blocked/decision aparecem no `load`")
++                        "docs/06-referencia-cli.md (#### `cs-sessao salvar`) deveria dizer que na árvore "
++                        "did/next/blocked/decision aparecem no `carregar`")
+ 
+     def test_ca08_controle_textos_existem_e_sonda_reconhece(self):
+         # calibração: os textos existem e mostram as flags; texto bom casa; vazio reprova.
+         for rel in FORMAT_TEXTS:
+-            self.assertTrue(TEST_FLAG.search(text(rel)), "%s não mostra --failing-test/--proving-test" % rel)
+-        bom = ("`--failing-test` aceita: pytest `tests/test_x.py::test_total`, unittest `tests.test_billing`, "
++            self.assertTrue(TEST_FLAG.search(text(rel)), "%s não mostra --reproducao/--teste" % rel)
++        bom = ("`--reproducao` aceita: pytest `tests/test_x.py::test_total`, unittest `tests.test_billing`, "
+                ".NET (alvo com .sln/.csproj, roda `dotnet test --filter`) `Contoso.Billing.Tests.DiscountTests.Total` "
+                "ou `cmd:<comando>`.")
+         self.assertEqual(format_problems(bom), [])
+         self.assertEqual(len(format_problems("")), 3)
+-        ref = ("#### `cs-session save`\n\nNa árvore, --did/--next/--blocked/--decision ficam no carimbo e o `load` "
+-               "mostra did, next, blocked e decision antes dos 8 blocos.\n\n#### `cs-session load`\n")
++        ref = ("#### `cs-sessao salvar`\n\nNa árvore, --did/--next/--blocked/--decision ficam no carimbo e o `carregar` "
++               "mostra did, next, blocked e decision antes dos 8 blocos.\n\n#### `cs-sessao carregar`\n")
+         self.assertTrue(session_ref_ok(ref))
+-        self.assertFalse(session_ref_ok("#### `cs-session save`\n\n#### `cs-session load`\n"))
++        self.assertFalse(session_ref_ok("#### `cs-sessao salvar`\n\n#### `cs-sessao carregar`\n"))
+ 
+     def test_ca08_controle_doctest_de_comandos(self):
+         # controle: todo comando citado nos textos parseia na CLI real (doctest da skill sob teste).
+@@ -1614,7 +1614,7 @@
+     def test_ca09_textos_emitidos_novos(self):
+         r = self._applied()
+         miss = []
+-        for rel in (".claude/skills/new-task/SKILL.md", ".claude/skills/new-story/SKILL.md"):
++        for rel in (".claude/skills/criar-tarefa/SKILL.md", ".claude/skills/criar-historia/SKILL.md"):
+             p = os.path.join(r["root"], rel)
+             if not os.path.isfile(p):
+                 miss.append("%s ausente" % rel)

@@ -1,0 +1,19 @@
+--- a/campanhas/iter18/oraculo/test_iter18.py
++++ b/campanhas/iter18/oraculo/test_iter18.py
+@@ -148,11 +148,11 @@
+         self.root = os.path.realpath(tempfile.mkdtemp(prefix="cs-iter18-"))
+         for rel, txt in FILES.items():
+             write(self.root, rel, txt)
+-        write(self.root, ".swarm/team.json5", json.dumps(TEAM))
+-        write(self.root, ".swarm/facts/rules.json5", '{"facts": []}')
+-        write(self.root, ".swarm/facts/business_rules.json5", "[]")
+-        write(self.root, ".swarm/facts/glossary.json5", "[]")
+-        write(self.root, ".swarm/knowledge/collision.json5", '{"do_not_parallelize": []}')
++        write(self.root, ".swarm/projeto/time.json5", json.dumps(TEAM))
++        write(self.root, ".swarm/projeto/fatos/rules.json5", '{"facts": []}')
++        write(self.root, ".swarm/projeto/fatos/business_rules.json5", "[]")
++        write(self.root, ".swarm/projeto/fatos/glossary.json5", "[]")
++        write(self.root, ".swarm/projeto/conhecimento/collision.json5", '{"do_not_parallelize": []}')
+         git(self.root, "init", "-q")
+         git(self.root, "add", "--", *(list(FILES) + [".swarm"]))
+         git(self.root, "commit", "-q", "-m", "init")

@@ -44,6 +44,13 @@ try:
 except ImportError:
     _SD = ".swarm"
 SD = os.path.basename(str(_SD).rstrip("/")) or ".swarm"
+# mudança oficial 04 (iter31 fase 2, CA-09..CA-13): zonas da `.swarm/` pelo mapa único (nomes.json5 `pastas`).
+BIN = "motor/comandos"                                        # pastas.bin
+EVENTS = os.path.join("trabalho", "eventos.jsonl")             # pastas.events.jsonl
+TEAM_F = os.path.join("projeto", "time.json5")                 # pastas.team.json5
+FACTS = os.path.join("projeto", "fatos")                       # pastas.facts
+KNOWLEDGE = os.path.join("projeto", "conhecimento")            # pastas.knowledge
+TREE_ZONES = ("trabalho/backlog", "trabalho/estado", "trabalho/arquivo")  # pastas.backlog/state/archive
 
 import fixture as emit_fixture  # noqa: E402  (team sintético dos testes do emissor)
 from cslib import json5io  # noqa: E402
@@ -51,32 +58,34 @@ from emit import cli as emit_cli  # noqa: E402
 from emit.common import GEN_TOKEN, FrontmatterError, parse_frontmatter  # noqa: E402
 
 # ====================================================================== R1 — interfaces fixadas
-# (nome, só-humano?, binário, subcomando principal que o corpo tem de citar como `.swarm/bin/<bin> <sub>`)
+# (nome, só-humano?, binário, subcomando principal que o corpo tem de citar como `.swarm/motor/comandos/<bin> <sub>`)
 SKILLS = (
-    ("board", False, "cs-state", "board"),
-    ("new-epic", False, "cs-state", "new epic"),   # 0.14.0 (iter26): `new epic` (também casa `new epico`)
-    ("new-sprint", False, "cs-state", "new sprint"),
-    ("new-feature", False, "cs-state", "new feature"),
-    ("new-task", False, "cs-state", "new task"),
-    ("new-story", False, "cs-state", "new story"),
-    ("close-task", True, "cs-state", "close"),
-    ("close-feature", True, "cs-state", "close"),
-    ("close-sprint", True, "cs-state", "close"),
-    ("close-epic", True, "cs-state", "close"),
-    ("close-story", True, "cs-state", "close"),
-    ("reopen", True, "cs-state", "reopen"),
-    ("park", True, "cs-state", "park"),
-    ("move", True, "cs-state", "move"),
-    ("auto-status", False, "cs-auto", "status"),
-    ("auto-plan", False, "cs-auto", "plan"),
-    ("auto-tick", False, "cs-auto", "tick"),
-    ("auto-report", False, "cs-auto", "report"),
-    ("auto-approve", True, "cs-auto", "approve"),
-    ("auto-amend", True, "cs-auto", "amend"),
-    ("auto-resolve", True, "cs-auto", "resolve"),
-    ("auto-stop", True, "cs-auto", "stop"),
-    ("auto-abort", True, "cs-auto", "abort"),
+    # mudança oficial 03 (iter31, D-65/D-76): nomes pt da tabela única (nomes.json5 skills/binarios/subcomandos).
+    # As 5 skills humanas auto-approve/amend/resolve/stop/abort SAEM (B-100): o ato humano vai para o terminal e é
+    # exigido em HUMAN_ACTS_B100 (abaixo). Os nomes `test_*_23_*` ficam (nenhum def renomeado).
+    ("quadro-de-trabalho", False, "cs-estado", "quadro"),
+    ("criar-epico", False, "cs-estado", "criar epico"),
+    ("criar-sprint", False, "cs-estado", "criar sprint"),
+    ("criar-feature", False, "cs-estado", "criar feature"),
+    ("criar-tarefa", False, "cs-estado", "criar tarefa"),
+    ("criar-historia", False, "cs-estado", "criar historia"),
+    ("fechar-tarefa", True, "cs-estado", "fechar"),
+    ("fechar-feature", True, "cs-estado", "fechar"),
+    ("fechar-sprint", True, "cs-estado", "fechar"),
+    ("fechar-epico", True, "cs-estado", "fechar"),
+    ("fechar-historia", True, "cs-estado", "fechar"),
+    ("reabrir-item", True, "cs-estado", "reabrir"),
+    ("pausar-feature", True, "cs-estado", "pausar"),
+    ("mover-item-do-quadro", True, "cs-estado", "mover"),
+    ("status-feature-autonoma", False, "cs-autonomo", "status"),
+    ("planejar-feature-autonoma", False, "cs-autonomo", "planejar"),
+    ("avancar-feature-autonoma", False, "cs-autonomo", "avancar"),
+    ("relatorio-feature-autonoma", False, "cs-autonomo", "relatorio"),
 )
+# B-100 (CA-02 da iter31): os atos humanos do modo autônomo não são mais skills; a skill de consulta
+# `status-feature-autonoma` cita o comando de terminal exato de cada um (`.swarm/motor/comandos/cs-autonomo <ato> ...`).
+HUMAN_ACTS_B100_SKILL = "status-feature-autonoma"
+HUMAN_ACTS_B100 = ("aprovar", "emendar", "resolver", "parar", "abortar")
 # Caminho de saída por plataforma (FIXADO — ver ESPEC.md §2.1).
 OUT = {
     "claude-code": ".claude/skills/{n}/SKILL.md",   # já existe (regressão)
@@ -103,8 +112,8 @@ def read(path):
 
 
 def cited_commands(body, binary):
-    """Trechos em crase que começam por `.swarm/bin/<binary> `."""
-    return [m.group(1) for m in re.finditer(r"`(\.swarm/bin/%s [^`]+)`" % re.escape(binary), body)]
+    """Trechos em crase que começam por `.swarm/motor/comandos/<binary> `."""
+    return [m.group(1) for m in re.finditer(r"`(\.swarm/motor/comandos/%s [^`]+)`" % re.escape(binary), body)]
 
 
 class EmitBase(unittest.TestCase):
@@ -147,7 +156,7 @@ class TestR1EmitSkillsMultiplataforma(EmitBase):
             self.assertEqual(fm.get("name"), name, "%s: name deve ser o nome do diretório" % rel)
             d = fm.get("description")
             self.assertTrue(isinstance(d, str) and d.strip(), "%s: description obrigatória" % rel)
-            cmd = ".swarm/bin/%s %s" % (binary, sub)
+            cmd = ".swarm/motor/comandos/%s %s" % (binary, sub)
             self.assertIn(cmd, body, "%s deve citar o comando real `%s`" % (rel, cmd))
             dmi = fm.get("disable-model-invocation")
             if platform in DMI_PLATFORMS:
@@ -177,16 +186,15 @@ class TestR1EmitSkillsMultiplataforma(EmitBase):
         self._check_platform("claude-code")
 
     def test_guard_continua_bloqueando_os_comandos_humanos_citados(self):
-        """O texto não é a única barreira: o comando `cs-auto` humano que cada skill não-Claude cita continua sendo
-        reconhecido como ato HUMANO pelo guard (decide_bash → auto.human_act_in_command)."""
+        """O texto não é a única barreira: o comando `cs-autonomo` humano que a skill não-Claude cita (B-100: na
+        `status-feature-autonoma`, como comando de terminal) continua sendo reconhecido como ato HUMANO pelo guard
+        (decide_bash → auto.human_act_in_command)."""
         import auto  # noqa: E402  (motor da skill)
         for platform in NEW_PLATFORMS:
-            for name, human, binary, sub in SKILLS:
-                if binary != "cs-auto" or not human:
-                    continue
-                rel, text = self.skill_file(platform, name)
-                cmds = [c for c in cited_commands(text, "cs-auto") if c.split()[1:2] == [sub]]
-                self.assertTrue(cmds, "%s não cita `.swarm/bin/cs-auto %s ...`" % (rel, sub))
+            for sub in HUMAN_ACTS_B100:
+                rel, text = self.skill_file(platform, HUMAN_ACTS_B100_SKILL)
+                cmds = [c for c in cited_commands(text, "cs-autonomo") if c.split()[1:2] == [sub]]
+                self.assertTrue(cmds, "%s não cita `.swarm/motor/comandos/cs-autonomo %s ...`" % (rel, sub))
                 for c in cmds:
                     self.assertTrue(auto.human_act_in_command(c), "guard deixaria passar %r (%s)" % (c, rel))
 
@@ -215,7 +223,7 @@ class TestR1CadaPlataformaSozinha(unittest.TestCase):
             self.assertEqual(code, 0, err)
             block = out.split("outside:", 1)[1] if "outside:" in out else ""
             for platform in NEW_PLATFORMS:
-                rel = OUT[platform].format(n="close-task")
+                rel = OUT[platform].format(n="fechar-tarefa")
                 self.assertIn(rel, block, "escrita fora de %s/ precisa aparecer no bloco outside: %s" % (SD, rel))
         finally:
             shutil.rmtree(root, ignore_errors=True)
@@ -229,20 +237,20 @@ class TestR1ValidateCobre(EmitBase):
 
     def test_validate_verde_logo_apos_emit(self):
         for platform in NEW_PLATFORMS:
-            self.skill_file(platform, "board")  # precondição: as saídas existem
+            self.skill_file(platform, "quadro-de-trabalho")  # precondição: as saídas existem
         code, out, err = self.validate()
         self.assertEqual(code, 0, out + err)
 
     def test_validate_acusa_skill_ausente(self):
         for platform in NEW_PLATFORMS:
-            rel, _ = self.skill_file(platform, "close-task")
+            rel, _ = self.skill_file(platform, "fechar-tarefa")
             os.remove(self.p(rel))
             self._fails_naming(rel, "ausente")
             emit_run("--target", self.root, "--platforms", ALL, "--allow-outside")
 
     def test_validate_acusa_edicao_que_tira_a_politica(self):
         for platform in NEW_PLATFORMS:
-            rel, text = self.skill_file(platform, "auto-approve")
+            rel, text = self.skill_file(platform, "fechar-tarefa")  # B-100: a skill humana do modo autônomo saiu
             if platform in DMI_PLATFORMS:
                 bad = re.sub(r"(?m)^disable-model-invocation:.*\n", "", text)
             else:
@@ -255,7 +263,7 @@ class TestR1ValidateCobre(EmitBase):
 
     def test_validate_acusa_orfao_gerado(self):
         for platform in NEW_PLATFORMS:
-            src_rel, text = self.skill_file(platform, "board")
+            src_rel, text = self.skill_file(platform, "quadro-de-trabalho")
             rel = OUT[platform].format(n="skill-que-saiu")
             os.makedirs(os.path.dirname(self.p(rel)), exist_ok=True)
             with open(self.p(rel), "w", encoding="utf-8") as fh:
@@ -328,7 +336,7 @@ def write(root, rel, txt="X = 1\n"):
 
 
 def events(root):
-    p = os.path.join(root, SD, "events.jsonl")
+    p = os.path.join(root, SD, EVENTS)
     if not os.path.isfile(p):
         return []
     with open(p, encoding="utf-8") as f:
@@ -355,11 +363,11 @@ class TreeBase(unittest.TestCase):
         self.root = os.path.realpath(tempfile.mkdtemp(prefix="cs-iter13-"))
         for rel, txt in FILES.items():
             write(self.root, rel, txt)
-        write(self.root, os.path.join(SD, "team.json5"), json.dumps(TEAM, ensure_ascii=False, indent=1))
-        write(self.root, os.path.join(SD, "facts", "rules.json5"), json.dumps(RULES))
-        write(self.root, os.path.join(SD, "facts", "business_rules.json5"), "[]")
-        write(self.root, os.path.join(SD, "facts", "glossary.json5"), "[]")
-        write(self.root, os.path.join(SD, "knowledge", "collision.json5"), json.dumps({"do_not_parallelize": []}))
+        write(self.root, os.path.join(SD, TEAM_F), json.dumps(TEAM, ensure_ascii=False, indent=1))
+        write(self.root, os.path.join(SD, FACTS, "rules.json5"), json.dumps(RULES))
+        write(self.root, os.path.join(SD, FACTS, "business_rules.json5"), "[]")
+        write(self.root, os.path.join(SD, FACTS, "glossary.json5"), "[]")
+        write(self.root, os.path.join(SD, KNOWLEDGE, "collision.json5"), json.dumps({"do_not_parallelize": []}))
         git(self.root, "init", "-q")
         git(self.root, "add", "-A")
         git(self.root, "commit", "-qm", "init")
@@ -495,7 +503,7 @@ def fresh_install(root):
 
 
 def wrapper(root, *args):
-    return _run([os.path.join(root, SD, "bin", "cs-state")] + list(args), root)
+    return _run([os.path.join(root, SD, BIN, "cs-estado")] + list(args), root)
 
 
 def files_named(base, name):
@@ -522,10 +530,10 @@ class TestR3InitNasceEmArvore(unittest.TestCase):
         self.sd = os.path.join(self.root, SD)
 
     def test_zonas_da_arvore_e_nenhum_board_plano(self):
-        for z in ("backlog", "state", "archive"):
+        for z in TREE_ZONES:
             self.assertTrue(os.path.isdir(os.path.join(self.sd, z)), "zona da árvore ausente: %s/%s" % (SD, z))
         self.assertEqual(files_named(self.sd, "board.json5"), [], "board plano legado criado (nem em backup)")
-        self.assertTrue(os.path.isfile(os.path.join(self.sd, "events.jsonl")), "%s/events.jsonl ausente" % SD)
+        self.assertTrue(os.path.isfile(os.path.join(self.sd, EVENTS)), "%s/%s ausente" % (SD, EVENTS))
 
     def test_nasce_em_arvore_sem_migracao(self):
         evs = events(self.root)
@@ -549,7 +557,7 @@ class TestR3InitNasceEmArvore(unittest.TestCase):
         code, out, err = wrapper(self.root, "new", "epico", "--title", "Checkout v2", "--objetivo", "pagar com pix")
         self.assertEqual(code, 0, out + err)
         m = CREATED_RE.search(out)
-        self.assertTrue(m and m.group(2).startswith("%s/backlog/" % SD), "épico nasce em backlog/: %r" % out)
+        self.assertTrue(m and m.group(2).startswith("%s/trabalho/backlog/" % SD), "épico nasce em trabalho/backlog/: %r" % out)
         code, out, err = wrapper(self.root, "validate")
         self.assertEqual(code, 0, out + err)
 

@@ -50,13 +50,15 @@ NEW_VERSION = "0.10.1"
 GIT_ENV = {"GIT_AUTHOR_NAME": "Ana", "GIT_AUTHOR_EMAIL": "ana@x", "GIT_COMMITTER_NAME": "Ana",
            "GIT_COMMITTER_EMAIL": "ana@x"}
 
-ENGINE_FILE = ".swarm/harness/guard.py"          # motor: o upgrade 0.9.0 → 0.10.x o regrava (mudou na iter18)
-ENGINE_FILE2 = ".swarm/harness/views.py"         # idem (usado na remoção)
-EMIT_CHANGED = ".claude/orchestrator.md"         # emitido que o upgrade muda
-EMIT_SAME = ".claude/skills/board/SKILL.md"      # emitido que o emit regrava com o mesmo conteúdo
+# mo03 (iter31 fase 2, CA-09..CA-13; nomes.json5 `pastas`: harness → motor/harness): o motor que a skill sob teste
+# grava (upgrade, harness install) mora em .swarm/motor/harness/. O alvo 0.9.0 continua no layout antigo (entrada).
+ENGINE_FILE = ".swarm/motor/harness/guard.py"    # motor: o upgrade 0.9.0 → 0.10.x o regrava (mudou na iter18)
+ENGINE_FILE2 = ".swarm/motor/harness/views.py"   # idem (usado na remoção)
+EMIT_CHANGED = ".claude/orquestrador.md"          # emitido que o upgrade muda
+EMIT_SAME = ".claude/skills/quadro-de-trabalho/SKILL.md"  # emitido que o emit regrava com o mesmo conteúdo
 SRC_OUT = "src/web/app.py"                       # fonte do alvo, fora de qualquer allowed_paths
 USER_SKILL = ".claude/skills/minha-skill/SKILL.md"   # skill do usuário: o upgrade não escreveu
-ENGINE_NEW = ".swarm/harness/extra.py"           # arquivo novo no motor que o upgrade não escreveu
+ENGINE_NEW = ".swarm/motor/harness/extra.py"     # arquivo novo no motor que o upgrade não escreveu
 
 _TMP = {}
 
@@ -233,6 +235,32 @@ class Alvo(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root, True)
 
     # ---- ações da skill sob teste
+    def tree(self):
+        """{relpath: bytes} da árvore de trabalho do alvo (fora .git/)."""
+        out = {}
+        for dp, dns, fns in os.walk(self.root):
+            dns[:] = [d for d in dns if not (dp == self.root and d == ".git")]
+            for fn in fns:
+                p = os.path.join(dp, fn)
+                if os.path.islink(p):
+                    continue
+                with open(p, "rb") as fh:
+                    out[os.path.relpath(p, self.root).replace(os.sep, "/")] = fh.read()
+        return out
+
+    def assert_recusa_layout_antigo(self, *args):
+        """mudança oficial 03, rodada 4 (D-85): no alvo com a .swarm/ no layout antigo (nunca passou pelo upgrade) o
+        comando da skill 0.19.0 RECUSA antes de escrever: exit 3, aponta `cs.py upgrade`, nada escrito na árvore."""
+        before, status_before = self.tree(), self.changed()   # o alvo 0.9.0 já chega com .engine/ sujo
+        code, out, err = cs(SKILL, self.root, *args)
+        self.assertEqual(code, 3, "`cs.py %s` em alvo no layout antigo deveria recusar com exit 3 (veio %d):\n%s%s"
+                         % (" ".join(args), code, out[-3000:], err[-3000:]))
+        self.assertIn("cs.py upgrade", out + err, "a recusa deveria apontar `cs.py upgrade`:\n%s%s" % (out, err))
+        after = self.tree()
+        diff = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+        self.assertEqual(diff, [], "a recusa escreveu na árvore: %s" % diff)
+        self.assertEqual(self.changed(), status_before, "a recusa mudou o git status")
+
     def upgrade(self):
         out = cs_ok(SKILL, self.root, "upgrade", "--apply", "--allow-outside")
         self.assertIn("upgrade aplicado", out)
@@ -274,8 +302,9 @@ class Alvo(unittest.TestCase):
         return out
 
     def new_task_via_cs_state(self):
-        """Grava estado pelo caminho oficial (cs-state do motor instalado) → caminho do arquivo da task."""
-        code, out, err = _run([sys.executable, os.path.join(self.root, ".swarm", "harness", "state.py"),
+        """Grava estado pelo caminho oficial (cs-state do motor instalado) → caminho do arquivo da task.
+        Chamado depois do upgrade: o motor instalado está em .swarm/motor/harness/ (mapa `harness`)."""
+        code, out, err = _run([sys.executable, os.path.join(self.root, ".swarm", "motor", "harness", "state.py"),
                                "--root", self.root, "new", "task", "--tipo", "US", "--agent", "dev-billing",
                                "--title", "Aplicar desconto", "--avulsa", "--verify-cmd", "python3 -m unittest",
                                "--como", "cliente", "--quero", "desconto", "--para", "pagar menos",
@@ -300,12 +329,20 @@ class TestU1CommitDoResultadoDaFerramenta(Alvo):
         self.assert_commit_ok("upgrade --apply")
 
     def test_u1_emit_avulso_commita(self):
+        # rodada 4 (D-85): emit avulso no alvo 0.9.0 (layout antigo) recusa sem escrever; depois do upgrade, emite e
+        # o commit do resultado passa como antes (upgrade e emit na mesma leva, sem commit no meio).
+        self.assert_recusa_layout_antigo("emit", "--allow-outside")
+        self.upgrade()
         cs_ok(SKILL, self.root, "emit", "--allow-outside")
         self.assertIn(EMIT_CHANGED, self.changed())
         self.stage_all()
         self.assert_commit_ok("emit avulso (re-emissão)")
 
     def test_u1_harness_install_avulso_commita(self):
+        # rodada 4 (D-85 item 1): harness install avulso no alvo 0.9.0 (layout antigo) recusa sem escrever; depois do
+        # upgrade, o install avulso e o commit do resultado passam como antes (mesma leva, sem commit no meio).
+        self.assert_recusa_layout_antigo("harness", "install", "--allow-outside", "--git-hook")
+        self.upgrade()
         cs_ok(SKILL, self.root, "harness", "install", "--allow-outside", "--git-hook")
         self.assertIn(ENGINE_FILE, self.changed())
         self.stage_all()
@@ -362,6 +399,10 @@ class TestU2EdicaoManualNaMesmaLeva(Alvo):
 
     def test_u2_motor_removido_a_mao_barra(self):
         self.upgrade()
+        # mudança oficial 03 (iter31 fase 2): em .swarm/motor/harness/ o views.py é arquivo NOVO do upgrade (não está no
+        # HEAD do alvo 0.9.0); remover antes de commitar o upgrade não deixa diff. Commita o upgrade e então remove.
+        self.stage_all()
+        self.assert_commit_ok("resultado do upgrade, antes da remoção")
         os.remove(os.path.join(self.root, ENGINE_FILE2))
         self.stage_all()
         self.assert_commit_barred("arquivo do motor removido à mão", rels=[ENGINE_FILE2])
@@ -433,7 +474,7 @@ class TestU4AtestadoNaoReutilizavel(Alvo):
 
     def test_u4_atestado_nao_libera_intruso(self):
         self.upgrade()
-        written = [r for r in self.changed() if not r.startswith(".swarm/backups/")]
+        written = [r for r in self.changed() if not r.startswith(".swarm/trabalho/copias/")]   # mapa `backups`
         self.assertIn(ENGINE_FILE, written)
         append(self.root, SRC_OUT, "# à mão\n")
         write(self.root, USER_SKILL, "---\nname: minha-skill\n---\nfeita à mão\n")
@@ -445,6 +486,9 @@ class TestU4AtestadoNaoReutilizavel(Alvo):
         self.assert_commit_ok("upgrade sem os intrusos")
 
     def test_u4_emit_avulso_nao_libera_motor_editado_continua(self):
+        # rodada 4 (D-85): idem U1 — recusa no layout antigo; depois do upgrade, o emit avulso não libera o motor à mão.
+        self.assert_recusa_layout_antigo("emit", "--allow-outside")
+        self.upgrade()
         cs_ok(SKILL, self.root, "emit", "--allow-outside")
         append(self.root, ENGINE_FILE, "\n# editado à mão\n")
         self.stage_all()
@@ -509,7 +553,7 @@ class TestU5DeZeroNoveDireto(Alvo):
         if SCRIPTS not in sys.path:
             sys.path.insert(0, SCRIPTS)
         from cslib import json5io
-        run = json5io.read(os.path.join(self.root, ".swarm", "run.json5"))
+        run = json5io.read(os.path.join(self.root, ".swarm", "projeto", "execucao.json5"))   # mapa `run.json5`
         cur = current_version()
         self.assertGreaterEqual(vtuple(cur), vtuple(NEW_VERSION))
         self.assertEqual(run.get("skill_version"), cur)

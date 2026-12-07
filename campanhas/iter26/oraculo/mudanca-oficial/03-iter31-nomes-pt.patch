@@ -1,0 +1,113 @@
+--- a/campanhas/iter26/oraculo/test_iter26.py
++++ b/campanhas/iter26/oraculo/test_iter26.py
+@@ -59,6 +59,10 @@
+ CREATED_RE = re.compile(r"^criad[oa] (\S+) em (\S+)\s*$", re.M)
+ PT_FLAGS = re.compile(r"--(tipo|como|quero|para|motivo)\b")
+ PT_EPIC = re.compile(r"\bnew epico\b")
++# mudança oficial (iter31, D-67 item 1 / nomes.json5 `flags` e `valores`): a trava se inverte — o texto emitido e a ajuda
++# citam só o português; as flags en abaixo são as que têm nome pt na tabela (--tipo --como --quero --para --motivo).
++EN_FLAGS = re.compile(r"--(type|as-a|i-want|so-that|reason)\b")
++EN_EPIC = re.compile(r"\b(?:new|criar) epic\b")
+ DEPREC = re.compile(r"deprec|obsolet|descontinuad", re.I)
+ ISO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}")
+ HEX64 = re.compile(r"^[0-9a-f]{64}$")
+@@ -500,6 +504,13 @@
+     """linhas de texto emitido que citam flag/subcomando pt de cs-state (o cs-auto/M5 está fora do escopo)."""
+     return ["%s:%d: %s" % (r, i, ln.strip()[:140]) for r, i, ln in emitted_text_lines(root)
+             if "cs-auto" not in ln and (PT_FLAGS.search(ln) or PT_EPIC.search(ln))]
++
++
++def en_hits(root):
++    """linhas de texto emitido que citam flag/subcomando en de cs-estado que tem nome pt (iter31; cs-auto/cs-autonomo
++    fora do escopo, como em pt_hits)."""
++    return ["%s:%d: %s" % (r, i, ln.strip()[:140]) for r, i, ln in emitted_text_lines(root)
++            if "cs-auto" not in ln and (EN_FLAGS.search(ln) or EN_EPIC.search(ln))]
+ 
+ 
+ # ================================================================================================ CA-01
+@@ -760,14 +771,25 @@
+         self.assertEqual(item(self.root, tid)[2].get("reason"), "divida tecnica")
+ 
+     def test_ca04_flags_pt_avisam_depreciacao(self):
++        # 2ª rodada (D-78 item 1): o pt é o nome oficial — aceito, exit 0, SEM aviso de depreciação, efeito correto
+         code, out, err = st(self.root, "new", "task", *(PT_TASK + ["--backlog"]))
+         self.assertEqual(code, 0, out + err)
+-        self.assertRegex(err, DEPREC, "flag pt deveria imprimir aviso de depreciação no stderr")
++        self.assertNotRegex(err, DEPREC, "flag pt é o nome oficial: não deveria imprimir aviso de depreciação")
++        got = CREATED_RE.findall(out)
++        self.assertTrue(got, "`new task` com flags pt deveria imprimir `criado <ID> em <path>`: %r" % out)
++        d = item(self.root, got[0][0])[2]
++        self.assertEqual((d.get("type"), d.get("as_a"), d.get("i_want"), d.get("so_that")),
++                         ("US", "cliente", "cupom", "pagar menos"), "efeito das flags pt: %s" % d)
+ 
+     def test_ca04_new_epico_avisa_depreciacao(self):
++        # 2ª rodada (D-78 item 1): `new epico` aceito, exit 0, SEM aviso de depreciação, grava kind "epic"
+         code, out, err = st(self.root, "new", "epico", "--title", "Outro da Ana", "--objetivo", "x")
+         self.assertEqual(code, 0, out + err)
+-        self.assertRegex(err, DEPREC, "`new epico` deveria imprimir aviso de depreciação no stderr")
++        self.assertNotRegex(err, DEPREC, "`new epico` é o nome oficial: não deveria imprimir aviso de depreciação")
++        got = CREATED_RE.findall(out)
++        self.assertTrue(got, "`new epico` deveria imprimir `criado <ID> em <path>`: %r" % out)
++        d = item(self.root, got[0][0])[2]
++        self.assertEqual((d.get("kind"), d.get("objective")), ("epic", "x"), "efeito do `new epico`: %s" % d)
+ 
+     def test_ca04_pt_e_en_gravam_igual(self):
+         root, ids = fresh("ca04b")
+@@ -779,14 +801,14 @@
+         bad = []
+         for args in (["new", "task", "--help"], ["new", "story", "--help"], ["new", "--help"]):
+             code, out, err = st(self.root, *args)
+-            if code != 0 or PT_FLAGS.search(out) or re.search(r"\bepico\b", out):
++            if code != 0 or EN_FLAGS.search(out) or re.search(r"\bepic\b", out):
+                 bad.append("%s → %d: %s" % (" ".join(args), code,
+-                                            sorted(set(PT_FLAGS.findall(out)) | set(re.findall(r"\bepico\b", out)))))
+-        self.assertEqual(bad, [], "help deveria citar só o inglês:\n  " + "\n  ".join(bad))
++                                            sorted(set(EN_FLAGS.findall(out)) | set(re.findall(r"\bepic\b", out)))))
++        self.assertEqual(bad, [], "help deveria citar só o português:\n  " + "\n  ".join(bad))
+ 
+     def test_ca04_textos_emitidos_sem_flags_pt(self):
+-        hits = pt_hits(self.root)
+-        self.assertEqual(hits, [], "textos emitidos com flag pt (%d):\n  %s" % (len(hits), "\n  ".join(hits[:30])))
++        hits = en_hits(self.root)
++        self.assertEqual(hits, [], "textos emitidos com flag en (%d):\n  %s" % (len(hits), "\n  ".join(hits[:30])))
+ 
+     def test_ca04_controle_flags_pt_continuam_criando(self):
+         tid = new_id(self.root, "task", *(PT_TASK + ["--sprint", self.ids["spr"]]))
+@@ -871,7 +893,7 @@
+     submit(root, tid, "src/billing/coupons.py", "X = 4\n")
+     st_ok(root, "verify", tid)
+     snaps["ver3"] = m2_task(root, tid)
+-    st_ok(root, "review", tid, "--by", "reviewer", "--verdict", "PASS", "--findings", "conferido")
++    st_ok(root, "review", tid, "--by", "revisor", "--verdict", "PASS", "--findings", "conferido")
+     st_ok(root, "accept", tid)
+     snaps["acc"] = m2_task(root, tid)
+     _TMP["ca05"] = (root, tid, snaps)
+@@ -1019,8 +1041,8 @@
+     def test_ca07_apply_reemite_textos_em_ingles(self):
+         r = upgraded()
+         self.assertEqual(r["apply"][0], 0, r["apply"][1][-1500:] + r["apply"][2][-1500:])
+-        hits = pt_hits(r["root"])
+-        self.assertEqual(hits, [], "depois do upgrade os textos emitidos citam flag pt:\n  " + "\n  ".join(hits[:20]))
++        hits = en_hits(r["root"])
++        self.assertEqual(hits, [], "depois do upgrade os textos emitidos citam flag en:\n  " + "\n  ".join(hits[:20]))
+ 
+     def test_ca07_controle_fixture_legada_tem_texto_pt(self):
+         """controle: o alvo 0.13.1 tem textos pt (o teste acima não é vácuo)."""
+@@ -1122,7 +1144,7 @@
+ class TestCA09(unittest.TestCase):
+     def test_ca09_orquestrador_emitido_orienta_git_add(self):
+         root, _ = fresh("ca09a")
+-        self.assertRegex(read_text(os.path.join(root, ".claude", "orchestrator.md")), GIT_ADD)
++        self.assertRegex(read_text(os.path.join(root, ".claude", "orquestrador.md")), GIT_ADD)
+ 
+     def test_ca09_close_de_task_orienta_git_add(self):
+         root, ids = fresh("ca09b")
+@@ -1130,7 +1152,7 @@
+         start_and_dispatch(root, tid)
+         submit(root, tid, "src/billing/coupons.py", "X = 2\n")
+         st_ok(root, "verify", tid)
+-        st_ok(root, "review", tid, "--by", "reviewer", "--verdict", "PASS", "--findings", "ok")
++        st_ok(root, "review", tid, "--by", "revisor", "--verdict", "PASS", "--findings", "ok")
+         st_ok(root, "accept", tid)
+         out = st_ok(root, "close", tid, "--summary", "entregue")
+         self.assertRegex(out, GIT_ADD)

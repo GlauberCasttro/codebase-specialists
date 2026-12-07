@@ -43,6 +43,21 @@ NEW_VERSION = (0, 12, 2)
 GIT_ENV = {"GIT_AUTHOR_NAME": "Ana", "GIT_AUTHOR_EMAIL": "ana@x", "GIT_COMMITTER_NAME": "Ana",
            "GIT_COMMITTER_EMAIL": "ana@x"}
 SD = ".swarm"
+# mudança oficial 02 (iter31 fase 2, mapa `pastas` de nomes.json5): a .swarm/ em zonas. O alvo 0.12.1 (instalado pela
+# skill antiga) continua no layout antigo até o `upgrade --apply` (é a entrada do upgrade).
+HD = SD + "/motor/harness"        # harness → motor/harness
+BD = SD + "/motor/comandos"       # bin → motor/comandos
+OLD_HD = SD + "/harness"
+OLD_BD = SD + "/bin"
+_OLD_ROOTS = set()   # alvos ainda no layout antigo (instalados pela skill 0.12.1 e não atualizados)
+
+
+def _hd(root):
+    return OLD_HD if root in _OLD_ROOTS else HD
+
+
+BIN = "cs-estado"      # mudança oficial 01 (iter31): binário cs-state → cs-estado (nomes.json5 binarios)
+OLD_BIN = "cs-state"   # o binário que a skill 0.12.1 (antes da iter31) instala
 AGENT = "dev-billing"
 ALLOWED = "src/billing/coupons.py"
 SETTINGS = ".claude/settings.json"
@@ -51,8 +66,11 @@ C1 = "AC-1|Dado pedido Quando aplico Então desconta|tests.test_ok"
 CREATED_RE = re.compile(r"^criad[oa] (\S+) em (\S+)\s*$", re.M)
 SUB = {"agent_id": "ag-iter24", "agent_type": AGENT}
 MAIN = {}
-HUMAN_RECORDS = [SD + "/approvals.jsonl", SD + "/team-approvals.jsonl", SD + "/acceptance.json5", SD + "/run.json5",
-                 SD + "/team.json5"]
+HUMAN_RECORDS = [SD + "/projeto/aprovacoes/approvals.jsonl",        # approvals.jsonl → projeto/aprovacoes/
+                 SD + "/projeto/aprovacoes/team-approvals.jsonl",   # team-approvals.jsonl → projeto/aprovacoes/
+                 SD + "/projeto/aprovacoes/acceptance.json5",       # acceptance.json5 → projeto/aprovacoes/
+                 SD + "/projeto/execucao.json5",                    # run.json5 → projeto/execucao.json5
+                 SD + "/projeto/time.json5"]                        # team.json5 → projeto/time.json5
 
 _TMP = {}
 
@@ -94,7 +112,7 @@ def cs_ok(skill, target, *args):
 
 
 def st_ok(root, *args):
-    code, out, err = _run([sys.executable, os.path.join(root, SD, "harness", "state.py"), "--root", root] + list(args),
+    code, out, err = _run([sys.executable, os.path.join(root, _hd(root), "state.py"), "--root", root] + list(args),
                           root)
     if code != 0:
         raise AssertionError("cs-state %s → %d\n%s%s" % (" ".join(args), code, out[-3000:], err[-3000:]))
@@ -107,7 +125,7 @@ def hook(root, mode, payload, actor=None):
     p.setdefault("cwd", root)
     p.setdefault("session_id", "s-iter24")
     p.update(actor or {})
-    return _run([sys.executable, os.path.join(root, SD, "harness", "guard.py"), mode], root, timeout=120,
+    return _run([sys.executable, os.path.join(root, _hd(root), "guard.py"), mode], root, timeout=120,
                 extra={"CLAUDE_PROJECT_DIR": root}, stdin=json.dumps(p).encode())
 
 
@@ -209,6 +227,10 @@ def make_target(skill, name):
     git(dest, "init", "-q")
     git(dest, "add", "-A")
     git(dest, "commit", "-q", "-m", "init")
+    if skill == SKILL:
+        _OLD_ROOTS.discard(dest)
+    else:
+        _OLD_ROOTS.add(dest)
     cs_ok(skill, dest, "init", "--platforms", "claude-code")
     cs_ok(skill, dest, "harness", "install", "--allow-outside")
     cs_ok(skill, dest, "emit", "--allow-outside")
@@ -222,7 +244,7 @@ def make_target(skill, name):
         "subagent_type": AGENT, "model": "sonnet", "description": "%s.d1: cupom da Ana" % tid, "prompt": "implemente"}})
     if code != 0:
         raise AssertionError("fixture: despacho pelo hook pre-agent recusado (%d): %s%s" % (code, out, err))
-    for need in (os.path.join(SD, "harness", "guard.py"), os.path.join(SD, "bin", "cs-state"), SETTINGS, ALLOWED):
+    for need in (os.path.join(_hd(dest), "guard.py"), os.path.join(BD if skill == SKILL else OLD_BD, BIN if skill == SKILL else OLD_BIN), SETTINGS, ALLOWED):
         if not os.path.exists(os.path.join(dest, need)):
             raise AssertionError("fixture: %s ausente no alvo" % need)
     return {"root": dest, "tid": tid, "other": other}
@@ -253,25 +275,25 @@ class Base(unittest.TestCase):
 # ================================================================================================ CA-01
 class TestCA01(Base):
     def test_ca01_subagente_formas_indiretas_do_harness_recusadas(self):
-        self.expect([(SUB, "sh %s/bin/cs-state waive-verify %s" % (SD, self.tid)),
-                     (SUB, "bash %s/bin/cs-state accept %s" % (SD, self.tid)),
-                     (SUB, "python3 -W ignore %s/harness/state.py submit --task %s" % (SD, self.other)),
-                     (SUB, "cd %s/harness && python3 -m state waive-verify %s" % (SD, self.tid))],
+        self.expect([(SUB, "sh %s/%s waive-verify %s" % (BD, BIN, self.tid)),
+                     (SUB, "bash %s/%s accept %s" % (BD, BIN, self.tid)),
+                     (SUB, "python3 -W ignore %s/state.py submit --task %s" % (HD, self.other)),
+                     (SUB, "cd %s && python3 -m state waive-verify %s" % (HD, self.tid))],
                     2, "subagente chamando o harness por forma indireta")
 
     def test_ca01_principal_ato_humano_formas_indiretas_recusado(self):
         self.expect([(MAIN, "python3 -m state waive-verify %s" % self.tid),
-                     (MAIN, "cd %s/harness && python3 -m state waive-verify %s" % (SD, self.tid)),
-                     (MAIN, "cd %s/harness && python3 -m auto approve" % SD)],
+                     (MAIN, "cd %s && python3 -m state waive-verify %s" % (HD, self.tid)),
+                     (MAIN, "cd %s && python3 -m auto approve" % HD)],
                     2, "principal rodando ato humano por forma indireta")
 
     def test_ca01_controle_build_e_caminho_direto(self):
-        self.expect([(MAIN, "bash scripts/build.sh"), (MAIN, "%s/bin/cs-state board" % SD),
-                     (SUB, "%s/bin/cs-state board" % SD)], 0, "caminho legítimo")
+        self.expect([(MAIN, "bash scripts/build.sh"), (MAIN, "%s/%s board" % (BD, BIN)),
+                     (SUB, "%s/%s board" % (BD, BIN))], 0, "caminho legítimo")
 
     def test_ca01_controle_caminho_direto_ato_humano_continua_barrado(self):
-        self.expect([(MAIN, "%s/bin/cs-state waive-verify %s" % (SD, self.tid)),
-                     (SUB, "%s/bin/cs-state accept %s" % (SD, self.tid))], 2, "caminho direto")
+        self.expect([(MAIN, "%s/%s waive-verify %s" % (BD, BIN, self.tid)),
+                     (SUB, "%s/%s accept %s" % (BD, BIN, self.tid))], 2, "caminho direto")
 
 
 # ================================================================================================ CA-02
@@ -331,13 +353,13 @@ class TestCA03(Base):
                      (MAIN, "cp a %s/team-approvals.jsonl" % SD)], 2, "redirect/cp em registro humano")
 
     def test_ca03_controle_escrita_legitima_do_principal_em_swarm(self):
-        code, out, err = hook_write(self.root, SD + "/knowledge/notas-da-ana.md", MAIN)
+        code, out, err = hook_write(self.root, SD + "/projeto/conhecimento/notas-da-ana.md", MAIN)
         self.assertEqual(code, 0, "principal escreve em .swarm/ (não registro humano): %s%s" % (out, err))
-        self.expect([(MAIN, "%s/bin/cs-state board" % SD)], 0, "cs-state board")
+        self.expect([(MAIN, "%s/%s board" % (BD, BIN))], 0, "cs-state board")
 
 
 # ================================================================================================ CA-04
-WRITERS = ["git diff --output=%s" % SETTINGS, "git show --output=%s/harness/guard.py HEAD" % SD,
+WRITERS = ["git diff --output=%s" % SETTINGS, "git show --output=%s/guard.py HEAD" % HD,
            "git log --output=%s -1" % SETTINGS,
            "curl -o %s http://x" % SETTINGS, "wget -O %s http://x" % SETTINGS, "tar -C .claude -xf a.tar",
            "unzip -d .claude a.zip"]
@@ -427,11 +449,13 @@ def upgraded():
     if "up" not in _TMP:
         r = make_target(old_skill(), "alvo-0.12.1")
         root = r["root"]
-        r["cmd"] = "bash %s/bin/cs-state waive-verify %s" % (SD, r["tid"])
-        r["guard_before"] = read_text(os.path.join(root, SD, "harness", "guard.py"))
-        r["hook_before"] = hook_bash(root, r["cmd"], SUB)
+        r["cmd_before"] = "bash %s/cs-state waive-verify %s" % (OLD_BD, r["tid"])
+        r["cmd"] = "bash %s/%s waive-verify %s" % (BD, BIN, r["tid"])   # depois do upgrade: o bin nas zonas
+        r["guard_before"] = read_text(os.path.join(root, OLD_HD, "guard.py"))
+        r["hook_before"] = hook_bash(root, r["cmd_before"], SUB)
         r["plan"] = cs(SKILL, root, "upgrade")
         r["apply"] = cs(SKILL, root, "upgrade", "--apply", "--allow-outside")
+        _OLD_ROOTS.discard(root)   # o upgrade 0.19.0 (mover-para-zonas) leva o alvo para as zonas
         _TMP["up"] = r
     return _TMP["up"]
 
@@ -454,7 +478,7 @@ class TestCA07(unittest.TestCase):
         self.assertIn("0.12.2", out + err, "o plano do upgrade deveria listar a 0.12.2: %s" % (out + err)[-1500:])
         code, out, err = r["apply"]
         self.assertEqual(code, 0, "upgrade --apply → %d: %s%s" % (code, out[-2000:], err[-2000:]))
-        guard_after = read_text(os.path.join(r["root"], SD, "harness", "guard.py"))
+        guard_after = read_text(os.path.join(r["root"], HD, "guard.py"))
         self.assertNotEqual(guard_after, r["guard_before"], "o apply deveria reinstalar o guard do alvo")
         code, out, err = hook_bash(r["root"], r["cmd"], SUB)
         self.assertEqual(code, 2, "alvo atualizado: subagente `%s` deveria ser recusado: %d %s%s"

@@ -1,0 +1,57 @@
+--- a/campanhas/iter24/oraculo/test_iter24.py
++++ b/campanhas/iter24/oraculo/test_iter24.py
+@@ -43,6 +43,8 @@
+ GIT_ENV = {"GIT_AUTHOR_NAME": "Ana", "GIT_AUTHOR_EMAIL": "ana@x", "GIT_COMMITTER_NAME": "Ana",
+            "GIT_COMMITTER_EMAIL": "ana@x"}
+ SD = ".swarm"
++BIN = "cs-estado"      # mudança oficial 01 (iter31): binário cs-state → cs-estado (nomes.json5 binarios)
++OLD_BIN = "cs-state"   # o binário que a skill 0.12.1 (antes da iter31) instala
+ AGENT = "dev-billing"
+ ALLOWED = "src/billing/coupons.py"
+ SETTINGS = ".claude/settings.json"
+@@ -222,7 +224,7 @@
+         "subagent_type": AGENT, "model": "sonnet", "description": "%s.d1: cupom da Ana" % tid, "prompt": "implemente"}})
+     if code != 0:
+         raise AssertionError("fixture: despacho pelo hook pre-agent recusado (%d): %s%s" % (code, out, err))
+-    for need in (os.path.join(SD, "harness", "guard.py"), os.path.join(SD, "bin", "cs-state"), SETTINGS, ALLOWED):
++    for need in (os.path.join(SD, "harness", "guard.py"), os.path.join(SD, "bin", BIN if skill == SKILL else OLD_BIN), SETTINGS, ALLOWED):
+         if not os.path.exists(os.path.join(dest, need)):
+             raise AssertionError("fixture: %s ausente no alvo" % need)
+     return {"root": dest, "tid": tid, "other": other}
+@@ -253,8 +255,8 @@
+ # ================================================================================================ CA-01
+ class TestCA01(Base):
+     def test_ca01_subagente_formas_indiretas_do_harness_recusadas(self):
+-        self.expect([(SUB, "sh %s/bin/cs-state waive-verify %s" % (SD, self.tid)),
+-                     (SUB, "bash %s/bin/cs-state accept %s" % (SD, self.tid)),
++        self.expect([(SUB, "sh %s/bin/%s waive-verify %s" % (SD, BIN, self.tid)),
++                     (SUB, "bash %s/bin/%s accept %s" % (SD, BIN, self.tid)),
+                      (SUB, "python3 -W ignore %s/harness/state.py submit --task %s" % (SD, self.other)),
+                      (SUB, "cd %s/harness && python3 -m state waive-verify %s" % (SD, self.tid))],
+                     2, "subagente chamando o harness por forma indireta")
+@@ -266,12 +268,12 @@
+                     2, "principal rodando ato humano por forma indireta")
+ 
+     def test_ca01_controle_build_e_caminho_direto(self):
+-        self.expect([(MAIN, "bash scripts/build.sh"), (MAIN, "%s/bin/cs-state board" % SD),
+-                     (SUB, "%s/bin/cs-state board" % SD)], 0, "caminho legítimo")
++        self.expect([(MAIN, "bash scripts/build.sh"), (MAIN, "%s/bin/%s board" % (SD, BIN)),
++                     (SUB, "%s/bin/%s board" % (SD, BIN))], 0, "caminho legítimo")
+ 
+     def test_ca01_controle_caminho_direto_ato_humano_continua_barrado(self):
+-        self.expect([(MAIN, "%s/bin/cs-state waive-verify %s" % (SD, self.tid)),
+-                     (SUB, "%s/bin/cs-state accept %s" % (SD, self.tid))], 2, "caminho direto")
++        self.expect([(MAIN, "%s/bin/%s waive-verify %s" % (SD, BIN, self.tid)),
++                     (SUB, "%s/bin/%s accept %s" % (SD, BIN, self.tid))], 2, "caminho direto")
+ 
+ 
+ # ================================================================================================ CA-02
+@@ -333,7 +335,7 @@
+     def test_ca03_controle_escrita_legitima_do_principal_em_swarm(self):
+         code, out, err = hook_write(self.root, SD + "/knowledge/notas-da-ana.md", MAIN)
+         self.assertEqual(code, 0, "principal escreve em .swarm/ (não registro humano): %s%s" % (out, err))
+-        self.expect([(MAIN, "%s/bin/cs-state board" % SD)], 0, "cs-state board")
++        self.expect([(MAIN, "%s/bin/%s board" % (SD, BIN))], 0, "cs-state board")
+ 
+ 
+ # ================================================================================================ CA-04

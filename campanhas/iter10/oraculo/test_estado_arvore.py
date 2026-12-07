@@ -56,9 +56,8 @@ ACEITE = "python3 -m unittest accept.test_accept"
 CRIT = "AC-1|Dado pedido Quando aplico Então desconta|tests.test_billing"
 REPRO_RED = "repro.test_repro"          # falha até existir src/billing/fixed.py
 REPRO_GREEN = "tests.test_billing"      # passa hoje
-HINT = "cs-state new task --tipo FIX --avulsa"
-HINTS = (HINT, "cs-state new task --type FIX --avulsa",   # 0.14.0 (iter26, CA-04): flags en canônicas
-         "cs-state new task --type FIX --standalone")   # 0.15.0 (iter27, CA-05): --avulsa → --standalone
+HINT = "cs-estado criar tarefa --tipo FIX --avulsa"   # mudança oficial 04 (iter31, D-65/D-67/D-73): dica só em pt
+HINTS = (HINT,)
 # 0.14.0 (iter26, CA-04): a flag en equivalente vale pela pt (a pt segue aceita como alias depreciado)
 FLAG_EN = {"--como": "--as-a", "--quero": "--i-want", "--para": "--so-that", "--motivo": "--reason",
            "--reproducao": "--failing-test",
@@ -72,6 +71,41 @@ HEADINGS = ["Fechado nesta sessão", "Frente atual", "Tasks da frente atual", "E
 HEAD_RE = re.compile(r"^## ([1-8])\. (.+?)\s*$", re.M)
 ITEM_FILES = ("epico.json5", "sprint.json5", "feature.json5", "story.json5")
 ZONES = ("backlog", "state", "archive")
+# mudança oficial 05 (iter31 fase 2, CA-09..CA-13): a `.swarm/` em zonas. Mapa único antigo→novo relativo a SD
+# (nomes.json5 `pastas`; casa por prefixo de segmentos, o mais longo vence) — só as chaves que este oráculo usa.
+# Os ids de zona gravados nos itens (`backlog`, `state`, `archive`) não mudam; só a pasta.
+PASTAS = {
+    "team.json5": "projeto/time.json5",
+    "facts": "projeto/fatos",
+    "facts/inventory.json5": "regeneracao/inventario.json5",
+    "facts/graph.json5": "regeneracao/grafo.json5",
+    "knowledge": "projeto/conhecimento",
+    "state": "trabalho/estado",
+    "backlog": "trabalho/backlog",
+    "archive": "trabalho/arquivo",
+    "events.jsonl": "trabalho/eventos.jsonl",
+    "state/sessoes": "trabalho/sessao",
+    "INDEX.md": "trabalho/INDICE.md",
+}
+
+
+def zonas(*parts):
+    """Segmentos relativos a SD no layout antigo → segmentos no layout de zonas (o prefixo mais longo vence)."""
+    segs = [x for p in parts for x in str(p).replace(os.sep, "/").split("/") if x]
+    for n in range(len(segs), 0, -1):
+        novo = PASTAS.get("/".join(segs[:n]))
+        if novo is not None:
+            return novo.split("/") + segs[n:]
+    return segs
+
+
+def sdr(*parts):
+    """SD/<parts> traduzido pelo mapa, relativo ao alvo e com '/' (a forma que o motor imprime)."""
+    return "/".join([SD] + zonas(*parts))
+
+
+ZD = {z: sdr(z) for z in ZONES}          # pasta de cada zona: "<SD>/trabalho/{backlog,estado,arquivo}"
+SESSOES = "/".join(zonas("state/sessoes"))  # relativo a SD
 CLOSED_KEYS = ("at", "by", "summary", "entregue", "devolvido", "metricas")
 
 TEAM = {
@@ -149,7 +183,7 @@ def write(root, rel, txt="X = 1\n"):
 
 
 def sd(root, *parts):
-    return os.path.join(root, SD, *parts)
+    return os.path.join(root, SD, *zonas(*parts))
 
 
 def rel(root, path):
@@ -177,7 +211,7 @@ def snapshot(root):
     out = {}
     for z in ZONES:
         for dp, _, fs in os.walk(sd(root, z)):
-            if os.path.relpath(dp, sd(root)).replace(os.sep, "/").startswith("state/sessoes"):
+            if os.path.relpath(dp, sd(root)).replace(os.sep, "/").startswith(SESSOES):
                 continue
             for f in fs:
                 p = os.path.join(dp, f)
@@ -202,7 +236,7 @@ def item_files(root):
     for z in ZONES:
         for dp, _, fs in os.walk(sd(root, z)):
             r = os.path.relpath(dp, sd(root)).replace(os.sep, "/")
-            if r.startswith("state/sessoes"):
+            if r.startswith(SESSOES):
                 continue
             for f in fs:
                 if not f.endswith(".json5"):
@@ -270,11 +304,11 @@ def make_repo(collision=None, init=True, tc=None):
     root = os.path.realpath(tempfile.mkdtemp(prefix="cs-arvore-"))
     for r, txt in FILES.items():
         write(root, r, txt)
-    write(root, os.path.join(SD, "team.json5"), json.dumps(TEAM, ensure_ascii=False, indent=1))
-    write(root, os.path.join(SD, "facts", "rules.json5"), json.dumps(RULES, ensure_ascii=False))
-    write(root, os.path.join(SD, "facts", "business_rules.json5"), "[]")
-    write(root, os.path.join(SD, "facts", "glossary.json5"), "[]")
-    write(root, os.path.join(SD, "knowledge", "collision.json5"),
+    write(root, sdr("team.json5"), json.dumps(TEAM, ensure_ascii=False, indent=1))
+    write(root, sdr("facts", "rules.json5"), json.dumps(RULES, ensure_ascii=False))
+    write(root, sdr("facts", "business_rules.json5"), "[]")
+    write(root, sdr("facts", "glossary.json5"), "[]")
+    write(root, sdr("knowledge", "collision.json5"),
           json.dumps(collision if collision is not None else {"do_not_parallelize": []}))
     git(root, "init", "-q")
     git(root, "config", "user.email", "t@t")
@@ -439,9 +473,9 @@ class TestArvorePorCaso(Base):
         r = self.repo()
         eid, ep = self.new1(r, "epico", "--title", "Checkout v2", "--objetivo", "pagar com pix", "--metrica", "conversao")
         self.assertEqual(eid, "EPC-001")
-        self.assertEqual(ep, "%s/backlog/epicos/EPC-001-checkout-v2/epico.json5" % SD, "épico nasce em backlog/epicos/")
+        self.assertEqual(ep, "%s/epicos/EPC-001-checkout-v2/epico.json5" % ZD["backlog"], "épico nasce em backlog/epicos/")
         self.ok(r, "start", eid)
-        E = "%s/state/epicos/EPC-001-checkout-v2" % SD
+        E = "%s/epicos/EPC-001-checkout-v2" % ZD["state"]
         self.assertTrue(os.path.isfile(os.path.join(r, E, "epico.json5")))
         self.assertFalse(folder_of(r, "EPC-001", "backlog"), "start move o épico: nada dele fica em backlog/")
         sid = self.sprint(r, epico=eid)
@@ -482,7 +516,7 @@ class TestArvorePorCaso(Base):
         sid = self.sprint(r)
         self.assertTrue(os.path.isfile(sd(r, "state", "sprints", "SPR-001", "sprint.json5")))
         fid = self.feature(r, sid, "Login SSO")
-        F = "%s/state/sprints/SPR-001/features/FEA-001-login-sso" % SD
+        F = "%s/sprints/SPR-001/features/FEA-001-login-sso" % ZD["state"]
         self.assertTrue(os.path.isfile(os.path.join(r, F, "feature.json5")))
         _, p1 = self.task(r, ["--feature", fid], "US", "Entrar com Google")
         _, p2 = self.task(r, ["--feature", fid], "US", "Entrar com Microsoft")
@@ -496,8 +530,8 @@ class TestArvorePorCaso(Base):
         sid = self.sprint(r)
         _, p1 = self.task(r, ["--sprint", sid], "BUG", "Erro tela")
         _, p2 = self.task(r, ["--sprint", sid], "BUG", "Erro rota pessoas")
-        self.assertEqual(p1, "%s/state/sprints/SPR-001/tasks/01-BUG-erro-tela.json5" % SD)
-        self.assertEqual(p2, "%s/state/sprints/SPR-001/tasks/02-BUG-erro-rota-pessoas.json5" % SD)
+        self.assertEqual(p1, "%s/sprints/SPR-001/tasks/01-BUG-erro-tela.json5" % ZD["state"])
+        self.assertEqual(p2, "%s/sprints/SPR-001/tasks/02-BUG-erro-rota-pessoas.json5" % ZD["state"])
         self.assertFalse(mentions(r, "/features/", "state"), "caso C não cria feature")
         self.assert_validate(r, "TREE-C")
 
@@ -506,7 +540,7 @@ class TestArvorePorCaso(Base):
         tid, p = self.task(r, ["--avulsa"], "US", "Ajusta timeout")
         self.assertRegex(tid, r"^\d{4}-\d{2}-\d{2}-01$")
         self.assertIn(tid[:10], today_candidates())
-        self.assertEqual(p, "%s/state/tasks/%s-US-ajusta-timeout.json5" % (SD, tid))
+        self.assertEqual(p, "%s/tasks/%s-US-ajusta-timeout.json5" % (ZD["state"], tid))
         self.assertFalse(mentions(r, "sprints", None) + mentions(r, "epicos", None) + mentions(r, "features", None),
                          "task avulsa não cria épico/sprint/feature")
         self.assert_validate(r, "TREE-D")
@@ -552,7 +586,7 @@ class TestCombinacoesInvalidas(Base):
         feature em state/ fora de state/**/sprints/SPR-nnn/features/."""
         r = self.repo()
         fid, fp = self.new1(r, "feature", "--title", "Solta", "--backlog", "--aceite", ACEITE)
-        self.assertTrue(fp.startswith("%s/backlog/" % SD), "feature --backlog nasce em backlog/: %s" % fp)
+        self.assertTrue(fp.startswith("%s/" % ZD["backlog"]), "feature --backlog nasce em backlog/: %s" % fp)
         before = snapshot(r)
         code, out, err = cs(r, "start", fid)
         if code != 0:
@@ -603,7 +637,7 @@ class TestTiposDeTask(Base):
     def test_fix_sem_fixes_nao_comeca_e_com_fixes_comeca(self):
         r, fid = self._feat()
         bug, _ = self.task(r, ["--feature", fid], "BUG", "Reproduz", repro=REPRO_RED)
-        self.task_refused(r, ["--feature", fid], ("fixes",), "FIX sem fixes",
+        self.task_refused(r, ["--feature", fid], ("--corrige",), "FIX sem fixes",
                           tipo="FIX", title="Corrige sem alvo", fixes=None)
         tid2, _ = self.task(r, ["--feature", fid], "FIX", "Corrige", fixes=bug, agent="dev-users",
                             paths=("src/users/model.py",))
@@ -790,10 +824,10 @@ class TestGuard(Base):
         for z in ZONES:
             for actor in (None, self.SUB):
                 for tool in ("Write", "Edit"):
-                    code, _, _ = hook(r, "pre-write", self._wp(r, "%s/%s/tasks/x.json5" % (SD, z), actor, tool))
-                    self.assertEqual(code, 2, "%s em %s/%s por %s deve ser bloqueado" % (tool, SD, z, actor or "principal"))
-        for cmd in ("mv %s %s/archive/tasks/" % (p, SD), "cp %s %s/backlog/tasks/" % (p, SD),
-                    "rm -rf %s/state" % SD, "echo x > %s/state/tasks/y.json5" % SD):
+                    code, _, _ = hook(r, "pre-write", self._wp(r, "%s/tasks/x.json5" % ZD[z], actor, tool))
+                    self.assertEqual(code, 2, "%s em %s por %s deve ser bloqueado" % (tool, ZD[z], actor or "principal"))
+        for cmd in ("mv %s %s/tasks/" % (p, ZD["archive"]), "cp %s %s/tasks/" % (p, ZD["backlog"]),
+                    "rm -rf %s" % ZD["state"], "echo x > %s/tasks/y.json5" % ZD["state"]):
             code, _, _ = hook(r, "pre-bash", self._bp(r, cmd))
             self.assertEqual(code, 2, "Bash que mexe na árvore pelo modelo deve ser bloqueado: %s" % cmd)
 
@@ -882,7 +916,7 @@ class TestMoveEPlan(Base):
         ev0 = events_bytes(r)
         self.ok(r, "move", ta, "--to", sid)
         self.assertFalse(os.path.exists(os.path.join(r, pa)))
-        dst = "%s/state/sprints/SPR-001/tasks/03-US-ajusta-timeout.json5" % SD
+        dst = "%s/sprints/SPR-001/tasks/03-US-ajusta-timeout.json5" % ZD["state"]
         self.assertTrue(os.path.isfile(os.path.join(r, dst)), "move dá o próximo nn do novo pai (03)")
         out = self.ok(r, "find", ta)
         self.assertIn("03-US-ajusta-timeout", out, "id antigo continua resolvendo após o move")
@@ -898,7 +932,7 @@ class TestMoveEPlan(Base):
         r = self.repo()
         sid = self.sprint(r)
         tb, pb = self.task(r, ["--backlog"], "BUG", "Esperando")
-        self.assertTrue(pb.startswith("%s/backlog/tasks/" % SD), pb)
+        self.assertTrue(pb.startswith("%s/tasks/" % ZD["backlog"]), pb)
         self.assertRegex(os.path.basename(pb), r"^\d{2}-BUG-esperando\.json5$")
         self.ok(r, "plan", tb, "--sprint", sid)
         self.assertFalse(os.path.exists(os.path.join(r, pb)))
@@ -914,12 +948,12 @@ class TestFechamento(Base):
         fid = self.feature(r, sid)
         t1, p1 = self.task(r, ["--feature", fid], "US", "Confirmar pagamento")
         self.run_task(r, t1, p1)
-        a1 = "%s/archive/%s" % (SD, p1.split("/state/", 1)[1])
+        a1 = "%s/%s" % (ZD["archive"], p1.split(ZD["state"] + "/", 1)[1])
         self.assertFalse(os.path.exists(os.path.join(r, p1)), "close task move o arquivo da task")
         self.assertTrue(os.path.isfile(os.path.join(r, a1)), "task fechada vai para archive/ na MESMA árvore: %s" % a1)
         self.assert_closed_obj(os.path.join(r, a1))
         self.ok(r, "close", fid, "--summary", "pix entregue")
-        F = "%s/archive/sprints/SPR-001/features/FEA-001-pagamento-pix" % SD
+        F = "%s/sprints/SPR-001/features/FEA-001-pagamento-pix" % ZD["archive"]
         self.assertTrue(os.path.isfile(os.path.join(r, F, "feature.json5")))
         self.assert_closed_obj(os.path.join(r, F, "feature.json5"))
         self.ok(r, "close", sid, "--summary", "sprint entregue")
@@ -1036,7 +1070,7 @@ class TestCloseStory(Base):
         t, p = by_agent["qa"]
         self.run_task(r, t, p, agent="qa", rel_file="tests/test_extra.py")
         self.ok(r, "close", st, "--summary", "pix pago")
-        dst = "%s/archive/%s" % (SD, sp.split("/state/", 1)[1])
+        dst = "%s/%s" % (ZD["archive"], sp.split(ZD["state"] + "/", 1)[1])
         self.assertTrue(os.path.isfile(os.path.join(r, dst)), "story fechada → archive/ na mesma árvore: %s" % dst)
         self.assert_closed_obj(os.path.join(r, dst))
         self.assertFalse(mentions(r, "/stories/" + os.path.basename(os.path.dirname(sp)), "state"),
@@ -1146,7 +1180,7 @@ class TestSessao(Base):
             m = re.search(r"`([^`]+)`", l)
             self.assertTrue(m, "todo passo tem comando pronto entre crases: %r" % l)
             cmd = m.group(1)
-            self.assertIn(os.path.basename(shlex.split(cmd)[0]), ("cs-state", "cs-session"), cmd)
+            self.assertIn(os.path.basename(shlex.split(cmd)[0]), ("cs-estado", "cs-sessao"), cmd)
             self.assertNotIn("<", cmd, "comando pronto (sem placeholder): %r" % cmd)
             self.assertNotIn("...", cmd, "comando pronto (sem reticências): %r" % cmd)
 
@@ -1198,7 +1232,7 @@ class TestSessao(Base):
         argv = shlex.split(first)
         tool = os.path.basename(argv[0])
         ev0 = events_bytes(r)
-        code, o, e = (cs(r, *argv[1:]) if tool == "cs-state" else sess(r, *argv[1:]))
+        code, o, e = (cs(r, *argv[1:]) if tool == "cs-estado" else sess(r, *argv[1:]))
         self.assertEqual(code, 0, "o passo 1 copiado do load roda sem reler nada: %s%s" % (o, e))
         self.assertGreater(len(events_bytes(r)), len(ev0), "o passo 1 avançou o estado")
         # delta: algo muda depois do save → load mostra só o delta (cita o item novo)
@@ -1230,7 +1264,7 @@ class TestMigracao(Base):
         self.ok(r, "migrate", "state-tree", msg="migração state-tree")
         ev = events_bytes(r)
         self.assertTrue(ev.startswith(ev_old) and len(ev) > len(ev_old),
-                        "events.jsonl legado preservado byte a byte e estendido em %s/events.jsonl" % SD)
+                        "events.jsonl legado preservado byte a byte e estendido em %s" % sdr("events.jsonl"))
         self.assertFalse(os.path.exists(sd(r, "state", "board.json5")), "board.json5 sai de state/")
         bk = [p for p in glob.glob(sd(r, "**", "board.json5"), recursive=True)]
         self.assertTrue(bk, "backup do board.json5 legado guardado")
@@ -1297,7 +1331,7 @@ class TestChore(Base):
     def test_chore_sem_como_quero_para_com_motivo_comeca(self):
         r, sid = self._sprint()
         tid, p = self.task(r, ["--sprint", sid], "CHORE", "Subir lib requests")
-        self.assertEqual(p, "%s/state/sprints/SPR-001/tasks/01-CHORE-subir-lib-requests.json5" % SD)
+        self.assertEqual(p, "%s/sprints/SPR-001/tasks/01-CHORE-subir-lib-requests.json5" % ZD["state"])
         d = read_item(os.path.join(r, p))
         self.assertTrue(d.get("motivo"), "CHORE grava o motivo")
         self._check(r, tid, 0)
@@ -1456,7 +1490,7 @@ class TestCheckDoR(Base):
         self.check(r, b0, 1, ("passa",))
         b1, _ = self.task(r, ["--feature", fid], "BUG", "Reproduz", repro=REPRO_RED)
         self.check(r, b1, 0)
-        self.task_refused(r, ["--feature", fid], ("fixes",), "FIX sem fixes", tipo="FIX", title="Sem alvo",
+        self.task_refused(r, ["--feature", fid], ("--corrige",), "FIX sem fixes", tipo="FIX", title="Sem alvo",
                           fixes=None)
         f1, _ = self.task(r, ["--feature", fid], "FIX", "Corrige", fixes=b1)
         self.check(r, f1, 0)
@@ -1494,26 +1528,29 @@ class TestLeituraCompacta(Base):
 
 # ====================================================================== skills emitidas (/new-*, /close-*, ...)
 SKILLS_CLI = {
-    "new-epic": "cs-state new epic", "new-sprint": "cs-state new sprint", "new-feature": "cs-state new feature",
-    "new-task": "cs-state new task", "new-story": "cs-state new story",
-    "close-task": "cs-state close", "close-feature": "cs-state close", "close-sprint": "cs-state close",
-    "close-epic": "cs-state close", "close-story": "cs-state close",
-    "reopen": "cs-state reopen", "park": "cs-state park", "move": "cs-state move", "board": "cs-state board",
+    "criar-epico": "cs-estado criar epico", "criar-sprint": "cs-estado criar sprint",
+    "criar-feature": "cs-estado criar feature",
+    "criar-tarefa": "cs-estado criar tarefa", "criar-historia": "cs-estado criar historia",
+    "fechar-tarefa": "cs-estado fechar", "fechar-feature": "cs-estado fechar", "fechar-sprint": "cs-estado fechar",
+    "fechar-epico": "cs-estado fechar", "fechar-historia": "cs-estado fechar",
+    "reabrir-item": "cs-estado reabrir", "pausar-feature": "cs-estado pausar",
+    "mover-item-do-quadro": "cs-estado mover", "quadro-de-trabalho": "cs-estado quadro",
 }
-CONSULTA = ("board",)
-CRIACAO = ("new-epic", "new-sprint", "new-feature", "new-task", "new-story")
-MUDANCA = ("close-task", "close-feature", "close-sprint", "close-epic", "close-story", "reopen", "park", "move")
+CONSULTA = ("quadro-de-trabalho",)
+CRIACAO = ("criar-epico", "criar-sprint", "criar-feature", "criar-tarefa", "criar-historia")
+MUDANCA = ("fechar-tarefa", "fechar-feature", "fechar-sprint", "fechar-epico", "fechar-historia", "reabrir-item",
+           "pausar-feature", "mover-item-do-quadro")
 MAX_SKILL_BODY_LINES = 40
 # padrões que denunciam lógica que o motor já faz (montar caminho, mover à mão, calcular id)
 HAND_LOGIC = (
-    (r"(?<![\w-])(backlog|state|archive)/", "caminho de zona montado no texto"),
+    (r"(?<![\w-])(backlog|state|archive|trabalho/estado|trabalho/arquivo)/", "caminho de zona montado no texto"),
     (r"(?m)^\s*(mv|cp|mkdir|rm|touch)\s", "mover/criar arquivo à mão"),
     (r"\bnnn?\b|<nn>|próximo número|proximo numero", "calcular id/nn"),
 )
 DOR_FLAGS = {
-    "new-epic": ("--objetivo",), "new-sprint": ("--meta",), "new-feature": ("--aceite",),
-    "new-task": ("--como", "--quero", "--para", "--criterio", "--reproducao", "--fixes", "--teste"),
-    "new-story": ("--como", "--quero", "--para", "--criterio", "--reproducao", "--fixes", "--teste"),
+    "criar-epico": ("--objetivo",), "criar-sprint": ("--meta",), "criar-feature": ("--aceite",),
+    "criar-tarefa": ("--como", "--quero", "--para", "--criterio", "--reproducao", "--corrige", "--teste"),
+    "criar-historia": ("--como", "--quero", "--para", "--criterio", "--reproducao", "--corrige", "--teste"),
 }
 
 
@@ -1531,11 +1568,11 @@ def emit_target():
     root = os.path.realpath(tempfile.mkdtemp(prefix="cs-arvore-emit-"))
     for p in F.PRODUCT:
         write(root, p, "x = 1\n")
-    write(root, os.path.join(SD, "team.json5"), json.dumps(F.team(), ensure_ascii=False))
+    write(root, sdr("team.json5"), json.dumps(F.team(), ensure_ascii=False))
     for n, d in list(F.facts().items()) + list(F.scan_facts().items()):
-        write(root, os.path.join(SD, "facts", n if n.endswith(".json5") else n + "5"), json.dumps(d, ensure_ascii=False))
+        write(root, sdr("facts", n if n.endswith(".json5") else n + "5"), json.dumps(d, ensure_ascii=False))
     for n, d in F.knowledge_maps().items():
-        write(root, os.path.join(SD, "knowledge", n), json.dumps(d, ensure_ascii=False))
+        write(root, sdr("knowledge", n), json.dumps(d, ensure_ascii=False))
     code, out, err = _run([sys.executable, os.path.join(SCRIPTS, "cs.py"), "--target", root, "emit", "--platforms",
                            "claude-code", "--allow-outside"], root)
     return root, code, out + err
@@ -1595,15 +1632,16 @@ class TestSkillsEmitidas(unittest.TestCase):
             self.assertTrue(real and min(dry) < min(real), "/%s: o --dry-run vem ANTES do comando real" % name)
 
     def test_criacao_decide_dor_pelo_script_check(self):
-        for name in ("new-task", "new-story", "new-feature"):
+        for name in ("criar-tarefa", "criar-historia", "criar-feature"):
             _, body = self.skill(name)
-            self.assertIn("cs-state check", body, "/%s delega o DoR a `cs-state check` (decisão do script)" % name)
+            self.assertIn("cs-estado conferir", body,
+                          "/%s delega o DoR a `cs-estado conferir` (decisão do script)" % name)
 
     def test_new_task_cita_chore_e_seu_dor(self):
-        _, body = self.skill("new-task")
-        for w in ("CHORE", "--motivo", "--verify-cmd"):
+        _, body = self.skill("criar-tarefa")
+        for w in ("CHORE", "--motivo", "--verificacao"):
             w = w if w in body else FLAG_EN.get(w, w)
-            self.assertIn(w, body, "/new-task cita o tipo CHORE e o DoR dele (%s)" % w)
+            self.assertIn(w, body, "/criar-tarefa cita o tipo CHORE e o DoR dele (%s)" % w)
 
     def test_skills_finas_sem_logica_do_motor(self):
         for name, cli in sorted(SKILLS_CLI.items()):
@@ -1627,11 +1665,11 @@ class TestSkillsEmitidas(unittest.TestCase):
             for fl in flags:
                 fl = fl if fl in body else FLAG_EN.get(fl, fl)
                 self.assertIn(fl, body, "/%s carrega o DoR: cita %s" % (name, fl))
-        for name in ("new-task", "new-story"):
+        for name in ("criar-tarefa", "criar-historia"):
             _, body = self.skill(name)
             low = body.lower()
             for tipo, words in (("US", ("como", "quero", "para", "critério")), ("BUG", ("reprodução",)),
-                                ("FIX", ("fixes",))):
+                                ("FIX", ("corrige",))):
                 self.assertIn(tipo, body, "/%s explica o tipo %s" % (name, tipo))
                 for w in words:
                     w = w if w in low else {"como": "as-a", "quero": "i-want", "para": "so-that"}.get(w, w)  # 0.14.0

@@ -41,6 +41,29 @@ NEW_VERSION = (0, 13, 1)
 GIT_ENV = {"GIT_AUTHOR_NAME": "Ana", "GIT_AUTHOR_EMAIL": "ana@x", "GIT_COMMITTER_NAME": "Ana",
            "GIT_COMMITTER_EMAIL": "ana@x"}
 SD = ".swarm"
+# mudança oficial 04 (iter31 fase 2, mapa `pastas` de nomes.json5): a .swarm/ em zonas. O alvo instalado pela skill
+# 0.13.0 continua no layout antigo até o `upgrade --apply` (é a ENTRADA do upgrade); o resto, nas zonas.
+HD = os.path.join(SD, "motor", "harness")                          # harness → motor/harness
+OLD_HD = os.path.join(SD, "harness")
+ZONE_DIRS = {"backlog": os.path.join(SD, "trabalho", "backlog"),     # backlog → trabalho/backlog
+             "state": os.path.join(SD, "trabalho", "estado"),        # state → trabalho/estado
+             "archive": os.path.join(SD, "trabalho", "arquivo")}     # archive → trabalho/arquivo
+OLD_ZONE_DIRS = {z: os.path.join(SD, z) for z in ("backlog", "state", "archive")}
+EVENTS = os.path.join(SD, "trabalho", "eventos.jsonl")               # events.jsonl → trabalho/eventos.jsonl
+OLD_EVENTS = os.path.join(SD, "events.jsonl")
+_OLD_ROOTS = set()   # alvos ainda no layout antigo (instalados pela skill antiga e ainda não atualizados)
+
+
+def _hd(root):
+    return OLD_HD if root in _OLD_ROOTS else HD
+
+
+def _zone_dirs(root):
+    return OLD_ZONE_DIRS if root in _OLD_ROOTS else ZONE_DIRS
+
+
+def _events(root):
+    return OLD_EVENTS if root in _OLD_ROOTS else EVENTS
 AGENT = "dev-billing"
 VERIFY = "python3 -m unittest tests.test_ok"
 ACEITE = "python3 -m unittest tests.test_red"
@@ -89,7 +112,7 @@ def cs_ok(skill, target, *args):
 
 
 def st(root, *args, actor=None):
-    argv = [sys.executable, os.path.join(root, SD, "harness", "state.py"), "--root", root]
+    argv = [sys.executable, os.path.join(root, _hd(root), "state.py"), "--root", root]
     if actor:
         argv += ["--actor", actor]
     return _run(argv + list(args), root)
@@ -161,7 +184,7 @@ def all_items(root):
     """{id: (zona, path, dict)} de todos os arquivos de item da árvore (backlog/state/archive)."""
     got = {}
     for zone in ("backlog", "state", "archive"):
-        for dp, _, fns in os.walk(os.path.join(root, SD, zone)):
+        for dp, _, fns in os.walk(os.path.join(root, _zone_dirs(root)[zone])):
             for fn in fns:
                 if not fn.endswith((".json", ".json5")):
                     continue
@@ -189,13 +212,13 @@ def disk(root, iid):
 
 
 DERIVE = ("import sys, json; sys.dont_write_bytecode = True; root = sys.argv[1]; "
-          "sys.path.insert(0, root + '/.swarm/harness'); import tree; tv = tree.load_view(root); "
+          "sys.path.insert(0, sys.argv[2]); import tree; tv = tree.load_view(root); "
           "print(json.dumps({i: tree.status_of(tv, it) for i, it in tv.items.items()}))")
 
 
 def derived_all(root):
     """status de cada item calculado pelo motor DO ALVO (o mesmo que grava)."""
-    code, out, err = _run([sys.executable, "-c", DERIVE, root], root)
+    code, out, err = _run([sys.executable, "-c", DERIVE, root, os.path.join(root, _hd(root))], root)
     if code != 0:
         raise AssertionError("tree.status_of do alvo falhou: %s%s" % (out, err))
     return json.loads(out.strip().splitlines()[-1])
@@ -236,18 +259,19 @@ def mismatches(root, ids=None):
 def snap(root):
     """{rel: bytes} dos arquivos de item + events.jsonl."""
     s = {}
-    base = os.path.join(root, SD)
     for zone in ("backlog", "state", "archive"):
-        for dp, _, fns in os.walk(os.path.join(base, zone)):
+        zd = os.path.join(root, _zone_dirs(root)[zone])
+        for dp, _, fns in os.walk(zd):
             for fn in fns:
                 p = os.path.join(dp, fn)
                 with open(p, "rb") as f:
-                    s[os.path.relpath(p, root)] = f.read()
+                    # chave = <zona>/<caminho dentro da zona>: o mesmo lugar na árvore antes e depois das zonas
+                    s[os.path.join(zone, os.path.relpath(p, zd))] = f.read()
     return s
 
 
 def events_bytes(root):
-    p = os.path.join(root, SD, "events.jsonl")
+    p = os.path.join(root, _events(root))
     with open(p, "rb") as f:
         return f.read()
 
@@ -311,14 +335,18 @@ def make_target(skill, name):
     git(dest, "init", "-q")
     git(dest, "add", "-A")
     git(dest, "commit", "-q", "-m", "init")
+    if skill == SKILL:
+        _OLD_ROOTS.discard(dest)
+    else:
+        _OLD_ROOTS.add(dest)
     cs_ok(skill, dest, "init", "--platforms", "claude-code")
     cs_ok(skill, dest, "harness", "install", "--allow-outside")
     cs_ok(skill, dest, "emit", "--allow-outside")
     git(dest, "add", "-A")
     git(dest, "commit", "-q", "-m", "gerado pela skill")
     st_ok(dest, "init")
-    if not os.path.isfile(os.path.join(dest, SD, "events.jsonl")):
-        raise AssertionError("fixture: o alvo não ficou em modo árvore (.swarm/events.jsonl ausente)")
+    if not os.path.isfile(os.path.join(dest, _events(dest))):
+        raise AssertionError("fixture: o alvo não ficou em modo árvore (%s ausente)" % _events(dest))
     return dest
 
 
@@ -328,6 +356,10 @@ def clone(src, name):
         shutil.rmtree(dst, ignore_errors=True)
         try:
             shutil.copytree(src, dst, symlinks=True)
+            if src in _OLD_ROOTS:
+                _OLD_ROOTS.add(dst)
+            else:
+                _OLD_ROOTS.discard(dst)
             return dst
         except shutil.Error:
             if attempt == 2:
@@ -386,7 +418,7 @@ def run_m2(root, tid, steps):
     steps("submit")
     st_ok(root, "verify", tid)
     steps("verify")
-    st_ok(root, "review", tid, "--by", "reviewer", "--verdict", "PASS", "--findings", "conferido: teste verde")
+    st_ok(root, "review", tid, "--by", "revisor", "--verdict", "PASS", "--findings", "conferido: teste verde")
     steps("review")
     st_ok(root, "accept", tid)
     steps("accept")
@@ -584,6 +616,7 @@ def upgraded():
         r["plan"] = cs(SKILL, root, "upgrade")
         r["snap_plan"] = snap(root)
         r["apply"] = cs(SKILL, root, "upgrade", "--apply", "--allow-outside")
+        _OLD_ROOTS.discard(root)   # o upgrade 0.19.0 (mover-para-zonas) leva o alvo para as zonas
         r["items1"] = all_items(root)
         r["ev1"] = events_bytes(root)
         r["snap1"] = snap(root)
@@ -637,7 +670,9 @@ class TestCA05(unittest.TestCase):
         bad = []
         for iid, (z, p, d) in sorted(r["items0"].items()):
             z1, p1, d1 = r["items1"][iid]
-            if (z1, os.path.relpath(p1, r["root"])) != (z, os.path.relpath(p, r["root"])):
+            # o mesmo lugar na árvore: mesma zona e mesmo caminho DENTRO da zona (a pasta da zona segue o mapa)
+            if (z1, os.path.relpath(p1, os.path.join(r["root"], ZONE_DIRS[z1]))) != \
+                    (z, os.path.relpath(p, os.path.join(r["root"], OLD_ZONE_DIRS[z]))):
                 bad.append("%s mudou de lugar: %s → %s" % (iid, p, p1))
             if _sem_status_kind_en(d1) != _sem_status_kind_en(d):
                 ks = sorted(k for k in set(d) | set(d1) if k != "status" and d.get(k) != d1.get(k))
