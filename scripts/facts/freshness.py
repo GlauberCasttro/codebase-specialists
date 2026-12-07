@@ -29,7 +29,7 @@ def stale_layers(target, layers):
     fdir = paths.facts_dir(target)
     probs = []
     for key, name in _layer_files(layers):
-        data = json5io.read(os.path.join(fdir, name + ".json5"), required=False)
+        data = json5io.read(paths.fact_file(target, name), required=False)
         if data is None:
             continue
         commit = data.get("repo_commit")

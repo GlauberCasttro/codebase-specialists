@@ -73,13 +73,13 @@ def ev_commit(sha, files=None):
 
 
 def store_blob(target, data):
-    """Copia bytes de evidência para <alvo>/.swarm/evidence/<sha256>.txt (atômico, idempotente).
+    """Copia bytes de evidência para <alvo>/.swarm/regeneracao/evidencias/<sha256>.txt (atômico, idempotente).
 
     Retorna o path relativo ao alvo.
     """
     digest = sha256_bytes(data)
-    rel = "%s/evidence/%s.txt" % (paths.SPECIALISTS_DIRNAME, digest)
-    full = os.path.join(target, rel)
+    full = paths.swarm_path(target, "evidence", "%s.txt" % digest)
+    rel = os.path.relpath(full, target).replace(os.sep, "/")
     if not os.path.exists(full):
         jsonio.write_bytes_atomic(full, data, target=target)
     return rel

@@ -8,8 +8,8 @@ Os conceitos abaixo aparecem em todas as etapas. Fontes: `references/ARCHITECTUR
 > O que é *fato* (abaixo) continua JSON5. O **estado de entidade** do harness (épicos, features, tasks, carimbos de
 > sessão) é JSON padrão desde a 0.11.0 — ver `docs/10-arvore-de-estado.md`.
 
-Tudo que a skill sabe sobre o repositório é um **fato**: um registro JSON5 em `.swarm/facts/<camada>.json5`,
-indexado em `.swarm/facts/index.json5`. Formato (ARCHITECTURE §4):
+Tudo que a skill sabe sobre o repositório é um **fato**: um registro JSON5 em `.swarm/projeto/fatos/<camada>.json5`,
+indexado em `.swarm/projeto/fatos/index.json5`. Formato (ARCHITECTURE §4):
 
 | Campo | O que é |
 |---|---|
@@ -23,7 +23,7 @@ indexado em `.swarm/facts/index.json5`. Formato (ARCHITECTURE §4):
 | `fingerprint` | sha256 dos arquivos de evidência, para detectar drift |
 | `data` | campos específicos da camada (ex.: `subject`, `value`, `test` numa regra de negócio) |
 
-Exemplo real (fixture py-billing, iteração 4 — `.swarm/facts/business_rules.json5`):
+Exemplo real (fixture py-billing, iteração 4 — `.swarm/projeto/fatos/business_rules.json5`):
 
 ```json5
 {
@@ -58,7 +58,7 @@ fato mecânico.
 ### `gap.<slug>` — lacuna citável
 
 Quando o dono não sabe responder uma pergunta da entrevista, `cs.py interview record --id <q> --answer-unknown`
-grava o fato `gap.<slug>` em `.swarm/facts/gaps.json5` com `data: {answer: "unknown", gap: true, question}`.
+grava o fato `gap.<slug>` em `.swarm/projeto/fatos/gaps.json5` com `data: {answer: "unknown", gap: true, question}`.
 Exemplo real (py-billing, iteração 4):
 
 ```json5
@@ -68,7 +68,7 @@ Exemplo real (py-billing, iteração 4):
 
 Uma lacuna **pode** ser citada num cartão em `lacunas` ou como motivo de cautela numa recusa ("não decida X sem
 perguntar: ninguém sabe"). **Nunca** vira conhecimento: `team card set` recusa `knows` que cita só `gap.*`, o
-`cs-mem` não indexa `gaps.json5` (`NOT_KNOWLEDGE = ("gaps",)` em `scripts/memory/mem.py`) e o gerador de sondas
+`cs-memoria` não indexa `gaps.json5` (`NOT_KNOWLEDGE = ("gaps",)` em `scripts/memory/mem.py`) e o gerador de sondas
 não cria sonda a partir de lacuna (`references/probes.md` §10).
 
 ## 2. Camadas do scan (L0–L10)
@@ -77,7 +77,7 @@ não cria sonda a partir de lacuna (`references/probes.md` §10).
 evidência de comandos executados, que são endereçados por conteúdo). Arquivos reais gerados numa execução
 (py-billing, iteração 4):
 
-| Camada | Arquivo em `.swarm/facts/` | Técnica (mecânica) |
+| Camada | Arquivo em `.swarm/projeto/fatos/` (L0 e L1: `.swarm/regeneracao/inventario.json5` e `grafo.json5`) | Técnica (mecânica) |
 |---|---|---|
 | L0 inventário | `inventory.json5` | `git ls-files`, linguagens, manifestos **e lockfiles**, LOC; marca `fixture`/`vendor`/`generated` (ignorados por todo consumidor) |
 | L1 grafo | `graph.json5` | imports por linguagem → grafo de arquivos; PageRank; comunidades |
@@ -91,7 +91,7 @@ evidência de comandos executados, que são endereçados por conteúdo). Arquivo
 | L9 domínio | `glossary.json5`, `business_rules.json5` | termos canônicos, sinônimos e variantes a nunca usar; limites, estados, transições, validações, com o teste que cobre |
 | L10 docs do projeto | `project_docs.json5` | README, `docs/**`, ADRs, CONTRIBUTING, CHANGELOG e **instruções de agente preexistentes** (CLAUDE.md, AGENTS.md, `.cursor/rules`, `.github/copilot-instructions.md`); doc velho vira fato `stale` com a divergência (ex.: `docs.stale.readme.md.14`) |
 
-Também em `facts/`: `interview.json5` (respostas da entrevista) e `gaps.json5` (lacunas). Saída real do
+Também em `.swarm/projeto/fatos/`: `interview.json5` (respostas da entrevista) e `gaps.json5` (lacunas). Saída real do
 `cs.py scan` na py-billing (iteração 4): 41 arquivos, 3 de fixture ignorados, **201 fatos**; L7 com
 `declared=2, failed=0, unavailable=1, verified=2`.
 
@@ -104,12 +104,12 @@ em todo prompt de subagente é `clausula_anti_injecao` em `references/prompts.js
 
 > Território limita **escrita**, não conhecimento.
 
-- **Território** = globs onde o agente pode escrever (`territory` em `team.json5`). Entre agentes que escrevem,
+- **Território** = globs onde o agente pode escrever (`territory` em `.swarm/projeto/time.json5`). Entre agentes que escrevem,
   os territórios são **disjuntos**, conferidos por expansão real dos arquivos do repo (regra 3 do
   `team-schema.md`); todo arquivo de produto tem exatamente um dono (gate G1).
 - **Leitura** = `reads` (contexto) + o que chega por camada (núcleo S0, regras por caminho S2) + busca
-  (`cs-mem search`, S5).
-- Agentes `gate` (ex.: `reviewer`, `security`) não escrevem: `tools` sem `Edit`/`Write` e veredito só de
+  (`cs-memoria buscar`, S5).
+- Agentes `gate` (ex.: `revisor`, `security`) não escrevem: `tools` sem `Edit`/`Write` e veredito só de
   `PASS|FAIL|NEEDS_SPECIALIST` (enum único, `machines.json5` → `verdict_enum`).
 - Invariante cujo `scope` toca N territórios vai para os N donos (lição de engenharia em ARCHITECTURE §8: "invariante
   entregue a um dono só"). Gates recebem todos os invariantes e o histórico de correções.
@@ -127,7 +127,7 @@ o repositório), os agentes ficam perto ou abaixo do baseline sem cartão. Na it
 agentes ficaram abaixo do baseline e 7 alucinaram nesse modo (`references/probes.md` §10). Por isso:
 
 - o placar que decide o G4 é o do **exame guiado** (com o repositório copiado);
-- o modo fechado sai à parte em `probes/report.json5 → closed_mode` como **sinal**: alucinação ali indica
+- o modo fechado sai à parte em `.swarm/regeneracao/sondas/report.json5 → closed_mode` como **sinal**: alucinação ali indica
   regra de "checar antes de afirmar" faltando no cartão.
 
 Seções de um cartão emitido (exemplo real, `dev-ledger` da py-billing, iteração 4): missão, Território (escreve
@@ -143,22 +143,22 @@ mede cada camada e **falha** se estourar (`cs.py emit budget`).
 | Camada | Leva | Quando entra | Claude Code | Cursor | Copilot | Codex | Orçamento |
 |---|---|---|---|---|---|---|---|
 | S0 núcleo | comandos verificados, invariantes globais, mapa de agentes | sempre | bloco gerenciado em `CLAUDE.md` | `.cursor/rules/cs-core.mdc` (`alwaysApply`) | bloco em `.github/copilot-instructions.md` | bloco em `AGENTS.md` raiz | ≤40 linhas |
-| kernel do orquestrador | protocolo do agente principal | sempre | `.claude/orchestrator.md` (injetado pelo hook `SessionStart`) | `.cursor/rules/cs-orchestrator.mdc` | mesmo bloco do S0 | mesmo bloco do S0 | ≤80 |
+| kernel do orquestrador | protocolo do agente principal | sempre | `.claude/orquestrador.md` (injetado pelo hook `SessionStart`) | `.cursor/rules/cs-orquestrador.mdc` | mesmo bloco do S0 | mesmo bloco do S0 | ≤80 |
 | S1 cartão | missão, território, recusas, feito-quando, top termos/regras | quando o agente é invocado | `.claude/agents/<n>.md` | `.cursor/agents/<n>.md` | `.github/agents/<n>.agent.md` | `.codex/agents/<n>.toml` | ≤80 |
-| S2 por caminho | termos, regras, armadilhas de um diretório | ao ler/editar arquivo do caminho | `.claude/rules/cs-<n>.md` (`paths:`) | `.cursor/rules/cs-<n>.mdc` (`globs`) | `.github/instructions/cs-<n>.instructions.md` (`applyTo`) | `<dir>/AGENTS.md` aninhado ou `.swarm/territories/<n>.json5` | ≤60 por arquivo |
-| S3 por fase da task | checklist implementar/verificar/revisar + lições + top-k da memória | no `SubagentStart` (Claude Code) ou `cs-state brief` | hook injeta `additionalContext` | `cs-state brief` | `cs-state brief` | `cs-state brief` | ≤10.000 caracteres |
-| S4 playbooks | receitas longas | quando o agente precisa | `.claude/skills/<n>-playbooks/SKILL.md` | `.swarm/playbooks/<n>.json5` | idem | idem | sem limite (fora do contexto até ser lido) |
-| S5 memória | o resto dos fatos e tudo o que foi aprendido | por consulta | `.swarm/bin/cs-mem search` | idem | idem | idem | top-k |
+| S2 por caminho | termos, regras, armadilhas de um diretório | ao ler/editar arquivo do caminho | `.claude/rules/cs-<n>.md` (`paths:`) | `.cursor/rules/cs-<n>.mdc` (`globs`) | `.github/instructions/cs-<n>.instructions.md` (`applyTo`) | `<dir>/AGENTS.md` aninhado ou `.swarm/projeto/contexto/territorios/<n>.json5` | ≤60 por arquivo |
+| S3 por fase da task | checklist implementar/verificar/revisar + lições + top-k da memória | no `SubagentStart` (Claude Code) ou `cs-estado instruir` | hook injeta `additionalContext` | `cs-estado instruir` | `cs-estado instruir` | `cs-estado instruir` | ≤10.000 caracteres |
+| S4 playbooks | receitas longas | quando o agente precisa | `.claude/skills/seguir-roteiros-do-<n>/SKILL.md` | `.swarm/regeneracao/roteiros/<n>.json5` | idem | idem | sem limite (fora do contexto até ser lido) |
+| S5 memória | o resto dos fatos e tudo o que foi aprendido | por consulta | `.swarm/motor/comandos/cs-memoria buscar` | idem | idem | idem | top-k |
 
-Comandos emitidos para o Claude Code (como skills com `disable-model-invocation: true`): `/save-session`,
-`/load-session`, `/correct`, `/feature-autonoma`, `/plan-sprint`. Orçamento: sessão ≤15 linhas,
+Comandos emitidos para o Claude Code (como skills com `disable-model-invocation: true`): `/salvar-sessao`,
+`/carregar-sessao`, `/registrar-licao`, `/iniciar-feature-autonoma`, `/planejar-sprint`. Orçamento: sessão ≤15 linhas,
 comandos ≤25 (`scripts/emit/budget.py`). Saída real do `cs.py emit budget` (py-billing, iteração 4):
 
 ```text
-CMD      máx  10 /  25 linhas (.claude/skills/feature-autonoma/SKILL.md)
-ORCH     máx  60 /  80 linhas (.claude/orchestrator.md)
+CMD      máx  10 /  25 linhas (.claude/skills/iniciar-feature-autonoma/SKILL.md)
+ORCH     máx  60 /  80 linhas (.claude/orquestrador.md)
 S0       máx  29 /  40 linhas (.cursor/rules/cs-core.mdc)
-S1       máx  77 /  80 linhas (.claude/agents/reviewer.md)
+S1       máx  77 /  80 linhas (.claude/agents/revisor.md)
 S2       máx  56 /  60 linhas (.claude/rules/cs-qa.md)
 orçamento por camada: ok
 ```
@@ -167,7 +167,7 @@ orçamento por camada: ok
 
 Detalhe em `references/probes.md` e em [fases/05-validate.md](fases/05-validate.md). O essencial:
 
-- O banco (`.swarm/probes/bank.json5`) nasce **dos fatos, por script** — nunca de LLM. Por agente:
+- O banco (`.swarm/regeneracao/sondas/bank.json5`) nasce **dos fatos, por script** — nunca de LLM. Por agente:
   **20 sondas**, 12 do território e 8 de outros territórios, ≥2 negativas no território.
 - Tipos: `location`, `existence`, `command`, `prohibition`, `dependency`, `history`, `why`, `term`,
   `business_rule`.
@@ -179,17 +179,17 @@ Detalhe em `references/probes.md` e em [fases/05-validate.md](fases/05-validate.
 
 ## 7. Gates G1–G16
 
-`cs.py verify` roda os 16 gates e grava `.swarm/acceptance.json5` com `{gates[], decision, at, commit,
+`cs.py verify` roda os 16 gates e grava `.swarm/projeto/aprovacoes/acceptance.json5` com `{gates[], decision, at, commit,
 enforcement, inputs, non_specialist}`. Gate que não dá para medir neste alvo sai `passed: false` com
 `evidence: "não medido: …"` — nunca é omitido.
 
 | Gate | Medida | Limiar | O que o `verify` executa |
 |---|---|---|---|
 | G1 cobertura | todo arquivo de produto tem 1 dono de escrita; escritores disjuntos | 100% / 0 sobreposição | `cs.py team validate --stage final` (regra 3) |
-| G2 existência | todo path/símbolo/comando citado em `team.json5` existe/roda | Existence Ratio = 1,0 (e ≥1 citação) | `cs.py probes existence` |
+| G2 existência | todo path/símbolo/comando citado em `.swarm/projeto/time.json5` existe/roda | Existence Ratio = 1,0 (e ≥1 citação) | `cs.py probes existence` |
 | G3 anti-template | similaridade de cada cartão com o cartão do mesmo papel do repo de controle | ≤ 0,35 | `cs.py probes antitemplate --control <T>` (default: `evals/reference/generic-cards` da skill) |
 | G4 maestria | território, cross, alucinação, delta sobre baseline — por agente | território ≥0,85; cross ≥0,70; 0 alucinação; delta > 0 | `cs.py probes check --all --final` + regra de GO (abaixo) |
-| G5 operação | ≥1 comando de teste `verified` ou ausência/declaração explícita | — | leitura de `facts/operations.json5` (`unavailable` por ferramenta ausente conta como declaração explícita) |
+| G5 operação | ≥1 comando de teste `verified` ou ausência/declaração explícita | — | leitura de `.swarm/projeto/fatos/operations.json5` (`unavailable` por ferramenta ausente conta como declaração explícita) |
 | G6 harness | validador do estado verde; guards bloqueiam sondas negativas | 100% | `cs.py harness selftest` |
 | G7 plataformas | artefatos de cada plataforma escolhida passam no validador de formato | 100% | `cs.py emit validate` |
 | G8 memória | busca devolve a entrada certa para sondas TERMO/REGRA | recall@5 ≥ 0,9 e p95 < 200 ms | `cs.py probes memory-recall` |
@@ -207,11 +207,11 @@ que é instalado no alvo) e são medidos pelas suítes de teste **da skill**, n�
 (docstring de `scripts/verify/gates.py`). Eles dizem "o motor faz isso", não "este time fez isso".
 
 `verify` também grava `enforcement: {<plataforma>: hook|instructions}`: `hook` só para `claude-code` quando
-`.claude/settings.json` contém `cs-guard.sh` e o wrapper `.claude/hooks/cs-guard.sh` existe; todas as outras
+`.claude/settings.json` contém `cs-guarda.sh` e o wrapper `.claude/hooks/cs-guarda.sh` existe; todas as outras
 plataformas saem `instructions`. Ver [02-harness.md](02-harness.md).
 
-O acceptance fica **velho** se `team.json5`, `probes/bank.json5`, `emit/manifest.json5`, `facts/index.json5` ou
-`harness/MANIFEST.json5` mudarem depois do verify (campo `inputs`); `cs.py verify --recorded` e o approve
+O acceptance fica **velho** se `.swarm/projeto/time.json5`, `.swarm/regeneracao/sondas/bank.json5`, `.swarm/regeneracao/manifesto-emit.json5`, `.swarm/projeto/fatos/index.json5` ou
+`.swarm/motor/harness/MANIFEST.json5` mudarem depois do verify (campo `inputs`); `cs.py verify --recorded` e o approve
 recusam acceptance velho.
 
 ## 8. Regra de GO
@@ -220,7 +220,7 @@ recusam acceptance velho.
 > aceito com `--allow-non-specialist` ou não — faz o `verify` decidir **NO-GO**, sempre, em qualquer alvo.
 
 (ARCHITECTURE §9, premissa PR-28.) No código (`scripts/verify/gates.py → verify`): os agentes de
-`probes/report.json5` com `status != "especialista"` tornam o G4 vermelho com a evidência `regra_go: …` e a
+`.swarm/regeneracao/sondas/report.json5` com `status != "especialista"` tornam o G4 vermelho com a evidência `regra_go: …` e a
 decisão é `NO-GO`. Registrar um agente como `nao-especialista` (`cs.py probes check <agente>
 --allow-non-specialist --reason "…"`) serve para **fechar a etapa com honestidade**, não para chegar a GO.
 

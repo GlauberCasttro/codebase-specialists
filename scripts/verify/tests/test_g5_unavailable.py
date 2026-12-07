@@ -24,7 +24,7 @@ class G5Unavailable(unittest.TestCase):
         json5io.dump({"facts": [{"id": "ops.test.make-test", "claim": "make test", "data": d,
                                  "evidence": [{"file": "Makefile", "line": 1}]}],
                       "commands": [dict(d, cmd="make test")]},
-                     os.path.join(self.root, STATE_DIR, "facts", "operations.json5"), "teste")
+                     os.path.join(self.root, STATE_DIR, "projeto", "fatos", "operations.json5"), "teste")
 
     def test_unavailable_counts_as_declaration(self):
         self.write_ops("unavailable", "go")

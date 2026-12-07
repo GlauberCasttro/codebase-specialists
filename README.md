@@ -7,7 +7,7 @@ com território, sonda de maestria, harness com estado, gates, guards e memória
 GitHub Copilot e Codex). O que a skill faz e como usá-la num alvo: [`SKILL.md`](SKILL.md),
 [`MODO-DE-USO.md`](MODO-DE-USO.md) e [`docs/`](docs/README.md).
 
-Versão: **0.18.0** (ver [`VERSION`](VERSION)).
+Versão: **0.19.0** (ver [`VERSION`](VERSION)).
 
 **Projeto ≠ pacote.** O projeto tem tudo do desenvolvimento (testes, fixtures de avaliação, campanhas, harness de
 desenvolvimento). O **pacote** — só o que roda — é gerado por `bash .claude/tools/package.sh` em `dist/`
@@ -29,12 +29,14 @@ desenvolvimento). O **pacote** — só o que roda — é gerado por `bash .claud
 
 ## Como desenvolver
 
-Abra o Claude Code **na raiz do projeto** (`cd <projeto> && claude`) e rode `/load-session`. O hook SessionStart
+Abra o Claude Code **na raiz do projeto** (`cd <projeto> && claude`) e rode `/carregar-sessao`. O hook SessionStart
 injeta a âncora (`.claude/tools/carimbo.sh --brief`); as regras estão em [`.claude/CLAUDE.md`](.claude/CLAUDE.md).
-Toda mudança no produto passa pelo fluxo de frente: `/new-front` (campanha em `campanhas/<frente>/`, oráculo
-separado, aprovação humana pelo script gerado em `local/`) → cópia de trabalho → `portao.sh` (suítes nos 2
-Pythons, oráculos, nenhum `def` removido) → `portar.sh` → `conferir-commit.sh` → commit → `/close-front`. Ao
-fechar uma versão: `/package`; atualizar a skill instalada: `/install`. Para salvar: `/save-session`.
+Toda mudança no produto passa pelo fluxo de feature: `/criar-feature` (campanha em `campanhas/<feature>/`, oráculo
+separado, aprovação humana pelo script gerado em `local/`) → `/tech-lead` (cópia de trabalho, executor, revisão
+isolada com `/revisor`, régua com `/e2e-loop`) → `portao.sh` (suítes nos 2 Pythons, oráculos, nenhum `def`
+removido) → `portar.sh` → `conferir-commit.sh` → `/fechar-feature` (gate, campanha fechada, commit só da
+feature). Ao fechar uma versão: `/package`; atualizar a skill instalada: `/install`. Para salvar: `/salvar-sessao`.
+O método de refinamento medido da campanha é `/auto-correcao`; subagente auxiliar: `/rh`.
 
 ## Instalar a skill a partir do projeto
 
@@ -43,8 +45,8 @@ Code aberto na raiz do projeto, rode `/install` (`.claude/tools/instalar.sh`): i
 valida o pacote (só troca o pacote anterior se a validação passar) e liga `~/.claude/skills/codebase-specialists` →
 `dist/codebase-specialists`; o que houver lá antes vai para `~/.claude/skills-backup-<data>/` (nunca é apagado).
 `--dry-run` mostra o plano; `--check` diz se está em dia. O SessionStart avisa quando o pacote instalado ficou
-desatualizado (commit de produto depois do pacote) e sugere `/install`; o `/close-front` manda rodar `/install`
-depois do commit da frente.
+desatualizado (commit de produto depois do pacote) e sugere `/install`; o `/fechar-feature` manda rodar `/install`
+depois do commit da feature.
 
 ## Primeira vez numa máquina nova
 
@@ -56,7 +58,7 @@ Você não digita comando de terminal: pede ao Claude, e as skills do projeto fa
 3. Abrir: abra o Claude Code na pasta do projeto clonado (os hooks e as regras do harness só valem ali).
 4. Rode `/install`: instala as travas do git (guard de privacidade no commit), gera e valida o pacote e liga a skill
    instalada ao pacote, com backup do que houver lá.
-5. Rode `/load-session`: o Claude mostra onde o desenvolvimento parou e a próxima ação.
+5. Rode `/carregar-sessao`: o Claude mostra onde o desenvolvimento parou e a próxima ação.
 6. Senha das aprovações humanas (motor de campanhas): é sua e só sua. Quando uma aprovação pedir, defina-a no
    **seu terminal** (nunca pelo agente, nunca no chat) com `python3 .claude/tools/ac/ac.py frase definir` — grava só salts e verificador em `~/.claude/auto-correcao/frase.json`; o hook de aprovação impede o agente de aprovar por você.
 7. Privacidade: peça ao Claude para criar `local/termos-privados.txt` (um termo por linha; `re:` para regex) e, se

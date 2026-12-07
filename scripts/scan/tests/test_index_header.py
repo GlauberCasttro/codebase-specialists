@@ -18,7 +18,7 @@ FILES = {"src/app/main.py": "from src.app.util import f\n\n\ndef g():\n    retur
 
 
 def idx(root):
-    p = os.path.join(root, STATE_DIR, "facts", "index.json5")
+    p = os.path.join(root, STATE_DIR, "projeto", "fatos", "index.json5")
     with open(p, "rb") as fh:
         raw = fh.read()
     return hashlib.sha256(raw).hexdigest(), raw.decode("utf-8").splitlines()[0], json5io.load(p)

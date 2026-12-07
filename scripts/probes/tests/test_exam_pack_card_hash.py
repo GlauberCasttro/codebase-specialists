@@ -59,7 +59,7 @@ class PackBoundToCard(unittest.TestCase):
 
     def test_isolated_pack_manifest_has_card_hash(self):
         self.exams("ph2")
-        out = os.path.join(self.root, ".swarm", "tmp", "exam", A)
+        out = os.path.join(self.root, ".swarm", "trabalho", "temporario", "exam", A)
         code, o, e = cs(self.root, "probes", "exam-pack", A, "--out", out)
         self.assertEqual(code, 0, o + e)
         from probes.final import card_shas

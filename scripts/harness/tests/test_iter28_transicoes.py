@@ -54,14 +54,14 @@ GUARD_MARKERS = {
     "feature_has_sprint": "sem sprint: toda feature executa",
     "sprint_in_state": "da feature %s não está em execução",
     "feature_dor": "P = feature_dor(",
-    "task_not_closed": "está fechada: cs-state reopen",
+    "task_not_closed": "está fechada: cs-estado reabrir",
     "task_planned_first": "está no backlog: planeje antes",
     "task_not_started_in_m2": "já iniciada (M2 %s)",
     "task_dor": "P = task_dor(",
     "dag_collision": "auto.dag_collision",
     "not_already_closed": "já está fechado (archive/)",
     "no_open_sprints_under_epic": "tem sprints abertas",
-    "return_needs_reason": "--return exige --reason",
+    "return_needs_reason": "--devolver exige --motivo",
     "no_open_items_under_sprint": "sprint %s tem itens abertos:",
     "no_open_items_under_feature": "feature %s tem itens abertos",
     "acceptance_green": "teste de aceite vermelho",
@@ -71,7 +71,7 @@ GUARD_MARKERS = {
     "chore_verify_green": "verify-cmd vermelho agora",
     "feature_in_state": "nada a estacionar",
     "no_task_in_progress": "tem tasks em andamento (feche, escale ou drope antes)",
-    "reason_required": "drop exige --reason",
+    "reason_required": "drop exige --motivo",
     "sprint_never_started": "já foi iniciada: feche com",
     "no_open_items_under_sprint_drop": "tem itens abertos — descarte",
     "no_task_in_progress_drop": "D-0-12",
@@ -85,7 +85,7 @@ GUARD_MARKERS = {
     "epic_in_state_for_running_sprint": "épico %s não está em execução",
     "feature_goes_in_sprint": "feature só vai dentro de sprint",
     "no_task_in_progress_move": "tem tasks em andamento:",
-    "standalone_only_task": "--standalone só vale para task",
+    "standalone_only_task": "--avulsa só vale para task",
     "sprint_in_state_for_running_feature": "sprint %s não está em execução\"",
     "story_goes_in_feature": "story só vai dentro de feature",
     "task_goes_in_feature_sprint_or_story": "task vai dentro de feature, sprint ou story",
@@ -530,7 +530,7 @@ class Sonda(unittest.TestCase):
             r = clone(src)
             before = snap(r)
             code, out, err = cs(r, "close", ids["x"], "--summary", SUMMARY, "--return")
-            if code != 1 or "--return exige --reason" not in out + err or snap(r) != before:
+            if code != 1 or "--devolver exige --motivo" not in out + err or snap(r) != before:
                 P.append("close x %s --return sem --reason: RC %d, %s" % (level, code, (out + err).strip()[:120]))
         self.assertEqual(P, [], "\n".join(P))
 
@@ -553,7 +553,7 @@ class Sonda(unittest.TestCase):
             r = clone(src)
             before = snap(r)
             code, out, err = cs(r, "move", ids["x"], "--standalone")
-            self.assertEqual((code, snap(r) == before, "--standalone só vale para task" in out + err),
+            self.assertEqual((code, snap(r) == before, "--avulsa só vale para task" in out + err),
                              (1, True, True), "%s: %s" % (level, out + err))
 
 

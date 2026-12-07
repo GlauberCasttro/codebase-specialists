@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(HERE)), "team", "tests"))
 import synth  # noqa: E402
 
+from cslib import paths  # noqa: E402
 from team._shared_tmp.common import read_json, write_json  # noqa: E402
 from team.derive import derive  # noqa: E402
 from probes.exam import Checker, cites  # noqa: E402
@@ -17,10 +18,10 @@ from probes.generate import generate  # noqa: E402
 class Base(unittest.TestCase):
     def setUp(self):
         self.root = synth.make_repo(extra_files={"src/orders/orders_repo.py": "class Orders:\n    pass\n"})
-        fd = os.path.join(self.root, ".swarm", "facts")
-        g = read_json(os.path.join(fd, "graph.json5"))
+        fd = os.path.join(self.root, ".swarm", "projeto", "fatos")
+        g = read_json(paths.fact_file(self.root, "graph"))
         g["symbols"].append({"name": "Orders", "kind": "class", "path": "src/orders/orders_repo.py", "line": 1})
-        write_json(self.root, os.path.join(fd, "graph.json5"), g)
+        write_json(self.root, paths.fact_file(self.root, "graph"), g)
         gl = read_json(os.path.join(fd, "glossary.json5"))
         # glossário do scan aponta o termo `Orders` para a linha de `class Order` (struct errado)
         gl["facts"].append(synth.fact("gl.orders", "glossary", "Orders é canônico", [{"file": "src/orders/order.py",

@@ -80,7 +80,7 @@ class Memoria(unittest.TestCase):
         fixture.rm(self.root)
 
     def events(self):
-        recs, errs, _ = hcore.read_chain(os.path.join(self.root, ".swarm", "events.jsonl"))
+        recs, errs, _ = hcore.read_chain(hcore.zpath(self.root, "events.jsonl"))
         self.assertEqual(errs, [])
         return [r for r in recs if r.get("type") != "init"]
 
@@ -119,7 +119,7 @@ class Memoria(unittest.TestCase):
     def test_arquivo_gravado_e_o_mesmo_de_antes(self):
         """o arquivo é a projeção en do item; a forma pt de hoje (item_to_pt) leva ao MESMO texto."""
         for iid, it in tree_of(hcore.load_board(self.root)).items():
-            with open(os.path.join(tree.tree_root(self.root), it["path"]), encoding="utf-8") as f:
+            with open(hcore.zpath(self.root, it["path"]), encoding="utf-8") as f:
                 txt = f.read()
             disk = json.loads(txt)
             status = disk.pop("status", None)
@@ -177,7 +177,7 @@ class Memoria(unittest.TestCase):
 
     def test_item_status_normaliza_kind_epico_do_disco(self):
         it = item(self.root, self.epc)
-        p = os.path.join(tree.tree_root(self.root), it["path"])
+        p = hcore.zpath(self.root, it["path"])
         with open(p, encoding="utf-8") as f:
             txt = f.read()
         with open(p, "w", encoding="utf-8") as f:

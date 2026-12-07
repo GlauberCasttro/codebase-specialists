@@ -1,10 +1,10 @@
 """Entrevista de lacunas (scan.6): perguntas do orquestrador, respostas literais do dono.
 
-Log append-only: <alvo>/.swarm/interview.jsonl (compartilhado com `cs.py stage check --answer`,
+Log append-only: <alvo>/.swarm/regeneracao/entrevista.jsonl (compartilhado com `cs.py stage check --answer`,
 cujos registros sem `type` são ignorados aqui):
   {type: "question", id, question, context, scope[], ts}
   {type: "answer", id, answer, unknown: bool, by, ts}
-Fatos: <alvo>/.swarm/facts/interview.json5 (camada `interview`, ids `interview.<id>`), um por
+Fatos: <alvo>/.swarm/projeto/fatos/interview.json5 (camada `interview`, ids `interview.<id>`), um por
 pergunta com resposta conhecida (a última resposta vale). `unknown` não vira fato: é lacuna declarada.
 Lote: no máximo 8 perguntas pendentes ao mesmo tempo.
 """
@@ -12,14 +12,15 @@ Lote: no máximo 8 perguntas pendentes ao mesmo tempo.
 import os
 import re
 
-from cslib import CsError, evidence
+from cslib import CsError, evidence, zonas
+from cslib.paths import STATE_DIR
 from facts import store
 
 LAYER = "interview"
 PREFIX = "interview."
 BATCH_MAX = 8
 QID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-LOG_REL = ".swarm/interview.jsonl"
+LOG_REL = STATE_DIR + "/" + zonas.pasta("interview.jsonl")  # evidência gravada: caminho pelo mapa de zonas
 
 
 def log_path(target):

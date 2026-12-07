@@ -59,7 +59,7 @@ este repo"). Os evals 4–6 (autônomo, escalada, bugfix) **não aparecem** nos 
   `.cursor/…`, `.github/…`, `AGENTS.md`/`CLAUDE.md` raiz e aninhados) e, se existir, de `.swarm/`. Em
   arquivo que já existia na fixture conta só o texto **adicionado**. É a família que se compara com a baseline.
   Asserções: TERR, BC, INV, TERM, RULE, STACK, FIX, NEG, HIST, HUMAN, TESTCMD, STALE (13 no modo setup).
-- **[S] estrutura — artefatos da skill.** G1–G16 e FMT (`team.json5`, fatos, sondas, harness, cenários
+- **[S] estrutura — artefatos da skill.** G1–G16 e FMT (`.swarm/projeto/time.json5`, fatos, sondas, harness, cenários
   `evals/harness_scenarios.json`). Reportada à parte; **não** compare com a baseline por ela (a baseline não tem
   esses artefatos).
 
@@ -158,11 +158,11 @@ De `evals/README.md` e das rodadas:
 - INV casa palavra-chave: paráfrase correta sem o termo reprova.
 - O cosseno do G3 é léxico; o limiar 0,35 foi calibrado com os cartões genéricos de referência
   (`evals/reference/generic-cards/`) e deve ser recalibrado com repositório de controle.
-- Latência do G8 usa o `ms` informado pelo `cs-mem`, sem o tempo de subir o processo.
+- Latência do G8 usa o `ms` informado pelo `cs-memoria`, sem o tempo de subir o processo.
 - Os cenários G8–G16 dependem dos nomes de subcomando do harness; quando a CLI diverge, a evidência mostra o
   comando e a saída — ajusta-se `harness_scenarios.json`, não o corretor. `G16.fresh-subagent-disk-only` só passa
   num alvo em que a execução chegou a `validate` fechado.
-- `cs-state`, `cs-route` e `cs-mem stats` não têm saída JSON: os cenários casam texto.
-- G14 não cobre "gate ≥ tier do autor" por cenário (o `cs-route recommend` não expõe o tier do autor).
+- `cs-estado`, `cs-rota` e `cs-memoria estatisticas` não têm saída JSON: os cenários casam texto.
+- G14 não cobre "gate ≥ tier do autor" por cenário (o `cs-rota recomendar` não expõe o tier do autor).
 - Mudança no corretor numa campanha só com justificativa e evidência (`PROXIMA-RODADA.md`: `ac.py oracle change
   --why --evidence`, da skill `auto-correcao`).

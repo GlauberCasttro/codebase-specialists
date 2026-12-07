@@ -23,7 +23,7 @@ SYN = {
     "packages/shared/src/sku.ts": "export const sku = (s: string) => s.trim();\n",
     "packages/api/src/server.ts": "import { sku } from '../../shared/src/sku';\nexport const run = () => sku(' a ');\n",
     "apps/web/src/main.ts": "import { sku } from '../../../packages/shared/src/sku';\nexport const m = sku('x');\n",
-    ".claude/hooks/cs-guard.sh": "#!/bin/sh\nexec python3 \"$CLAUDE_PROJECT_DIR/.swarm/harness/guard.py\"\n",
+    ".claude/hooks/cs-guard.sh": "#!/bin/sh\nexec python3 \"$CLAUDE_PROJECT_DIR/.swarm/motor/harness/guard.py\"\n",
     ".claude/hooks/helper.py": "import os\n\n\ndef f():\n    return os.getcwd()\n",
     ".cursor/hooks/cs-guard.sh": "#!/bin/sh\necho ok\n",
     ".codex/hooks/x.py": "def g():\n    return 1\n",

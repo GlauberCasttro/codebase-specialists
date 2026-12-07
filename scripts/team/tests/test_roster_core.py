@@ -62,7 +62,7 @@ class CardSetTest(Base):
                            "s5_memoria": [{"kind": "term", "text": "Bill é variante proibida de Invoice",
                                            "facts": ["gl.invoice"]}]},
                "facts_used": ["gl.invoice"], "lacunas": ["x"], "injection_attempts": []}
-        rel = self.put(".swarm/cards/dev-billing.draft.json5", out)
+        rel = self.put(".swarm/regeneracao/cartoes/dev-billing.draft.json5", out)
         code, o, e = cs(self.root, "team", "card", "set", "dev-billing", "--file", rel)  # cwd ≠ alvo
         self.assertEqual(code, 0, e)
         ag = team_of(self.root)["dev-billing"]
@@ -71,7 +71,7 @@ class CardSetTest(Base):
         self.assertEqual(ag["camadas"]["s5_memoria"][0]["kind"], "term")
         self.assertNotIn("camadas", ag["card"])
         # alias --from (o nome que os prompts usam) e formato só-cartão continuam aceitos
-        rel2 = self.put(".swarm/cards/dev-orders.json5", card("dev-orders"))
+        rel2 = self.put(".swarm/regeneracao/cartoes/dev-orders.json5", card("dev-orders"))
         self.assertEqual(cs(self.root, "team", "card", "set", "dev-orders", "--from", rel2)[0], 0)
         # camada com fato inexistente é recusada
         out["camadas"]["s0_core"][0]["facts"] = ["nao.existe"]
@@ -133,7 +133,7 @@ class RosterTest(Base):
         self.assertNotIn("src/tiny/**", a["dev-catalog"]["territory"])
         self.assert_invalidated()
         self.assertNotEqual(cs(self.root, "team", "roster", "move", "nada/**", "--to", "dev-billing")[0], 0)
-        self.assertNotEqual(cs(self.root, "team", "roster", "move", "src/tiny/**", "--to", "reviewer")[0], 0)
+        self.assertNotEqual(cs(self.root, "team", "roster", "move", "src/tiny/**", "--to", "revisor")[0], 0)
 
     def test_rename(self):
         self.approve()

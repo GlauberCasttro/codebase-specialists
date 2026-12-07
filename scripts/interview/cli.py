@@ -9,7 +9,7 @@
 import argparse
 import sys
 
-from cslib import json5io
+from cslib import json5io, zonas
 
 
 def h_ask(args):
@@ -24,9 +24,9 @@ def h_record(args):
     from interview import core
     rec = core.record(args.target, args.id, answer=args.answer, unknown=args.answer_unknown, by=args.by,
                       question=args.question, context=args.context, scope=args.scope)
-    sys.stdout.write("resposta de %s registrada%s → .swarm/interview.jsonl%s\n" % (
+    sys.stdout.write("resposta de %s registrada%s → .swarm/regeneracao/entrevista.jsonl%s\n" % (
         rec["id"], " (unknown: lacuna declarada)" if rec["unknown"] else "",
-        "" if rec["unknown"] else " e facts/interview.json5"))
+        "" if rec["unknown"] else " e " + zonas.rotulo("facts/interview.json5")))
     return 0
 
 
@@ -91,7 +91,7 @@ def register(subparsers):
     s.add_argument("--no-pending", action="store_true", help="check: falha se há pergunta sem resposta")
     s.add_argument("--json", action="store_true")
     s.set_defaults(func=h_status)
-    y = sub.add_parser("sync", help="regrava facts/interview.json5 e facts/gaps.json5 a partir do log")
+    y = sub.add_parser("sync", help="regrava .swarm/projeto/fatos/interview.json5 e .swarm/projeto/fatos/gaps.json5 a partir do log")
     y.set_defaults(func=h_sync)
     for sp in (a, r, s, y):
         sp.add_argument("--target", default=argparse.SUPPRESS, help=argparse.SUPPRESS)

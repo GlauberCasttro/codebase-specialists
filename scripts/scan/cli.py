@@ -1,4 +1,4 @@
-"""`cs.py scan` — roda camadas L0–L10 e grava <alvo>/.swarm/facts/<camada>.json5 + index.json5.
+"""`cs.py scan` — roda camadas L0–L10 e grava <alvo>/.swarm/projeto/fatos/<camada>.json5 + index.json5.
 
 Tudo é computado ANTES de qualquer escrita: se uma camada falha, nada é gravado (exceto blobs de
 evidência de comandos executados, que são endereçados por conteúdo e idempotentes).
@@ -82,7 +82,7 @@ def scan(target, layers, opts):
             produced.append((key, name, doc))
     fdir = paths.facts_dir(ctx.target)
     for key, name, doc in produced:
-        json5io.dump(doc, os.path.join(fdir, name + ".json5"), header_for(name, key), target=ctx.target)
+        json5io.dump(doc, paths.fact_file(ctx.target, name), header_for(name, key), target=ctx.target)
     index = rebuild_index(ctx.target)
     log.ledger(ctx.target, "scan", actor="cs.py scan",
                layers=layers, files={name: len(doc["facts"]) for _, name, doc in produced},
@@ -94,16 +94,16 @@ def rebuild_index(target):
     """index.json5 = {id: camada} de TODOS os facts/*.json5 presentes (ordem determinística)."""
     fdir = paths.facts_dir(target)
     index = {}
-    for fn in sorted(os.listdir(fdir)):
+    for fn, full in paths.fact_layer_files(target):
         if not fn.endswith(".json5") or fn == "index.json5":
             continue
-        data = json5io.read(os.path.join(fdir, fn))
+        data = json5io.read(full)
         for f in data.get("facts") or []:
             fid = f.get("id")
             if fid in index:
                 raise CsError("id de fato duplicado entre camadas: %s (%s e %s)" % (fid, index[fid],
                                                                                    data.get("layer")),
-                              "apague .swarm/facts/ e rode `cs.py scan` completo")
+                              "apague .swarm/projeto/fatos/ e rode `cs.py scan` completo")
             index[fid] = data.get("layer")
     json5io.dump(index, os.path.join(fdir, "index.json5"), paths.FACTS_INDEX_HEADER, target=target)
     return index
@@ -121,7 +121,7 @@ def check_outputs(target, layers):
     problems, ok = [], []
     for key in layers:
         for name in OUTPUT_FILES.get(key, [dict(LAYERS)[key]]):
-            p = os.path.join(fdir, name + ".json5")
+            p = paths.fact_file(target, name)
             data = json5io.read(p, required=False)
             if data is None:
                 problems.append("%s: %s.json5 ausente" % (key, name))
@@ -147,6 +147,10 @@ def check_outputs(target, layers):
     return 0
 
 
+def _rel_swarm(target, full):
+    return os.path.relpath(full, target).replace(os.sep, "/")
+
+
 def handler(args):
     layers = parse_layers(args.layers)
     if args.check:
@@ -165,14 +169,14 @@ def handler(args):
                                             for c, v in sorted(doc["ignored"].items())) or "nenhum")
         elif name == "operations":
             extra = " (%s)" % ", ".join("%s=%d" % kv for kv in sorted(doc["summary"].items()))
-        sys.stdout.write("%-3s %-15s %4d fatos → .swarm/facts/%s.json5%s\n" % (
-            key, name, len(doc["facts"]), name, extra))
-    sys.stdout.write("index: %d fatos → .swarm/facts/index.json5\n" % len(index))
+        sys.stdout.write("%-3s %-15s %4d fatos → %s%s\n" % (
+            key, name, len(doc["facts"]), _rel_swarm(args.target, paths.fact_file(args.target, name)), extra))
+    sys.stdout.write("index: %d fatos → %s\n" % (len(index), _rel_swarm(args.target, os.path.join(paths.facts_dir(args.target), "index.json5"))))
     return 0
 
 
 def register(subparsers):
-    p = subparsers.add_parser("scan", help="escaneia o alvo (L0–L10) → .swarm/facts/*.json5",
+    p = subparsers.add_parser("scan", help="escaneia o alvo (L0–L10) → .swarm/projeto/fatos/*.json5 (inventário e grafo em .swarm/regeneracao/)",
                               description=__doc__)
     p.add_argument("--layers", default=None,
                    help="camadas separadas por vírgula (default: todas). Ex.: L0,L1,L5")

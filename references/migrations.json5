@@ -14,15 +14,19 @@
 //                  dados/histórico (board, eventos, memória, ledgers append-only) vão intactos. from/to opcionais e
 //                  FIXOS: qualquer outra pasta é recusada (exit 2). .swarm/ já ocupada junto do legado → exit 3
 //   state-format   converte o estado de entidade `.json5` (chaves pt) em `.json` (chaves en, ordem de leitura) por UM
-//                  evento encadeado novo, chamando `cs-state migrate state-format` do motor; só anexa a events.jsonl,
+//                  evento encadeado novo, chamando `cs-estado migrar state-format` do motor; só anexa a events.jsonl,
 //                  idempotente, recusa se o estado não valida antes; sem parâmetros
+//   mover-para-zonas  leva o layout antigo da .swarm/ para as zonas (motor/ projeto/ trabalho/ regeneracao/) pelo mapa
+//                  `pastas` de scripts/harness/engine/nomes.json5 (fonte única): bytes conferidos por sha, mecanismo antigo
+//                  (bin/, harness/) removido e reinstalado pelo `harness`, caminhos nos dados do emit e no config.json5
+//                  migrados; idempotente; sem parâmetros
 //   state-tree     converte o board plano legado (.swarm/state/board.json5) na árvore de pastas
-//                  (backlog/ state/ archive/ + .swarm/events.jsonl) chamando `cs-state migrate state-tree` do motor;
+//                  (backlog/ state/ archive/ + .swarm/events.jsonl) chamando `cs-estado migrar state-tree` do motor;
 //                  idempotente, backup do board/events legados em .swarm/backups/; sem parâmetros
 // Nunca refeito num upgrade (salvo migração explícita): entrevista, roster aprovado, cartões aprovados,
 // memória de lições, board/eventos.
 {
- version: "0.18.0",
+ version: "0.19.0",
  migrations: [
   {
    to: "0.5.0",
@@ -168,6 +172,15 @@
    why: "hotfix do guard do harness gerado (campanha-iter30): o guard passa a recusar, para qualquer ator, as chaves de config do git que desligam os hooks ou reapontam o remoto (`core.hooksPath`, `remote.*.url`, `remote.*.pushurl`, sem caixa) por todas as portas (`git -c`, `git --config-env`, `GIT_CONFIG_COUNT/KEY_n/VALUE_n` por prefixo, `env`, `export`, `declare/typeset -x`, `set -a` ou atribuição seguida de `export`) e recusa sempre `GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_GLOBAL`, `GIT_CONFIG_SYSTEM` e `GIT_CONFIG`, com uma lista única de chaves; opções com valor de wrappers (`env -u NOME`, `nice -n`, `timeout -s`, `sudo -u`) não escondem mais o programa; comandos dentro de `if/then/do/!`, `{ ... }`, `coproc` e corpo de função passam a ser analisados; a escrita legítima num projeto cujo caminho passa por symlink (macOS `/var`, `/tmp`, pasta linkada) deixa de ser recusada como escrita fora do projeto, e a escrita para fora segue recusada. Não cobre chaves de config que executam comando (`core.fsmonitor`, `core.pager`, `alias.*`, `filter.*`), `include.path`, `url.*.insteadOf` nem `HOME=`/`XDG_CONFIG_HOME=` antes do git: ficam para a próxima versão. Reinstala o motor (o guard corrigido); `.swarm/events.jsonl` não é reescrito. Sem refazer entrevista, roster, cartões, memória nem board",
    actions: [
     {kind: "harness"}
+   ]
+  },
+  {
+   to: "0.19.0",
+   why: "nomes em português e pastas em zonas (campanha-iter31): os binários, subcomandos, flags, skills, atalhos do make e arquivos emitidos passam a ter nome em português (`cs-estado`, `cs-memoria`, `cs-sessao`, `cs-rota`, `cs-autonomo`, `cs-pre-commit`, `/salvar-sessao`, `.claude/orquestrador.md`) e a pasta gerada passa a ter cinco zonas: `.swarm/motor/` (harness, comandos, atalhos.mk), `.swarm/projeto/` (fatos, conhecimento, contexto, aprovações, time.json5, execucao.json5), `.swarm/trabalho/` (estado, backlog, arquivo, eventos.jsonl, memória, sessão, temporário, cópias), `.swarm/regeneracao/` (inventário, grafo, manifesto do emit, roteiros, sondas, painel, etapas) e `.swarm/fonte/`, mais `.swarm/LEIA-ME.md` e `.swarm/docs/brief-schema.json5`. O `mover-para-zonas` move os dados pelo mapa único `pastas` de `nomes.json5` (rename; sha conferido antes e depois), remove o mecanismo antigo (`bin/`, `harness/`), migra os caminhos nos dados do emit e as listas do `config.json5` (os caminhos antigos ficam: fail-closed) e troca `reviewer.*` por `revisor.*`; o `harness` reinstala o motor nas zonas e o `emit` reemite os artefatos com os nomes novos (o manifesto poda os antigos). O `Makefile` da raiz deixa de ser escrito por padrão (opt-in: `harness install --makefile`). Dados gravados não mudam de formato: chaves JSON, `status`, tipos e ids de zona (`backlog`, `state`, `archive`) e de guarda ficam como estavam; `eventos.jsonl` não é reescrito e a cadeia segue válida. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "mover-para-zonas"},
+    {kind: "harness"},
+    {kind: "emit"}
    ]
   }
  ]

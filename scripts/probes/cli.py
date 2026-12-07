@@ -30,7 +30,7 @@ def _generate(args):
     for name, m in sorted(bank["agents"].items()):
         print("%-22s território=%-2d cross=%-2d negativas=%d %s" % (
             name, m["territory"], m["cross"], m["negatives"], "; ".join(m["warnings"])))
-    print("gravado: .swarm/probes/bank.json5 (%d sondas) — NUNCA mostre a agentes examinados"
+    print("gravado: .swarm/regeneracao/sondas/bank.json5 (%d sondas) — NUNCA mostre a agentes examinados"
           % len(bank["probes"]))
     return 0
 
@@ -214,13 +214,13 @@ def register(subparsers):
             s.add_argument("agent")
         s.set_defaults(func=fn)
         return s
-    g = mk("generate", _generate, "gera probes/bank.json5 a partir dos fatos")
+    g = mk("generate", _generate, "gera .swarm/regeneracao/sondas/bank.json5 a partir dos fatos")
     g.add_argument("--seed", dest="seed_explicit", default=None, help="semente (default cs-probes-v1; rotação: <semente>-rN)")
     g.add_argument("--rotate", action="store_true", help="refino: troca só as sondas de --agent por sondas novas")
     g.add_argument("--agent", default=None)
     ep = mk("exam-pack", _pack, "pacote do exame SEM respostas (--out: cópia isolada do alvo sem .swarm/)",
             agent=True)
-    ep.add_argument("--out", default=None, help="<alvo>/.swarm/tmp/exam/<agente> ou diretório fora do alvo: "
+    ep.add_argument("--out", default=None, help="<alvo>/.swarm/trabalho/temporario/exam/<agente> ou diretório fora do alvo: "
                                             "<out>/repo/ (clone local com histórico, sem .swarm/) + "
                                             "<out>/questions.json5")
     c = mk("check", _check, "pontua respostas e decide G4 (<agente> ou --all [--final])")
@@ -236,7 +236,7 @@ def register(subparsers):
                    help="pontua o exame em MODO FECHADO (só cartão, sem repo): sinal em report.json5 closed_mode, fora do G4")
     c.add_argument("--examined", action="store_true",
                    help="com --all: check de validate.3 — todo agente examinado nas sondas atuais (reprovado vai ao refino)")
-    a = mk("anticola", _anticola, "resposta canônica literal em team.json5/cartões reprova")
+    a = mk("anticola", _anticola, "resposta canônica literal em .swarm/projeto/time.json5/cartões reprova")
     a.add_argument("--cards", action="append", default=[], help="arquivo/diretório de cartões emitidos")
     b = mk("baseline-filter", _baseline, "marca sondas acertadas pelo baseline sem cartão (<agente> | --check)")
     b.add_argument("agent", nargs="?", default=None)

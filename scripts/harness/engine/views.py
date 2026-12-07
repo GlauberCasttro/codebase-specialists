@@ -1,4 +1,4 @@
-"""views — `cs-state next` (≤10 linhas), `why <id>`, `board` (árvore com rollup), `status`."""
+"""views — `cs-estado proximo` (≤10 linhas), `why <id>`, `board` (árvore com rollup), `status`."""
 import hcore
 import engine
 from engine import latest_deleg
@@ -8,13 +8,16 @@ RUNNING_GUARDS = {"feature_dor", "feature_dod", "story_dor", "story_dod"}
 
 
 def _gate_for(ctx, author):
-    gs = sorted(g for g in hcore.gate_agents(ctx.team) if g != author) if ctx.team else []
+    eu = hcore.agente_atual(author, ctx.team)
+    gs = sorted(g for g in hcore.gate_agents(ctx.team) if hcore.agente_atual(g, ctx.team) != eu) if ctx.team else []
     return gs[0] if gs else "<gate>"
 
 
 def _specialist_for(ctx, author, asked, requests):
     """Gate citado nos achados do NEEDS_SPECIALIST; senão `security` se existir; senão outro gate."""
-    gates = sorted(g for g in (hcore.gate_agents(ctx.team) if ctx.team else set()) if g != author and g not in asked)
+    eu = hcore.agente_atual(author, ctx.team)     # `asked` vem normalizado (engine.open_specialist_requests)
+    gates = sorted(g for g in (hcore.gate_agents(ctx.team) if ctx.team else set())
+                   if hcore.agente_atual(g, ctx.team) != eu and hcore.agente_atual(g, ctx.team) not in asked)
     text = " ".join(str(r.get("findings") or "") for _, r in requests).lower()
     for g in gates:
         if g.lower() in text:
@@ -25,9 +28,9 @@ def _specialist_for(ctx, author, asked, requests):
 
 
 LANE_HINT = {
-    "consulta": "faixa CONSULTA (só leitura): cs-state ask <agente> \"<pergunta>\" [--paths <glob>] → Agent com o id ASK-n",
-    "avulsa": "faixa AVULSA: cs-state add task --quick --agent <a> --title ... --allowed-path <arq> --verify-cmd \"<cmd>\"",
-    "completo": "faixa COMPLETA: épico → feature → story READY → cs-state add task --story <US-n> ... --ready",
+    "consulta": "faixa CONSULTA (só leitura): cs-estado perguntar <agente> \"<pergunta>\" [--caminhos <glob>] → Agent com o id ASK-n",
+    "avulsa": "faixa AVULSA: cs-estado adicionar tarefa --rapida --agent <a> --titulo ... --caminho-permitido <arq> --verificacao \"<cmd>\"",
+    "completo": "faixa COMPLETA: épico → feature → story READY → cs-estado adicionar tarefa --historia <US-n> ... --pronto",
 }
 
 
@@ -39,9 +42,9 @@ def lane_line(ctx, klass):
 def env_exits(tid, tools=()):
     """Saídas de um verify que falhou por AMBIENTE (ferramenta/módulo ausente)."""
     miss = ", ".join(tools) or "ferramenta"
-    return ["reverificar (depois de instalar %s): cs-state reverify --task %s" % (miss, tid),
-            "exceção de ambiente (o HUMANO roda no terminal dele): cs-state waive-verify --task %s --reason '<por que>' "
-            "--by <humano> --evidence '<saída do verify com %s ausente>'" % (tid, miss)]
+    return ["reverificar (depois de instalar %s): cs-estado reverificar --tarefa %s" % (miss, tid),
+            "exceção de ambiente (o HUMANO roda no terminal dele): cs-estado dispensar-verificacao --tarefa %s --motivo '<por que>' "
+            "--por <humano> --evidencia '<saída do verify com %s ausente>'" % (tid, miss)]
 
 
 def _env_failure(ctx, t):
@@ -68,12 +71,12 @@ def exits_for(ctx, t, st):
 
 def human_exits(tid, abstained=False):
     """As três saídas de uma delegação que espera decisão humana (ESCALATED/ABSTAINED), com o comando pronto."""
-    first = ("retomar (corrija o brief com cs-state amend se preciso): cs-state retry --task %s --decision '<decisão do humano>'"
-             if abstained else "retomar: cs-state retry --task %s --decision '<decisão do humano>'") % tid
+    first = ("retomar (corrija o brief com cs-estado emendar se preciso): cs-estado repetir --tarefa %s --decisao '<decisão do humano>'"
+             if abstained else "retomar: cs-estado repetir --tarefa %s --decisao '<decisão do humano>'") % tid
     return [first,
-            "trocar de agente: cs-state reroute --task %s --agent <outro> --decision '<decisão do humano>' "
-            "[--allowed-path <glob>]" % tid,
-            "descartar: cs-state drop --task %s --reason '<por que descartar>'" % tid]
+            "trocar de agente: cs-estado redirecionar --tarefa %s --agent <outro> --decisao '<decisão do humano>' "
+            "[--caminho-permitido <glob>]" % tid,
+            "descartar: cs-estado descartar --tarefa %s --motivo '<por que descartar>'" % tid]
 
 
 def next_for(ctx, kind, ent):
@@ -91,36 +94,36 @@ def next_for(ctx, kind, ent):
         st = ent["state"]
         tid = t["id"]
         if st == "PLANNED":
-            return "cs-state ready --task %s" % tid
+            return "cs-estado preparar --tarefa %s" % tid
         if st == "BRIEFED":
             m = (ent.get("route_override") or {}).get("model") or (ent.get("route") or {}).get("model") or "<model>"
             return "Agent(subagent_type=%r, model=%r, description='%s: %s')" % (ent["agent"], m, ent["id"], t["title"][:40])
         if st == "DISPATCHED" and not ent.get("tool_use_id"):
-            return ("despacho FANTASMA (DISPATCHED sem tool_use_id: nenhum subagente foi lançado) → cs-state return --task %s "
-                    "--reason 'despacho fantasma' e depois cs-state retry --task %s --findings '...' (devolve a tentativa); "
+            return ("despacho FANTASMA (DISPATCHED sem tool_use_id: nenhum subagente foi lançado) → cs-estado devolver --tarefa %s "
+                    "--motivo 'despacho fantasma' e depois cs-estado repetir --tarefa %s --achados '...' (devolve a tentativa); "
                     "depois despache pela ferramenta Agent" % (tid, tid))
         if st == "DISPATCHED":
-            return "aguarde o retorno de %s (subagente %s); sem submission → cs-state return --task %s" % (ent["id"], ent["agent"], tid)
+            return "aguarde o retorno de %s (subagente %s); sem submission → cs-estado devolver --tarefa %s" % (ent["id"], ent["agent"], tid)
         if st == "RETURNED":
-            return "cs-state verify --task %s" % tid
+            return "cs-estado verificar --tarefa %s" % tid
         if st in ("VERIFIED", "REVIEWED"):
             if engine.tree_changed(ctx.root, t):
-                return ("árvore mudou desde o verify (accept recusaria) → cs-state reverify --task %s (reviews valem se os "
+                return ("árvore mudou desde o verify (accept recusaria) → cs-estado reverificar --tarefa %s (reviews valem se os "
                         "files_changed não mudaram)" % tid)
             probs = engine.GUARDS["reviews_satisfy_class"](ctx, "deleg", ent, {})
             wl = waiver_line(t)
             pre = "[%s] " % wl if wl else ""
             if not probs:
-                return pre + "cs-state accept --task %s" % tid
-            outcome = engine.review_outcome(t)
+                return pre + "cs-estado aceitar --tarefa %s" % tid
+            outcome = engine.review_outcome(t, ctx.team)
             if outcome == "FAIL":
-                return "cs-state reject --task %s --reason '<achados do FAIL>' (qualquer FAIL vence)" % tid
+                return "cs-estado rejeitar --tarefa %s --motivo '<achados do FAIL>' (qualquer FAIL vence)" % tid
             if outcome == "NEEDS_SPECIALIST":
-                asked = set(b for b, _ in engine.open_specialist_requests(t))
-                spec = _specialist_for(ctx, ent["agent"], asked, engine.open_specialist_requests(t))
-                return ("NEEDS_SPECIALIST: Agent(subagent_type=%r, description='%s: review') → cs-state review --task %s "
-                        "--by %s --verdict PASS|FAIL --findings ..." % (spec, ent["id"], tid, spec))
-            return pre + "Agent(subagent_type=%r, description='%s: review') → cs-state review --task %s --by <gate> --verdict PASS|FAIL|NEEDS_SPECIALIST --findings ..." % (
+                asked = set(b for b, _ in engine.open_specialist_requests(t, ctx.team))
+                spec = _specialist_for(ctx, ent["agent"], asked, engine.open_specialist_requests(t, ctx.team))
+                return ("NEEDS_SPECIALIST: Agent(subagent_type=%r, description='%s: review') → cs-estado revisar --tarefa %s "
+                        "--por %s --veredito PASS|FAIL --achados ..." % (spec, ent["id"], tid, spec))
+            return pre + "Agent(subagent_type=%r, description='%s: review') → cs-estado revisar --tarefa %s --por <gate> --veredito PASS|FAIL|NEEDS_SPECIALIST --achados ..." % (
                 _gate_for(ctx, ent["agent"]), ent["id"], tid)
         if st == "REJECTED":
             env = _env_failure(ctx, t)
@@ -128,39 +131,39 @@ def next_for(ctx, kind, ent):
                 return "verify falhou por AMBIENTE (%s ausente), não por código → %s" % (
                     ", ".join(env) or "?", " | ".join(x.split(": ", 1)[1] for x in env_exits(tid, env)))
             if t["status"] == "BLOCKED":
-                return "cs-state escalate --task %s --reason ... | cs-state reroute --task %s --agent <outro> --reason ..." % (tid, tid)
-            return "cs-state retry --task %s --findings '<achados>'" % tid
+                return "cs-estado escalar --tarefa %s --motivo ... | cs-estado redirecionar --tarefa %s --agent <outro> --motivo ..." % (tid, tid)
+            return "cs-estado repetir --tarefa %s --achados '<achados>'" % tid
         if st in ("ESCALATED", "ABSTAINED"):
             return "%s: aguarda decisão do humano → %s" % (
                 st, " | ".join(x.split(": ", 1)[1] for x in exits_for(ctx, t, st)))
         if st == "REROUTED":
-            return "cs-state ready --task %s" % tid
+            return "cs-estado preparar --tarefa %s" % tid
         return None
     if kind == "session":
         s = ent
         if s["state"] == "TRIAGE":
             if not s.get("class"):
-                return "cs-state session triage --class pergunta|trivial|pequena|feature|risco --why '<critério>'"
+                return "cs-estado sessao triar --classe pergunta|trivial|pequena|feature|risco --porque '<critério>'"
             lane = engine.lane_of(ctx, s["class"])
             if lane == "consulta":
-                return "cs-state ask <agente> \"<pergunta>\" (opcional) ; depois cs-state session answer"
+                return "cs-estado perguntar <agente> \"<pergunta>\" (opcional) ; depois cs-estado sessao responder"
             if lane == "avulsa":
-                return ("cs-state add task --quick --agent <a> --title ... --allowed-path <arq> --verify-cmd \"<cmd>\" "
+                return ("cs-estado adicionar tarefa --rapida --agent <a> --titulo ... --caminho-permitido <arq> --verificacao \"<cmd>\" "
                         "(planeja e prepara o brief)")
-            return "cs-state session plan"
+            return "cs-estado sessao planejar"
         if s["state"] == "PLANNING":
             if engine.lane_of(ctx, s.get("class")) == "avulsa":
-                return "cs-state add task --quick ... (se faltar) ; depois cs-state session execute"
-            return "cs-state add task --story <US-n> --agent <a> ... ; depois cs-state session execute"
+                return "cs-estado adicionar tarefa --rapida ... (se faltar) ; depois cs-estado sessao executar"
+            return "cs-estado adicionar tarefa --historia <US-n> --agent <a> ... ; depois cs-estado sessao executar"
         if s["state"] == "EXECUTING":
-            return "cs-state session verify"
+            return "cs-estado sessao verificar"
         if s["state"] == "VERIFYING":
             c = ctx.cls(s.get("class"))
             if c.get("final_review") and not any(r["verdict"] == "PASS" for r in s.get("reviews") or []):
-                return "cs-state session review --by %s --verdict PASS --findings '...'" % _gate_for(ctx, None)
-            return "cs-state session report"
+                return "cs-estado sessao revisar --por %s --veredito PASS --achados '...'" % _gate_for(ctx, None)
+            return "cs-estado sessao relatorio"
         if s["state"] == "REPORTING":
-            return "relate ao usuário e cs-state session close"
+            return "relate ao usuário e cs-estado sessao fechar"
     return None
 
 
@@ -171,12 +174,12 @@ def next_lines(ctx):
     if m and m.get("state") == "ESCALATED":
         e = m.get("escalation") or {}
         return ["ESCALADO (%s): leve ao usuário com o pacote de evidência" % e.get("condition"),
-                "cs-state autonomy status ; cs-state autonomy report",
-                "retomar: cs-state autonomy resume --decision '<decisão do humano>'",
-                "encerrar: cs-state autonomy stop --reason '<motivo>'"]
+                "cs-estado autonomia status ; cs-estado autonomia relatorio",
+                "retomar: cs-estado autonomia retomar --decisao '<decisão do humano>'",
+                "encerrar: cs-estado autonomia parar --motivo '<motivo>'"]
     sess = [s for s in ctx.board["sessions"] if s["state"] != "IDLE"]
     if not sess:
-        return ["sem sessão ativa → cs-state session start --request '<pedido do usuário>'"]
+        return ["sem sessão ativa → cs-estado sessao iniciar --pedido '<pedido do usuário>'"]
     s = sess[-1]
     L.append("sessão %s [%s] classe=%s" % (s["id"], s["state"], s.get("class") or "?"))
     lh = lane_line(ctx, s.get("class"))

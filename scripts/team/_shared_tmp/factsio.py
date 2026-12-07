@@ -1,4 +1,4 @@
-"""Leitura tolerante das camadas do scan (.swarm/facts/*.json5).
+"""Leitura tolerante das camadas do scan (.swarm/projeto/fatos/*.json5).
 
 ÚNICO ponto que conhece a forma interna das camadas. Formato-base: fato do ARCHITECTURE §4.
 Cada arquivo de camada pode ser (a) uma lista de fatos ou (b) um objeto com "facts": [...] e chaves
@@ -38,7 +38,7 @@ class Facts(object):
         self.by_id = {}
         self.missing = []
         for layer in LAYERS:
-            p = os.path.join(self.dir, layer + ".json5")
+            p = sp_path(target, "facts", layer + ".json5")
             if not os.path.isfile(find_doc(p)):
                 self.missing.append(layer)
                 self.raw[layer] = {}

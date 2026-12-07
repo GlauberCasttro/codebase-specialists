@@ -10,6 +10,7 @@ Regras (ARCHITECTURE.md §8):
 import os
 import re
 
+from . import zonas  # noqa: F401  (paths.zonas: mapa de zonas da .swarm/)
 from .errors import CsError
 
 # Pasta gerada no alvo: FONTE ÚNICA do nome (o motor copiado ao alvo espelha em hcore.STATE_DIR).
@@ -96,8 +97,30 @@ def specialists_dir(target):
     return os.path.join(target, SPECIALISTS_DIRNAME)
 
 
+def swarm_path(target, *parts):
+    """Caminho dentro da `.swarm/` pelo mapa de zonas (layout canônico → zonas; ver cslib.zonas)."""
+    return zonas.swarm_path(target, *parts)
+
+
 def facts_dir(target):
-    return os.path.join(specialists_dir(target), "facts")
+    return swarm_path(target, "facts")
+
+
+def fact_file(target, name):
+    """Arquivo de uma camada de fatos (`name` sem extensão): inventário e grafo ficam em `regeneracao/`."""
+    return swarm_path(target, "facts", name + ".json5")
+
+
+def fact_layer_files(target):
+    """[(nome do arquivo, caminho)] de TODAS as camadas de fatos presentes: a pasta de fatos + as redirecionadas
+    (inventário e grafo). Ordenado por nome; `index.json5` entra se existir."""
+    d = facts_dir(target)
+    got = {fn: os.path.join(d, fn) for fn in (os.listdir(d) if os.path.isdir(d) else [])}
+    for nome, destino in zonas.redirecionados("facts"):
+        full = os.path.join(target, STATE_DIR, *destino.split("/"))
+        if os.path.isfile(full) or os.path.isfile(full[:-1] if full.endswith("5") else full):
+            got[nome] = full
+    return sorted(got.items())
 
 
 # Cabeçalho ÚNICO de facts/index.json5: o scan (rebuild) e o sync por camada (entrevista/lacunas gap.*,
@@ -106,11 +129,11 @@ FACTS_INDEX_HEADER = "índice de fatos (id → camada) — gerado por cs.py scan
 
 
 def state_dir(target):
-    return os.path.join(specialists_dir(target), "state")
+    return swarm_path(target, "state")
 
 
 def evidence_dir(target):
-    return os.path.join(specialists_dir(target), "evidence")
+    return swarm_path(target, "evidence")
 
 
 def is_within(root, path):

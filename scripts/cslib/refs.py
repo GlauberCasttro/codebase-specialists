@@ -32,7 +32,7 @@ EXECUTABLES = frozenset([
     "gradle", "./gradlew", "gradlew", "dotnet", "ruby", "bundle", "rake", "rspec", "php", "composer",
     "phpunit", "mix", "elixir", "swift", "xcodebuild", "java", "javac", "docker", "docker-compose",
     "kubectl", "helm", "terraform", "bash", "sh", "git", "just", "task", "cmake", "ctest", "bazel",
-    "sbt", "lein", "flutter", "dart", "cs.py", "cs-mem", "golangci-lint", "shellcheck", "psql", "sqlc",
+    "sbt", "lein", "flutter", "dart", "cs.py", "cs-mem", "cs-memoria", "golangci-lint", "shellcheck", "psql", "sqlc",
     "buf", "protoc", "alembic", "django-admin", "manage.py", "./manage.py"])
 FILE_NAMES = frozenset(["Makefile", "GNUmakefile", "Dockerfile", "Containerfile", "Jenkinsfile", "Procfile",
                         "Gemfile", "Rakefile", "Justfile", "Vagrantfile", "Taskfile.yml", "CODEOWNERS",

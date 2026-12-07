@@ -1,4 +1,4 @@
-"""Conhecimento lido de .swarm/facts/ para o emissor (ARCHITECTURE §4 e §8-bis).
+"""Conhecimento lido de .swarm/projeto/fatos/ (layout das zonas) para o emissor (ARCHITECTURE §4 e §8-bis).
 
 - facts: id -> claim (todas as camadas), para resolver invariantes;
 - glossary: termos do domínio (facts/glossary.json, camada L9);
@@ -11,7 +11,7 @@ relevância (contagem/ocorrências no território), desempate pelo nome — dete
 """
 import re
 from pathlib import Path
-from cslib.paths import STATE_DIR
+from cslib.paths import fact_layer_files, facts_dir
 
 from emit import j5
 from emit.common import EmitError, one_line
@@ -93,21 +93,30 @@ class Knowledge(object):
 
 
 def load(root):
-    fdir = Path(root) / STATE_DIR / "facts"
+    root = str(root)
     facts = {}
     glossary, rules = [], []
-    if fdir.is_dir():
-        for path in fact_files(fdir):
-            data = _read(path)
-            _collect_facts(data, facts)
-            stem = path.name.split(".")[0]
-            if stem == GLOSSARY_STEM:
-                glossary = [t for t in (_norm_term(x) for x in _items(data, ("terms", "glossary", "facts")))
-                            if t]
-            elif stem == RULES_STEM:
-                rules = [r for r in (_norm_rule(x) for x in _items(data, ("rules", "business_rules", "facts")))
-                         if r]
+    for path in _layer_paths(root):
+        data = _read(path)
+        _collect_facts(data, facts)
+        stem = path.name.split(".")[0]
+        if stem == GLOSSARY_STEM:
+            glossary = [t for t in (_norm_term(x) for x in _items(data, ("terms", "glossary", "facts"))) if t]
+        elif stem == RULES_STEM:
+            rules = [r for r in (_norm_rule(x) for x in _items(data, ("rules", "business_rules", "facts"))) if r]
     return Knowledge(facts, glossary, rules)
+
+
+def _layer_paths(root):
+    """Camadas de fatos: a pasta de fatos + inventário e grafo (zona de regeneração); `.json5` vale sobre `.json`."""
+    by_stem = {}
+    fdir = Path(facts_dir(root))
+    if fdir.is_dir():
+        for p in fact_files(fdir):
+            by_stem[p.name.split(".")[0]] = p
+    for name, full in fact_layer_files(root):
+        by_stem.setdefault(name.split(".")[0], Path(full))
+    return [by_stem[k] for k in sorted(by_stem)]
 
 
 def fact_files(fdir):

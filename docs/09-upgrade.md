@@ -66,7 +66,7 @@ ação reservada) · 3 recusado sem escrever.
 
 ## Ações (`kind`)
 
-Ordem canônica de execução: `rename-dir → schema → scan → facts-refresh → harness → emit → cards → probes`.
+Ordem canônica de execução: `rename-dir → mover-para-zonas → schema → scan → facts-refresh → harness → state-tree → state-format → item-status → emit → cards → probes`.
 
 | kind | Parâmetros | Chama |
 |---|---|---|
@@ -77,6 +77,7 @@ Ordem canônica de execução: `rename-dir → schema → scan → facts-refresh
 | `schema` | `script` (relativo à skill) | `python3 <script> --target <alvo>` — conversor **idempotente** de team.json5/board |
 | `cards` / `probes` | `argv?` (args do cs.py) | só quando a migração exige; **sempre** avisam que haverá reexame |
 | `rename-dir` | `from: ".specialists"`, `to: ".swarm"` (únicos aceitos) | move a pasta legada desta skill para `.swarm/` (sem mesclar), reescreve os caminhos do mecanismo (hooks, settings, `Makefile`, `specialists.mk`, emitidos, `.git/hooks`, `.swarm/bin`, `.swarm/harness`); dados e ledgers vão intactos. Outra pasta → exit 2; legado junto de um `.swarm/` de outro harness → exit 3 |
+| `mover-para-zonas` | — | leva o layout antigo da `.swarm/` para as zonas (`motor/`, `projeto/`, `trabalho/`, `regeneracao/`) pelo mapa `pastas` de `nomes.json5`: bytes conferidos por sha, mecanismo antigo removido (o `harness` reinstala), caminhos nos dados do emit e no `config.json5` migrados; idempotente (ver § Migração 0.19.0) |
 
 Várias migrações no intervalo são consolidadas: `harness`/`emit` rodam uma vez; `scan`/`facts-refresh` unem as
 camadas; `schema`/`cards`/`probes` rodam uma vez por entrada distinta.
@@ -417,3 +418,208 @@ python3 scripts/cs.py --target <repo> upgrade --apply
 ```
 
 Não refaz entrevista, roster, cartões, memória nem board.
+
+## Migração 0.19.0: nomes em português e pastas em zonas
+
+A entrada `to: "0.19.0"` do catálogo declara três ações, nesta ordem: `mover-para-zonas` (leva o layout antigo da
+`.swarm/` para as zonas), `harness` (reinstala o motor já em `.swarm/motor/`) e `emit` (reemite os artefatos com os
+nomes novos; o manifesto do emit poda o que a skill gerou com o nome antigo). É a única migração que muda o
+**lugar** das coisas no alvo; o **formato** dos dados gravados não muda.
+
+**O que `mover-para-zonas` faz.** Move cada pasta e arquivo de dados pelo mapa único `pastas` de
+`scripts/harness/engine/nomes.json5` (relativo a `.swarm/`; casa por prefixo de segmentos, o mais longo vence). Os
+bytes não mudam: a ação confere o sha de cada arquivo antes e depois e recusa se algo diverge. O mecanismo do layout
+antigo (`bin/` e `harness/`, exceto o `config.json5`, que é dado) não é movido: sai e o `harness` reinstala em
+`motor/`. Os caminhos citados nos dados que alimentam o emit (`team.json5`, `deps.json5`, `collision.json5`) e as
+listas `protected`, `frozen_paths` e `lead_write_allow` do `config.json5` ganham o equivalente nas zonas (os caminhos
+antigos ficam nas listas: fail-closed); os arquivos por agente `reviewer.*` viram `revisor.*`. Caminho sem entrada no
+mapa fica onde estava e o plano o lista. Rodar de novo não faz nada ("a pasta já segue as zonas"). Dois comandos para
+conferir antes e depois:
+
+```
+python3 scripts/cs.py --target <repo> upgrade
+python3 scripts/cs.py --target <repo> upgrade --apply --include-emitted
+```
+
+**Backup e recusa.** O `--apply` guarda o backup em `.swarm/trabalho/copias/upgrade-<de>-<para>/` (com sufixo
+`-2`, `-3`... se a pasta já existir). Se o destino na zona já existe com conteúdo diferente, ou se um arquivo
+commitado do usuário em `bin/` ou `harness/` tem o nome de um arquivo que o motor atual instala, o upgrade recusa
+sem escrever nada ("upgrade recusado (nada escrito)"): o usuário renomeia ou resolve o arquivo à mão e roda de novo.
+Se o roster declara ao mesmo tempo `reviewer` e `revisor`, o upgrade recusa já no plano e no `--apply` (exit 3,
+nada escrito): renomear deixaria dois agentes com o mesmo nome e misturaria o veredito histórico dos dois gates; o
+usuário renomeia um deles no roster e roda de novo.
+Arquivo do usuário em `bin/` ou `harness/` que não foi instalado pelo motor e não conflita vai para a zona
+correspondente com os bytes intactos e um AVISO na saída.
+
+**O que não muda** (dado gravado, decisões D-65 e D-67): as chaves dos JSON, os valores de `status`, os tipos de item,
+os ids de zona nos itens (`backlog`, `state`, `archive`) e os ids de guarda. Entrevista, roster aprovado, cartões,
+memória de lições, board e eventos seguem intactos; a cadeia de hash de `eventos.jsonl` continua válida.
+
+`.swarm/docs/brief-schema.json5` é instalado pelo `harness install` (o motor o cita e antes ele não existia no alvo).
+O `Makefile` da raiz deixou de ser escrito por padrão: o `.swarm/motor/atalhos.mk` mora na `.swarm/` e o `Makefile`
+só ganha o bloco `include` com `harness install --makefile`. Um `.gitignore` do projeto que esconda algo da `.swarm/`
+faz o install recusar (exit 3).
+
+A tabela abaixo é o mapa inglês → português (fonte única: `scripts/harness/engine/nomes.json5`; só o português
+aparece em ajuda, mensagens e textos emitidos; o inglês fica nesta tabela e nas migrações antigas).
+
+### Binários
+
+| antes | agora |
+|---|---|
+| `cs-state` | `cs-estado` |
+| `cs-mem` | `cs-memoria` |
+| `cs-session` | `cs-sessao` |
+| `cs-route` | `cs-rota` |
+| `cs-auto` | `cs-autonomo` |
+| `cs-precommit` | `cs-pre-commit` |
+
+### Skills emitidas
+
+| antes | agora |
+|---|---|
+| `/save-session` | `/salvar-sessao` |
+| `/load-session` | `/carregar-sessao` |
+| `/correct` | `/registrar-licao` |
+| `/plan-sprint` | `/planejar-sprint` |
+| `/feature-autonoma` | `/iniciar-feature-autonoma` |
+| `/board` | `/quadro-de-trabalho` |
+| `/new-epic` | `/criar-epico` |
+| `/new-sprint` | `/criar-sprint` |
+| `/new-feature` | `/criar-feature` |
+| `/new-story` | `/criar-historia` |
+| `/new-task` | `/criar-tarefa` |
+| `/close-epic` | `/fechar-epico` |
+| `/close-feature` | `/fechar-feature` |
+| `/close-sprint` | `/fechar-sprint` |
+| `/close-story` | `/fechar-historia` |
+| `/close-task` | `/fechar-tarefa` |
+| `/move` | `/mover-item-do-quadro` |
+| `/reopen` | `/reabrir-item` |
+| `/park` | `/pausar-feature` |
+| `/auto-status` | `/status-feature-autonoma` |
+| `/auto-plan` | `/planejar-feature-autonoma` |
+| `/auto-tick` | `/avancar-feature-autonoma` |
+| `/auto-report` | `/relatorio-feature-autonoma` |
+| `/<agente>-playbooks` | `/seguir-roteiros-do-<agente>` |
+
+As skills `/auto-approve`, `/auto-amend`, `/auto-resolve`, `/auto-stop`, `/auto-abort` saem (eram atos humanos: só no terminal do founder).
+
+### Arquivos fora da `.swarm/` e agente
+
+| antes | agora |
+|---|---|
+| `.claude/orchestrator.md` | `.claude/orquestrador.md` |
+| `.cursor/rules/cs-orchestrator.mdc` | `.cursor/rules/cs-orquestrador.mdc` |
+| `.claude/hooks/cs-guard.sh` | `.claude/hooks/cs-guarda.sh` |
+| `.claude/agents/reviewer.md` (e o equivalente nas outras plataformas) | `.claude/agents/revisor.md` |
+
+### Pastas e arquivos da `.swarm/` (zonas)
+
+| antes (em `.swarm/`) | agora (em `.swarm/`) |
+|---|---|
+| `bin` | `motor/comandos` |
+| `harness` | `motor/harness` |
+| `harness/adapters` | `motor/harness/adaptadores` |
+| `specialists.mk` | `motor/atalhos.mk` |
+| `facts` | `projeto/fatos` |
+| `facts/inventory.json5` | `regeneracao/inventario.json5` |
+| `facts/graph.json5` | `regeneracao/grafo.json5` |
+| `knowledge` | `projeto/conhecimento` |
+| `team.json5` | `projeto/time.json5` |
+| `run.json5` | `projeto/execucao.json5` |
+| `territories` | `projeto/contexto/territorios` |
+| `state` | `trabalho/estado` |
+| `backlog` | `trabalho/backlog` |
+| `archive` | `trabalho/arquivo` |
+| `events.jsonl` | `trabalho/eventos.jsonl` |
+| `memory` | `trabalho/memoria` |
+| `state/memory` | `trabalho/memoria` |
+| `session` | `trabalho/sessao` |
+| `state/sessoes` | `trabalho/sessao` |
+| `INDEX.md` | `trabalho/INDICE.md` |
+| `approvals.jsonl` | `projeto/aprovacoes/approvals.jsonl` |
+| `team-approvals.jsonl` | `projeto/aprovacoes/team-approvals.jsonl` |
+| `acceptance.json5` | `projeto/aprovacoes/acceptance.json5` |
+| `emit/manifest.json5` | `regeneracao/manifesto-emit.json5` |
+| `playbooks` | `regeneracao/roteiros` |
+| `probes` | `regeneracao/sondas` |
+| `panel` | `regeneracao/painel` |
+| `cards` | `regeneracao/cartoes` |
+| `stages` | `regeneracao/etapas` |
+| `evidence` | `regeneracao/evidencias` |
+| `interview.jsonl` | `regeneracao/entrevista.jsonl` |
+| `team-derivation.json5` | `regeneracao/team-derivation.json5` |
+| `team-validation.json5` | `regeneracao/team-validation.json5` |
+| `spotcheck.jsonl` | `regeneracao/spotcheck.jsonl` |
+| `ledger.jsonl` | `regeneracao/ledger.jsonl` |
+| `report.md` | `regeneracao/report.md` |
+| `tmp` | `trabalho/temporario` |
+| `backups` | `trabalho/copias` |
+| `brief-schema.json5` | `docs/brief-schema.json5` |
+
+Não mudam: `.engine/` e `instance.json` (sinal de outro harness).
+
+### Subcomandos de primeiro nível
+
+| binário (antes → agora) | subcomandos (antes → agora) |
+|---|---|
+| `cs-state` → `cs-estado` | `init` → `inicializar`, `new` → `criar`, `start` → `iniciar`, `plan` → `planejar`, `move` → `mover`, `park` → `pausar`, `close` → `fechar`, `reopen` → `reabrir`, `promote` → `promover`, `find` → `buscar`, `show` → `mostrar`, `tree` → `arvore`, `check` → `conferir`, `migrate` → `migrar`, `board` → `quadro`, `next` → `proximo`, `why` → `porque`, `status` → `status`, `validate` → `validar`, `version` → `versao`, `ask` → `perguntar`, `consult` → `consultar`, `dispatch` → `despachar`, `ready` → `preparar`, `submit` → `entregar`, `return` → `devolver`, `verify` → `verificar`, `review` → `revisar`, `accept` → `aceitar`, `reject` → `rejeitar`, `retry` → `repetir`, `escalate` → `escalar`, `block` → `bloquear`, `reroute` → `redirecionar`, `abstain` → `abster`, `delegate` → `delegar`, `amend` → `emendar`, `brief` → `instruir`, `drop` → `descartar`, `reverify` → `reverificar`, `waive-verify` → `dispensar-verificacao`, `legacy-ack` → `reconhecer-legado`, `session` → `sessao`, `autonomy` → `autonomia`, `add` → `adicionar`, `epic` → `epico`, `feature` → `feature`, `story` → `historia`, `sprint` → `sprint` |
+| `cs-auto` → `cs-autonomo` | `propose` → `propor`, `status` → `status`, `plan` → `planejar`, `tick` → `avancar`, `report` → `relatorio`, `reflect` → `refletir`, `orphan` → `orfao`, `final-review` → `revisao-final`, `escalate` → `escalar`, `pause` → `pausar`, `resume` → `retomar`, `spend` → `gastar`, `approve` → `aprovar`, `amend` → `emendar`, `resolve` → `resolver`, `stop` → `parar`, `abort` → `abortar`, `senha` → `senha`, `conferir` → `conferir` |
+| `cs-mem` → `cs-memoria` | `add` → `adicionar`, `correct` → `registrar-licao`, `retract` → `retirar`, `inject` → `injetar`, `archive` → `arquivar`, `check` → `conferir`, `search` → `buscar`, `revalidate` → `revalidar`, `consolidate` → `consolidar`, `stats` → `estatisticas`, `notebook` → `caderno` |
+| `cs-session` → `cs-sessao` | `save` → `salvar`, `load` → `carregar` |
+| `cs-route` → `cs-rota` | `recommend` → `recomendar`, `override` → `sobrepor`, `outcome` → `resultado`, `anular` → `anular`, `stats` → `estatisticas` |
+
+### Subcomandos de segundo nível e valores
+
+| binário | grupo | antes → agora |
+|---|---|---|
+| `cs-auto` → `cs-autonomo` | `plan` | `add-node` → `adicionar-no`, `edit-node` → `editar-no`, `reset` → `reiniciar`, `submit` → `submeter` |
+| `cs-state` → `cs-estado` | `epic` | `activate` → `ativar`, `done` → `concluir`, `drop` → `descartar` |
+| `cs-state` → `cs-estado` | `feature` | `ready` → `pronto`, `start` → `iniciar`, `done` → `concluir`, `drop` → `descartar` |
+| `cs-state` → `cs-estado` | `story` | `ready` → `pronto`, `start` → `iniciar`, `review` → `revisar`, `done` → `concluir`, `reject` → `rejeitar`, `requeue` → `reenfileirar` |
+| `cs-state` → `cs-estado` | `sprint` | `plan` → `planejar`, `start` → `iniciar`, `review` → `revisar`, `close` → `fechar` |
+| `cs-state` → `cs-estado` | `session` | `start` → `iniciar`, `triage` → `triar`, `confirm` → `confirmar`, `answer` → `responder`, `plan` → `planejar`, `execute` → `executar`, `replan` → `replanejar`, `verify` → `verificar`, `review` → `revisar`, `report` → `relatorio`, `close` → `fechar`, `status` → `status` |
+| `cs-state` → `cs-estado` | `consult` | `cancel` → `cancelar` |
+| `cs-state` → `cs-estado` | `autonomy` | `start` → `iniciar`, `status` → `status`, `stop` → `parar`, `report` → `relatorio`, `spend` → `gasto`, `resume` → `retomar` |
+| `cs-state` → `cs-estado` | `new` (valor do tipo) | `epic` → `epico`, `sprint` → `sprint`, `feature` → `feature`, `story` → `historia`, `task` → `tarefa` |
+| `cs-state` → `cs-estado` | `add` (valor do tipo) | `epic` → `epico`, `sprint` → `sprint`, `feature` → `feature`, `story` → `historia`, `task` → `tarefa` |
+
+### Flags
+
+`--type` → `--tipo`, `--as-a` → `--como`, `--i-want` → `--quero`, `--so-that` → `--para`, `--reason` → `--motivo`, `--failing-test` → `--reproducao`, `--objective` → `--objetivo`, `--metric` → `--metrica`, `--goal` → `--meta`, `--epic` → `--epico`, `--accept-cmd` → `--aceite`, `--proving-test` → `--teste`, `--criterion` → `--criterio`, `--standalone` → `--avulsa`, `--return` → `--devolver`, `--reviewer` → `--revisor`, `--title` → `--titulo`, `--summary` → `--resumo`, `--verify-cmd` → `--verificacao`, `--allowed-path` → `--caminho-permitido`, `--request` → `--pedido`, `--wrong` → `--errado`, `--right` → `--certo`, `--task` → `--tarefa`, `--story` → `--historia`, `--stories` → `--historias`, `--session` → `--sessao`, `--wave` → `--onda`, `--depends-on` → `--depende-de`, `--protected-path` → `--caminho-protegido`, `--out` → `--fora`, `--subtask` → `--subtarefa`, `--class` → `--classe`, `--why` → `--porque`, `--note` → `--nota`, `--by` → `--por`, `--verdict` → `--veredito`, `--findings` → `--achados`, `--model` → `--modelo`, `--risk` → `--risco`, `--files-changed` → `--arquivos-alterados`, `--decision` → `--decisao`, `--field` → `--campo`, `--after` → `--depois`, `--found-by` → `--achado-por`, `--phase` → `--fase`, `--severity` → `--severidade`, `--environment` → `--ambiente`, `--fixes` → `--corrige`, `--regression` → `--regressao`, `--reopens` → `--reabre`, `--accept-file` → `--arquivo-aceite`, `--mode` → `--modo`, `--quick` → `--rapida`, `--work-type` → `--tipo-de-trabalho`, `--ready` → `--pronto`, `--add` → `--adicionar`, `--paths` → `--caminhos`, `--strict` → `--estrito`, `--allow-empty` → `--permitir-vazio`, `--budget` → `--orcamento`, `--assume` → `--premissa`, `--readonly` → `--somente-leitura`, `--text` → `--texto`, `--scope` → `--escopo`, `--fact` → `--fato`, `--choice` → `--escolha`, `--escalation` → `--escalada`, `--covers` → `--cobre`, `--nodes` → `--nos`, `--node` → `--no`, `--condition` → `--condicao`, `--evidence` → `--evidencia`, `--provenance` → `--procedencia`, `--path` → `--caminho`, `--did` → `--feito`, `--next` → `--proximo`, `--blocked` → `--bloqueado`, `--success` → `--sucesso`.
+
+### Atalhos do `make` (`.swarm/motor/atalhos.mk`)
+
+| antes | agora |
+|---|---|
+| `next` | `proximo-passo` |
+| `board` | `quadro-de-trabalho` |
+| `new-epic` | `criar-epico` |
+| `new-sprint` | `criar-sprint` |
+| `new-feature` | `criar-feature` |
+| `new-story` | `criar-historia` |
+| `new-task` | `criar-tarefa` |
+| `plan` | `planejar-item-na-sprint` |
+| `sprint-start` | `iniciar-sprint` |
+| `sprint-review` | `revisar-sprint` |
+| `sprint-close` | `fechar-sprint` |
+| `brief` | `gerar-instrucao-da-tarefa` |
+| `dispatch` | `despachar-tarefa` |
+| `verify` | `verificar-tarefa` |
+| `review` | `revisar-tarefa` |
+| `accept` | `aceitar-tarefa` |
+| `reject` | `rejeitar-tarefa` |
+| `abstain` | `abster-se-da-tarefa` |
+| `session-save` | `salvar-sessao` |
+| `session-load` | `carregar-sessao` |
+| `mem` | `buscar-na-memoria` |
+| `autonomy-start` | `iniciar-autonomia` |
+| `autonomy-status` | `status-autonomia` |
+| `selftest` | `rodar-autoteste` |
+| `validate` | `validar-estado` |
+| `drift` | `conferir-integridade-do-motor` |
+| `help` | `ajuda` |
+
+Não cobre: nomes de agentes que o time escolheu, chaves e valores gravados nos JSON, nem o histórico das
+migrações anteriores (as seções acima não foram reescritas).

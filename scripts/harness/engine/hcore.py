@@ -14,6 +14,7 @@ import tempfile
 from datetime import datetime, timezone
 
 import j5
+import nomes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 # Espelho de cslib.paths.STATE_DIR/LEGACY_STATE_DIR (o motor é copiado ao alvo sem o cslib).
@@ -132,14 +133,59 @@ def resolve_root(arg=None):
 
 TREE_ZONES = ("backlog", "state", "archive")
 TREE_RUNTIME = ".engine"  # projeção do motor (o antigo board), lock, ledgers e evidências no modo árvore
+
+
+# ---------------------------------------------------------------- zonas da .swarm/ (iter31 fase 2)
+# UMA fonte: a seção `pastas` de nomes.json5 (relativo a <STATE_DIR>/). O dado grava o caminho LÓGICO (nomes antigos:
+# state/ backlog/ archive/ ... — D-65/D-67); o disco usa SEMPRE o físico das zonas (em português). Layout único.
+def zones_new(root):
+    """O motor 0.19 tem UM layout só: o das zonas (motor/ projeto/ trabalho/ regeneracao/). Sempre True — não há sinal
+    de layout nem leitura do antigo no motor; quem lê o layout antigo é SÓ o upgrade, que move tudo no mesmo passo.
+    Mantida (com `root`) para os chamadores; nenhum ramo do motor depende de um layout antigo."""
+    return True
+
+
+def zrel(root, rel):
+    """Caminho LÓGICO (relativo a <STATE_DIR>/, nomes antigos) -> caminho FÍSICO (relativo a <STATE_DIR>/, zonas).
+    Aceita também o caminho já novo (passa intacto); o que está fora do mapa (`.engine`, `instance.json`) também."""
+    rel = (rel or "").replace("\\", "/").strip("/")
+    if not rel:
+        return rel
+    return nomes.pasta_pt(rel) or rel
+
+
+def zpath(root, rel=""):
+    """Caminho ABSOLUTO físico de `rel` (lógico) sob <STATE_DIR>/."""
+    r = zrel(root, rel)
+    return os.path.join(root, STATE_DIR, *r.split("/")) if r else os.path.join(root, STATE_DIR)
+
+
+def zlogic(rel):
+    """Caminho (relativo a <STATE_DIR>/) no nome LÓGICO: `trabalho/estado/x` -> `state/x`; o que já é lógico passa."""
+    rel = (rel or "").replace("\\", "/").strip("/")
+    return nomes.pasta_en(rel) or rel
+
+
+def zboth(rel, dir_=False):
+    """Formas absolutas-no-alvo (`<STATE_DIR>/...`) antiga E nova de `rel`: as proteções valem nas duas (fail-closed)."""
+    out = [STATE_DIR + "/" + rel]
+    novo = nomes.pasta_pt(rel)
+    if novo and novo != rel:
+        out.append(STATE_DIR + "/" + novo)
+    return tuple(x + "/" if dir_ else x for x in out)
+
+
 # Modo árvore: só o motor escreve nas zonas, na cadeia e na projeção (guard bloqueia Write/Edit/Bash do modelo).
-TREE_PROTECTED = tuple("%s/%s/" % (STATE_DIR, z) for z in TREE_ZONES) + (
-    STATE_DIR + "/events.jsonl", STATE_DIR + "/INDEX.md", "%s/%s/" % (STATE_DIR, TREE_RUNTIME))
+# A sessão (trabalho/sessao/: carimbos do `cs-sessao salvar` e o resume.json5) também é do motor: antes morava em
+# `.swarm/state/sessoes/` (protegida pelo prefixo de state/); a zona nova saiu de baixo dele e volta aqui (F1, ciclo 3).
+SESSION_PROTECTED = zboth("session", True)
+TREE_PROTECTED = tuple(x for z in TREE_ZONES for x in zboth(z, True)) + zboth("events.jsonl") + zboth("INDEX.md") + (
+    "%s/%s/" % (STATE_DIR, TREE_RUNTIME),) + SESSION_PROTECTED
 
 
 def tree_mode(root):
-    """Estado em árvore de pastas (backlog/ state/ archive/ + <STATE_DIR>/events.jsonl na raiz)."""
-    return os.path.isfile(os.path.join(root, STATE_DIR, "events.jsonl"))
+    """Estado em árvore de pastas (trabalho/backlog/ trabalho/estado/ trabalho/arquivo/ + trabalho/eventos.jsonl)."""
+    return os.path.isfile(zpath(root, "events.jsonl"))
 
 
 def tree_paths(root):
@@ -148,19 +194,19 @@ def tree_paths(root):
     return {
         "specialists": sp, "state_dir": rt, "zones": sp,
         "board": pick_state_file(os.path.join(rt, "projection")),
-        "events": os.path.join(sp, "events.jsonl"),
-        "index": os.path.join(sp, "INDEX.md"),
+        "events": zpath(root, "events.jsonl"),
+        "index": zpath(root, "INDEX.md"),
         "ledger": os.path.join(rt, "harness-ledger.jsonl"),
         "autonomy": pick_state_file(os.path.join(rt, "autonomy")),
         "lock": os.path.join(rt, ".lock"),
         "evidence": os.path.join(rt, "evidence"),
         "selftest": pick_state_file(os.path.join(rt, "selftest")),
-        "config": os.path.join(sp, "harness", "config.json5"),
-        "team": os.path.join(sp, "team.json5"),
-        "facts_dir": os.path.join(sp, "facts"),
-        "knowledge_dir": os.path.join(sp, "knowledge"),
-        "session_dir": os.path.join(sp, "session"),
-        "run": os.path.join(sp, "run.json5"),
+        "config": zpath(root, "harness/config.json5"),
+        "team": zpath(root, "team.json5"),
+        "facts_dir": zpath(root, "facts"),
+        "knowledge_dir": zpath(root, "knowledge"),
+        "session_dir": zpath(root, "session"),
+        "run": zpath(root, "run.json5"),
         "tree": True,
     }
 
@@ -169,7 +215,7 @@ def state_paths(root):
     if tree_mode(root):
         return tree_paths(root)
     sp = os.path.join(root, STATE_DIR)
-    sd = os.path.join(sp, "state")
+    sd = zpath(root, "state")
     return {
         "specialists": sp, "state_dir": sd,
         "board": os.path.join(sd, "board.json5"),
@@ -179,12 +225,12 @@ def state_paths(root):
         "lock": os.path.join(sd, ".lock"),
         "evidence": os.path.join(sd, "evidence"),
         "selftest": pick_state_file(os.path.join(sd, "selftest")),
-        "config": os.path.join(sp, "harness", "config.json5"),
-        "team": os.path.join(sp, "team.json5"),
-        "facts_dir": os.path.join(sp, "facts"),
-        "knowledge_dir": os.path.join(sp, "knowledge"),
-        "session_dir": os.path.join(sp, "session"),
-        "run": os.path.join(sp, "run.json5"),
+        "config": zpath(root, "harness/config.json5"),
+        "team": zpath(root, "team.json5"),
+        "facts_dir": zpath(root, "facts"),
+        "knowledge_dir": zpath(root, "knowledge"),
+        "session_dir": zpath(root, "session"),
+        "run": zpath(root, "run.json5"),
     }
 
 
@@ -463,9 +509,11 @@ def pick_state_file(base):
 def foreign_harness_signals(root):
     """Sinais de OUTRO harness (ou do diretório legado desta skill) no alvo: [(rel, motivo)].
 
-    Harness único: o harness desta skill vive só em <alvo>/<STATE_DIR>/ + .claude/hooks/cs-guard.sh. Cada sinal
+    Harness único: o harness desta skill vive só em <alvo>/<STATE_DIR>/ + .claude/hooks/cs-guarda.sh. Cada sinal
     sozinho basta: placa v8 (<STATE_DIR>/instance.json), scripts/harness/, .claude/kernel/, hook do
-    .claude/settings.json que roda um script de .claude/hooks/ que não é cs-guard.sh, e o diretório legado
+    .claude/settings.json que roda um script de .claude/hooks/ que não é cs-guarda.sh (nem o
+    antigo cs-guard.sh: tolerado aqui para o install/replace atualizarem um alvo da versão anterior; o selftest o
+    acusa como resíduo), e o diretório legado
     (LEGACY_STATE_DIR). Um comando avulso do usuário (ex.: `mine.sh`, preservado pelo merge do install) não é
     harness."""
     out = []
@@ -487,7 +535,7 @@ def foreign_harness_signals(root):
             for g in groups or []:
                 for h in (g.get("hooks") or []) if isinstance(g, dict) else []:
                     cmd = (h.get("command") or "") if isinstance(h, dict) else ""
-                    if ".claude/hooks/" in cmd and "cs-guard.sh" not in cmd:
+                    if ".claude/hooks/" in cmd and "cs-guard.sh" not in cmd and "cs-guarda.sh" not in cmd:
                         out.append((".claude/settings.json", "hook %s de terceiros: %s" % (ev, cmd[:80])))
     if os.path.lexists(os.path.join(root, LEGACY_STATE_DIR)):
         out.append((LEGACY_STATE_DIR + "/", "diretório legado desta skill (rode `cs.py upgrade`)"))
@@ -766,7 +814,7 @@ def new_board():
 def load_board(root):
     p = state_paths(root)["board"]
     if not os.path.isfile(p):
-        raise StateError("board ausente: %s (estado ausente = bloqueio; rode cs-state init)" % p)
+        raise StateError("board ausente: %s (estado ausente = bloqueio; rode cs-estado inicializar)" % p)
     try:
         b = read_state(p)
     except (OSError, ValueError) as e:
@@ -908,10 +956,41 @@ def gate_agents(team):
     return {a.get("name") for a in (team or {}).get("agents") or [] if isinstance(a, dict) and a.get("kind") == "gate"}
 
 
+def agente_atual(nome, team=None):
+    """Nome de agente do dado HISTÓRICO -> nome atual, pela tabela única (`agentes` de nomes.json5: reviewer ->
+    revisor). O upgrade traduz o roster, mas eventos/board são append-only e guardam o nome antigo (D-65/D-67): quem
+    COMPARA agente de review/autor/gate usa esta identidade. Só renomeia o que está na tabela; o resto volta igual
+    (fail-closed: nunca faz um agente valer como gate que o roster não declara). Não reescreve dado.
+    CONDICIONADA AO ROSTER (RNF-02): se o `team` declara o nome antigo como agente PRÓPRIO (ex.: gates `reviewer` e
+    `revisor` distintos), não há tradução — são duas identidades, nome cru (senão o PASS de um apagaria o FAIL do
+    outro). Quem compara agente passa o team atual; sem team (None) não há roster que declare o nome antigo.
+    Também NÃO traduz se o nome novo aparece mais de uma vez no roster (duplicata editada à mão, ou roster com os dois
+    nomes que um upgrade antigo renomeou): não há como saber qual dos dois é o histórico — nome cru (fail-closed)."""
+    if team_agent(team, nome) is not None:
+        return nome
+    novo = nomes.agente_pt(nome)
+    if not novo:
+        return nome
+    if _conta_agente(team, novo) > 1:
+        return nome
+    return novo
+
+
+def _conta_agente(team, name):
+    """Quantas entradas do roster declaram `name` (duplicata = mais de uma)."""
+    return sum(1 for a in (team or {}).get("agents") or [] if isinstance(a, dict) and a.get("name") == name)
+
+
+def gate_agents_atuais(team):
+    """Gates do roster pela identidade atual (agente_atual condicionada ao mesmo team): para comparar com
+    `by`/autor normalizados."""
+    return {agente_atual(g, team) for g in gate_agents(team)}
+
+
 # Registros do HUMANO (aprovação, aceite, corrida, time): só o motor/comandos humanos gravam; Write/Edit/redirect do
 # agente (principal ou subagente) são recusados pelo guard, mesmo em alvos cuja config antiga não os lista.
-HUMAN_RECORDS = tuple(STATE_DIR + "/" + n for n in ("approvals.jsonl", "team-approvals.jsonl", "acceptance.json5",
-                                                     "run.json5", "team.json5"))
+HUMAN_RECORDS = tuple(x for n in ("approvals.jsonl", "team-approvals.jsonl", "acceptance.json5", "run.json5",
+                                  "team.json5") for x in zboth(n))
 
 
 def hardlink_of_protected(root, rel, protected):
@@ -948,10 +1027,9 @@ def hardlink_of_protected(root, rel, protected):
 DEFAULT_CONFIG = {
     "schema_version": 1,
     "lead_write_allow": [STATE_DIR + "/", "docs/state/"],
-    "protected": [STATE_DIR + "/state/", STATE_DIR + "/backlog/", STATE_DIR + "/archive/", STATE_DIR + "/events.jsonl",
-                  STATE_DIR + "/INDEX.md", STATE_DIR + "/" + TREE_RUNTIME + "/",
-                  STATE_DIR + "/harness/", STATE_DIR + "/bin/", STATE_DIR + "/memory/",
-                  ".claude/hooks/", ".claude/settings.json", ".claude/settings.local.json", ".git/"],
+    "protected": list(TREE_PROTECTED) + list(zboth("harness", True)) + list(zboth("bin", True)) + list(
+        zboth("memory", True)) + [STATE_DIR + "/motor/", STATE_DIR + "/projeto/aprovacoes/", ".claude/hooks/", ".claude/settings.json",
+                                  ".claude/settings.local.json", ".git/"],
     "frozen_paths": [],
     "protected_branches": ["main", "master"],
     "readonly_agents": ["Explore", "Plan", "claude-code-guide", "statusline-setup"],
@@ -976,6 +1054,10 @@ def load_config(root):
         if not isinstance(user, dict):
             raise StateError("config.json5 não é objeto")
         cfg.update(user)
+        # A2 (iter31): o config gravado num alvo antigo traz a lista `protected` de antes das zonas; só ACRESCENTA o que o
+        # motor protege hoje (nunca tira: o que o alvo protegia segue protegido).
+        cfg["protected"] = list(user.get("protected") or []) + [
+            x for x in DEFAULT_CONFIG["protected"] if x not in (user.get("protected") or [])]
     cfg["_root"] = root  # iter29: o motor resolve o runner pela stack do alvo (engine.resolve_test), não pelo config.json5
     return cfg
 
@@ -1042,41 +1124,108 @@ def fact_scope(f):
     return [e["file"] for e in f.get("evidence") or [] if isinstance(e, dict) and isinstance(e.get("file"), str)]
 
 
-def rewrite_pt_flags(argv, table, prog, bools=(), extra=None):
-    """Reescreve as flags pt (depreciadas) de `argv` para o nome en e avisa UMA vez no stderr, listando todas
-    (`--pt -> --en`). Se o nome en também veio na linha, o en vale e o pt (com o valor) é descartado e o aviso diz que
-    foi ignorado. `table`: {pt: en}; `bools`: pt sem valor (store_true); `extra`: pares já reescritos pelo chamador
-    (ex.: `epico → epic`) para a mesma linha. Só casa o nome inteiro (`--no` não pega `--no-settings`)."""
+def rewrite_pt_flags(argv, table=None, prog=None, bools=(), extra=None):
+    """Normaliza as flags de `argv` para o nome canônico (en) pela tabela ÚNICA (nomes.json5), em silêncio: o português é o
+    nome oficial (ajuda e mensagens), o inglês segue aceito por baixo. `table` ({pt: en}, opcional) acrescenta pares
+    locais; `prog` prefixa o aviso; `bools` e `extra` ficam só pela assinatura antiga. Se o nome en também veio na linha,
+    o en vale, o pt (com o valor) é descartado e UMA linha de aviso no stderr lista os pares (o único caso que avisa).
+    Só casa o nome inteiro (`--no` não pega `--no-settings`)."""
     argv = list(argv)
+    pares = dict(nomes.flags_pt_en())
+    pares.update(table or {})
+    bools = set(bools or ()) | set(nomes.flags_booleanas_pt())
     present = set(t.split("=", 1)[0] for t in argv if t.startswith("--"))
-    out, pairs, ignored = [], list(extra or []), []
-    i = 0
+    out, i, conflitos = [], 0, []
     while i < len(argv):
         tok = argv[i]
         name, eq, val = tok.partition("=")
-        en = table.get(name) if tok.startswith("--") else None
+        en = pares.get(name) if tok.startswith("--") else None
         if en is None:
             out.append(tok)
             i += 1
             continue
-        pair = "%s -> %s" % (name, en)
         if en in present:
-            if pair not in ignored:
-                ignored.append(pair)
+            if (name, en) not in conflitos:
+                conflitos.append((name, en))
             i += 1 if (eq or name in bools or i + 1 >= len(argv)) else 2
             continue
-        if pair not in pairs:
-            pairs.append(pair)
         out.append(en + eq + val)
         i += 1
-    if pairs or ignored:
-        msg = "%s: aviso: uso depreciado (obsoleto): flags pt depreciadas, use o nome en" % prog
-        if pairs:
-            msg += ": " + ", ".join(pairs)
-        if ignored:
-            msg += "%s o nome en também foi dado e vale; pt ignorada (ignored): %s" % (";" if pairs else ":", ", ".join(ignored))
-        sys.stderr.write(msg + "\n")
+    if conflitos:
+        sys.stderr.write("%s: aviso: %s\n" % (prog or "cs", "; ".join(
+            "%s e %s dados juntos; vale %s, %s ignorado" % (pt, en, en, pt) for pt, en in conflitos)))
     return out
+
+
+class _Escolhas(list):
+    """`choices` que MOSTRA os nomes em português (ajuda, uso, erro) e ACEITA os dois (o `type` já devolve o canônico)."""
+
+    def __init__(self, en_names, para_pt):
+        super().__init__(para_pt.get(n, n) for n in en_names)
+        self._en = list(en_names)
+        self._pt = dict(para_pt)
+
+    def __contains__(self, v):
+        return list.__contains__(self, v) or v in self._en
+
+
+class _MapaVisivel(dict):
+    """Subcomandos que MOSTRAM o nome em português e aceitam os dois (o parse usa `_name_parser_map`, com o canônico)."""
+
+    def __init__(self, parsers, para_pt):
+        super().__init__((para_pt.get(n, n), p) for n, p in parsers.items())
+        self._en = set(parsers)
+
+    def __contains__(self, v):
+        return dict.__contains__(self, v) or v in self._en
+
+
+def localizar(ap, binario, ctx=None):
+    """Apresenta o parser `ap` em português sem mudar o que o motor recebe: flags e subcomandos em pt aparecem na ajuda/uso/
+    erros e são aceitos; os nomes em inglês seguem aceitos por baixo; `dest` e o valor devolvido (cmd, what, transition…)
+    ficam no canônico (en). Tudo vem da tabela ÚNICA (nomes.json5). Devolve `ap`."""
+    import argparse
+    b = nomes.binario_en(binario) or binario
+    if ctx is None:
+        ap.prog = nomes.binario_pt(b) or ap.prog
+    fl = nomes.flags_en_pt()
+    t = nomes.tabela()
+    if ctx is None:
+        nivel = (t.get("subcomandos") or {}).get(b) or {}
+    else:
+        nivel = dict(((t.get("aninhados") or {}).get(b) or {}).get(ctx) or {})
+        nivel.update(((t.get("valores") or {}).get(b) or {}).get(ctx) or {})
+    para_en = {pt: en for en, pt in nivel.items()}
+    for act in ap._actions:
+        if act.option_strings:
+            novas = []
+            for o in act.option_strings:
+                pt = fl.get(o)
+                if pt:
+                    ap._option_string_actions[pt] = act
+                novas.append(pt or o)
+            act.option_strings = novas
+        elif isinstance(act, argparse._SubParsersAction):
+            mapa = act._name_parser_map
+            # o nome digitado (pt ou en) vira o canônico SÓ no 1º valor (os demais são argumentos do subcomando)
+            act.__class__ = type("_SubParsersPt", (type(act),), {
+                "__call__": lambda self, parser, namespace, values, option_string=None, _m=para_en, _o=type(act).__call__:
+                    _o(self, parser, namespace, [_m.get(values[0], values[0])] + list(values[1:]), option_string)})
+            act.choices = _MapaVisivel(mapa, nivel)
+            for ca in act._choices_actions:
+                nome = nivel.get(ca.dest, ca.dest)
+                ca.dest = ca.metavar = nome
+            vistos = set()
+            for en_name, sp in mapa.items():
+                if id(sp) in vistos:
+                    continue
+                vistos.add(id(sp))
+                sp.prog = "%s %s" % (ap.prog, nivel.get(en_name, en_name))
+                localizar(sp, b, ctx=en_name)
+        elif act.choices is not None and not isinstance(act.choices, _Escolhas):
+            act.type = lambda v, _m=para_en: _m.get(v, v)
+            act.choices = _Escolhas(list(act.choices), nivel)
+    return ap
 
 
 def en_metavars(parser):

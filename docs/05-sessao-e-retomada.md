@@ -4,8 +4,8 @@ Há **dois** mecanismos de retomada, para duas coisas diferentes:
 
 | O que se retoma | Mecanismo | Estado em disco |
 |---|---|---|
-| a **execução da skill** (montar o time) | `cs.py stage status` / `cs.py stage load <etapa>` / `/codebase-specialists retomar` | `.swarm/run.json5` + `.swarm/stages/*.handoff.json5` |
-| o **trabalho do dia a dia** com o time (tasks, sprints, delegações) | `.swarm/bin/cs-session save` / `load` (`/save-session`, `/load-session`) | `.swarm/session/resume.json5` + estado do harness |
+| a **execução da skill** (montar o time) | `cs.py stage status` / `cs.py stage load <etapa>` / `/codebase-specialists retomar` | `.swarm/projeto/execucao.json5` + `.swarm/regeneracao/etapas/*.handoff.json5` |
+| o **trabalho do dia a dia** com o time (tasks, sprints, delegações) | `.swarm/motor/comandos/cs-sessao salvar` / `load` (`/salvar-sessao`, `/carregar-sessao`) | `.swarm/trabalho/sessao/resume.json5` + estado do harness |
 
 Princípio comum (premissa PR-11, ARCHITECTURE §8-quater): **o disco é a âncora**. Retomar não é reler a conversa
 nem deixar o modelo abrir arquivos de estado: um script monta um pacote pequeno e o modelo segue dali.
@@ -38,33 +38,33 @@ Exemplo de uso real: as rodadas da iteração 4 de py-billing e go-polyglot fica
 validate.2; o plano da próxima rodada (`campanhas/historico/PROXIMA-RODADA.md`) as retoma com
 `/codebase-specialists retomar`, nunca do zero.
 
-## 2. `cs-session save` — salvar o trabalho
+## 2. `cs-sessao salvar` — salvar o trabalho
 
 ```text
-.swarm/bin/cs-session save --did "<1 linha>" --next "<1 linha>" [--blocked "<1 linha>"] [--decision "<texto>"] [--commit]
+.swarm/motor/comandos/cs-sessao salvar --feito "<1 linha>" --proximo "<1 linha>" [--blocked "<1 linha>"] [--decision "<texto>"] [--commit]
 ```
 
 O modelo fornece só o que o script não tem como saber (o que fez, o próximo passo, o bloqueio). O resto é
 coletado: board (tasks por status, sessão M1 ativa, tentativas), últimos eventos, git (branch, HEAD, arquivos
 sujos por área/território), gates (último verify e selftest), lições novas desde o último save, fase da
-execução (`run.json5`), e o comando do próximo passo.
+execução (`.swarm/projeto/execucao.json5`), e o comando do próximo passo.
 
-- (0.11.0) Os carimbos de sessão do estado (`.swarm/state/sessoes/`) são `.json`, com chaves `blocks`/`title`/`lines`;
+- (0.11.0) Os carimbos de sessão do estado (`.swarm/trabalho/sessao/`) são `.json`, com chaves `blocks`/`title`/`lines`;
   o `resume.json5` abaixo continua JSON5.
-- Grava `.swarm/session/resume.json5` com **carimbo** = sha256(board + hash do último evento + HEAD +
+- Grava `.swarm/trabalho/sessao/resume.json5` com **carimbo** = sha256(board + hash do último evento + HEAD +
   fase).
-- Na árvore de estado, `--did`/`--next`/`--blocked`/`--decision` são gravados no carimbo (fora dos 8 blocos) e o `cs-session load` (e o `load --brief` do SessionStart) os mostra ANTES dos 8 blocos; sem argumentos o save é o de sempre.
+- Na árvore de estado, `--did`/`--next`/`--blocked`/`--decision` são gravados no carimbo (fora dos 8 blocos) e o `cs-sessao carregar` (e o `load --brief` do SessionStart) os mostra ANTES dos 8 blocos; sem argumentos o save é o de sempre.
 - Apensa um episódio na memória ("sessão salva: fez …; próximo …").
-- `--commit` faz commit **só** de `.swarm/session` e `.swarm/state` — nunca de produto.
+- `--commit` faz commit **só** de `.swarm/trabalho/sessao` e `.swarm/trabalho/estado` — nunca de produto.
 - `--check` (usado em approve.3) só confere que o save existe e o carimbo bate (exit 0/1), e **reprova** se o
-  save é anterior à última decisão registrada em `.swarm/approvals.jsonl` ("congelar o baseline DEPOIS da
+  save é anterior à última decisão registrada em `.swarm/projeto/aprovacoes/approvals.jsonl` ("congelar o baseline DEPOIS da
   decisão do founder").
 - No modo autônomo, o save é automático a cada delegação ACCEPTED (checkpoint).
 
-## 3. `cs-session load` — retomar o trabalho
+## 3. `cs-sessao carregar` — retomar o trabalho
 
 ```text
-.swarm/bin/cs-session load [--brief]
+.swarm/motor/comandos/cs-sessao carregar [--brief]
 ```
 
 ```text
@@ -84,18 +84,18 @@ execução (`run.json5`), e o comando do próximo passo.
 ```
 
 - Sempre termina com o próximo passo e o comando exato. Sem save: "nenhuma sessão salva." e
-  `próximo passo: cs-state next`.
+  `próximo passo: cs-estado proximo`.
 - Limites: 30 linhas, 2.000 tokens estimados (caracteres ÷ 3,5); o excedente é truncado preservando as duas
   linhas finais.
-- `--brief` = saída JSON para o hook `SessionStart` (o hook injeta `.claude/orchestrator.md` + o load).
+- `--brief` = saída JSON para o hook `SessionStart` (o hook injeta `.claude/orquestrador.md` + o load).
 - Nunca despeja o estado inteiro.
 
 ### Comandos emitidos (Claude Code)
 
 | Comando | Faz (template em `assets/templates/`) |
 |---|---|
-| `/save-session` | escreve 1 linha para feito/próximo/bloqueio e roda `.swarm/bin/cs-session save --did "<feito>" --next "<próximo>" [--blocked "<bloqueio>"]`; mostra a saída e para |
-| `/load-session` | injeta a saída de `` !`.swarm/bin/cs-session load` `` antes do modelo ler qualquer coisa; "use só este briefing; não abra arquivos de estado" |
+| `/salvar-sessao` | escreve 1 linha para feito/próximo/bloqueio e roda `.swarm/motor/comandos/cs-sessao salvar --feito "<feito>" --proximo "<próximo>" [--blocked "<bloqueio>"]`; mostra a saída e para |
+| `/carregar-sessao` | injeta a saída de `` !`.swarm/motor/comandos/cs-sessao carregar` `` antes do modelo ler qualquer coisa; "use só este briefing; não abra arquivos de estado" |
 
 Nas outras plataformas, o núcleo S0 instrui a rodar os mesmos scripts no terminal.
 
@@ -109,6 +109,6 @@ tokens; após um evento novo, `load` detecta o delta; round-trip save→load é 
 | Terminou uma etapa da skill | `cs.py stage done <etapa>`; handoff curto; `/clear` ou sessão nova; `cs.py stage load <próxima>` |
 | Contexto pesando no meio de uma etapa | registre o que voltou; `cs.py stage status`; nova sessão; `cs.py stage load <etapa>` |
 | Limite de uso / sessão caiu durante a execução | `/codebase-specialists retomar` |
-| Fim do dia trabalhando com o time | `/save-session` (ou `.swarm/bin/cs-session save --did … --next …`) |
-| Começo do dia | `/load-session` (ou `.swarm/bin/cs-session load`); o hook `SessionStart` já injeta o load no Claude Code |
+| Fim do dia trabalhando com o time | `/salvar-sessao` (ou `.swarm/motor/comandos/cs-sessao salvar --feito … --proximo …`) |
+| Começo do dia | `/carregar-sessao` (ou `.swarm/motor/comandos/cs-sessao carregar`); o hook `SessionStart` já injeta o load no Claude Code |
 | Código mudou muito | `cs.py harness selftest --drift`; re-rode `cs.py scan` e as etapas scan → approve para os territórios tocados |

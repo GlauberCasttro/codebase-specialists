@@ -40,10 +40,10 @@ class DorStory(unittest.TestCase):
         self.recusa([AG], HIST, ["US sem critério de aceite"])
 
     def test_sem_historia_varios_agentes(self):
-        self.recusa([AG, "dev-users"], ["--criterio", C1], ["US sem --as-a", "US sem --i-want", "US sem --so-that"])
+        self.recusa([AG, "dev-users"], ["--criterio", C1], ["US sem --como", "US sem --quero", "US sem --para"])
 
     def test_dry_run(self):
-        self.recusa([AG], [], ["US sem critério de aceite", "US sem --as-a"], dry=True)
+        self.recusa([AG], [], ["US sem critério de aceite", "US sem --como"], dry=True)
 
     def test_us_completa_segue_criando(self):
         for ag in ([AG], [AG, "dev-users"]):

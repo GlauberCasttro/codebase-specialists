@@ -47,11 +47,16 @@ class DeriveTest(unittest.TestCase):
     def test_tiny_unit_is_merged_into_most_coupled(self):
         self.assertIn("src/tiny/**", self.a["dev-catalog"]["territory"])
 
+    def test_gate_de_qualidade_chama_revisor_iter31(self):
+        # 0.19.0: o agente gate é `revisor` (era `reviewer`); nenhum agente com o nome antigo
+        self.assertEqual(self.a["revisor"]["kind"], "gate")
+        self.assertNotIn("reviewer", self.a)
+
     def test_transversal_and_conditional_roles(self):
-        for n, kind in (("reviewer", "gate"), ("security", "gate"), ("qa", "dev"), ("architect", "design"),
+        for n, kind in (("revisor", "gate"), ("security", "gate"), ("qa", "dev"), ("architect", "design"),
                         ("po", "product"), ("ops", "ops"), ("dba", "dev")):
             self.assertEqual(self.a[n]["kind"], kind, n)
-        for g in ("reviewer", "security"):
+        for g in ("revisor", "security"):
             self.assertFalse({"Edit", "Write"} & set(self.a[g]["tools"]))
             self.assertEqual(self.a[g]["territory"], [])
         self.assertEqual(self.a["qa"]["territory"], ["tests/**"])
@@ -64,11 +69,11 @@ class DeriveTest(unittest.TestCase):
         self.assertIn("br.refund.window", inv)
         self.assertIn("gl.invoice", self.a["dev-billing"]["facts_used"])
         self.assertNotIn("br.refund.window", self.a["dev-catalog"]["invariants"])
-        self.assertIn("br.refund.window", self.a["reviewer"]["invariants"])
-        self.assertIn("rules.lint.ruff-e", self.a["reviewer"]["invariants"])
+        self.assertIn("br.refund.window", self.a["revisor"]["invariants"])
+        self.assertIn("rules.lint.ruff-e", self.a["revisor"]["invariants"])
         # regressão iteração 1: gates sem histórico/footguns e sem invariantes de ADR
-        self.assertIn("rat.adr.money", self.a["reviewer"]["invariants"])
-        self.assertIn("hist.fix.abc1234", self.a["reviewer"]["facts_used"])
+        self.assertIn("rat.adr.money", self.a["revisor"]["invariants"])
+        self.assertIn("hist.fix.abc1234", self.a["revisor"]["facts_used"])
         # security julga só regras de segurança (precedência: qualquer FAIL vence)
         self.assertEqual(self.a["security"]["gate_scope"], "security")
         self.assertNotIn("br.refund.window", self.a["security"]["invariants"])
@@ -174,7 +179,7 @@ class ValidateTest(unittest.TestCase):
 
     def test_gate_with_write_tool_or_foreign_verdict_fails(self):
         def mut(a):
-            a["reviewer"]["tools"] = a["reviewer"]["tools"] + ["Write"]
+            a["revisor"]["tools"] = a["revisor"]["tools"] + ["Write"]
             a["security"]["card"] = {"mission": "Devolve APPROVED ou PASS."}
         out = self._with(mut)
         errs = " ".join(out["rules"]["2"]["errors"])
@@ -188,7 +193,7 @@ class ValidateTest(unittest.TestCase):
     def test_invariant_missing_from_owner_fails(self):
         out = self._with(lambda a: a["dev-billing"].update(invariants=[]))
         self.assertEqual(out["rules"]["8"]["status"], "FAIL")
-        out = self._with(lambda a: a["reviewer"].update(invariants=[]))
+        out = self._with(lambda a: a["revisor"].update(invariants=[]))
         self.assertEqual(out["rules"]["8"]["status"], "FAIL")
 
     def test_card_existence_and_size_in_final_stage(self):

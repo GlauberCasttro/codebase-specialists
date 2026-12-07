@@ -11,6 +11,15 @@ from team._shared_tmp.cardtext import extract_refs  # noqa: E402
 
 
 class TestClassify(unittest.TestCase):
+    def test_comando_da_memoria_nos_dois_nomes_iter31(self):
+        # 0.19.0: cs-memoria é o nome; cs-mem continua reconhecido (cartões e respostas antigos)
+        for cmd in ("cs-memoria buscar zebrafrete", "cs-mem search zebrafrete"):
+            self.assertEqual(refs.classify(cmd), "command", cmd)
+        from probes import exam
+        for cmd in ("cs-memoria buscar x", "cs-mem search x"):
+            self.assertTrue(cmd.startswith(exam.INSPECT_CMDS), cmd)
+        self.assertFalse("cs-inexistente x".startswith(exam.INSPECT_CMDS))  # controle: lista fechada
+
     def test_kinds(self):
         cases = {
             "src/billing/invoice.py": "path", "src/billing/invoice.py:10": "path", "Makefile": "path",

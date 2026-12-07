@@ -1,7 +1,7 @@
-# 04 — Roteador de modelos (`cs-route`)
+# 04 — Roteador de modelos (`cs-rota`)
 
 Fontes: `scripts/harness/engine/router.py`, `scripts/harness/routing.json5` (copiado para
-`.swarm/harness/routing.json5`), ARCHITECTURE §8-undecies, premissa PR-21.
+`.swarm/motor/harness/routing.json5`), ARCHITECTURE §8-undecies, premissa PR-21.
 
 **Objetivo:** delegar cada task ao **modelo mais barato que resolve**, e aprender com o resultado — sem treinar
 com execução que nunca aconteceu. A lição que originou o desenho (herdada de outro projeto, citada em
@@ -66,7 +66,7 @@ Ajuste por ato (`--act`): `dev` 0,0 · `qa` −0,05 · `review` −0,05 · `arch
 
 Incerteza reportada: **relativa**, `1 − (melhor − segundo) / (melhor + segundo)`.
 
-Priors = replay do ledger `.swarm/state/model-router.jsonl` (append-only, encadeado): só eventos
+Priors = replay do ledger `.swarm/trabalho/estado/model-router.jsonl` (append-only, encadeado): só eventos
 `outcome` com `trains: true` e não anulados contam.
 
 ## 4. Treino só com procedência
@@ -74,13 +74,13 @@ Priors = replay do ledger `.swarm/state/model-router.jsonl` (append-only, encade
 Um outcome (ACCEPTED/REJECTED por verify + review) treina **somente** se a procedência do modelo está em
 `trainable_procedencia`: `declarada-no-despacho` (o hook `pre-agent` gravou o `model` do despacho) ou `medida`
 (o hook `SubagentStop` leu o modelo real da transcrição). Sem procedência → registra (`trains: false`), não
-treina. Abstenção não penaliza o tier. Correção de uma linha errada: `cs-route anular --at <timestamp>
---reason "…"` — nunca apaga linha.
+treina. Abstenção não penaliza o tier. Correção de uma linha errada: `cs-rota anular --at <timestamp>
+--motivo "…"` — nunca apaga linha.
 
 ## 5. Como declarar `model` no despacho
 
 ```text
-.swarm/bin/cs-route recommend <task-ou-delegação> [--act dev|qa|review|arch|po]
+.swarm/motor/comandos/cs-rota recomendar <task-ou-delegação> [--act dev|qa|review|arch|po]
 ```
 
 Saída (formato do código):
@@ -93,35 +93,35 @@ despache com: Agent(subagent_type='<agente>', model='<modelo>', description='<id
 
 No Claude Code, o despacho real precisa:
 
-1. a delegação em **BRIEFED** (`cs-state ready --task <id>`);
+1. a delegação em **BRIEFED** (`cs-estado preparar --tarefa <id>`);
 2. a `description` do `Agent`/`Task` começando com o **id da delegação** daquele agente;
 3. `model` **igual à recomendação** — ou um override registrado:
-   `.swarm/bin/cs-route override <delegação> --model <modelo> --reason "…"`.
+   `.swarm/motor/comandos/cs-rota sobrepor <delegação> --modelo <modelo> --motivo "…"`.
 
 Sem `model`, o hook `pre-agent` **bloqueia** ("despacho sem model: passe model=… ou registre override com
 motivo") — herdar o modelo da sessão é exatamente o defeito que se quer evitar. `model` diferente do
 recomendado também bloqueia. No despacho de **revisão**, gate abaixo do tier do autor bloqueia ("verificador mais
 fraco confirma ao acaso"). Fora do Claude Code (tiers `inherit`), não há exigência de `model`; sem hook `pre-agent`, o despacho por CLI
-é `cs-state dispatch --task <id> --manual [--model <modelo>]` (grava `tool_use_id: "manual:<timestamp>"` e
-`dispatch_origin: "manual"`; sem `--manual` o CLI recusa). No Claude Code o guard bloqueia qualquer `cs-state
+é `cs-estado despachar --tarefa <id> --manual [--modelo <modelo>]` (grava `tool_use_id: "manual:<timestamp>"` e
+`dispatch_origin: "manual"`; sem `--manual` o CLI recusa). No Claude Code o guard bloqueia qualquer `cs-estado
 dispatch` no Bash do principal: o despacho é a ferramenta Agent.
 
 No emit, os agentes do Claude Code saem com `model: inherit` (o tier é decidido por despacho); exceção: gate com
-piso configurado em `.swarm/routing.json5` (`floors.<agente>`, `agents.<agente>.floor` ou `gate_floor`)
+piso configurado em `.swarm/motor/harness/routing.json5` (`floors.<agente>`, `agents.<agente>.floor` ou `gate_floor`)
 — `references/platforms.md` §3.
 
 ## 6. Outros comandos
 
 | Comando | Faz |
 |---|---|
-| `cs-route outcome <id> [--success] [--provenance declarada-no-despacho\|medida]` | registra outcome manual (sem procedência treinável, não treina) |
-| `cs-route anular --at <timestamp> --reason "…"` | anula uma linha do ledger (append de `anulacao`) |
-| `cs-route stats` | distribuição de recomendações, taxa de sucesso por faixa×tier, amostras, outcomes não treinados, custo estimado evitado vs. sempre-topo, priors |
+| `cs-rota resultado <id> [--sucesso] [--procedencia declarada-no-despacho\|medida]` | registra outcome manual (sem procedência treinável, não treina) |
+| `cs-rota anular --at <timestamp> --motivo "…"` | anula uma linha do ledger (append de `anulacao`) |
+| `cs-rota estatisticas` | distribuição de recomendações, taxa de sucesso por faixa×tier, amostras, outcomes não treinados, custo estimado evitado vs. sempre-topo, priors |
 
 ## 7. Gate G14
 
 Medido pela suíte da skill (`harness/tests/test_router_session.py -k TestRouter`): task trivial recomendada ao
 tier barato; gate ≥ tier do autor; despacho sem `model` bloqueado; outcome sem procedência não altera prior;
 retry sobe tier; risco no topo. Limite conhecido (`evals/README.md`): "gate ≥ tier do autor" não é exercido por
-cenário de CLI, porque `cs-route recommend` não expõe o tier do autor; a regra é exercida pelo hook `pre-agent`
+cenário de CLI, porque `cs-rota recomendar` não expõe o tier do autor; a regra é exercida pelo hook `pre-agent`
 e pelo `cs.py harness selftest`.

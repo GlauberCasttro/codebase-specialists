@@ -109,7 +109,7 @@ class TestArvore(unittest.TestCase):
         self.addCleanup(fixture.rm, self.root)
         st_ok(self.root, "init")
         st_ok(self.root, "new", "epico", "--title", "Cobranca", "--objetivo", "cobrar certo", "--metrica", "0 erros")
-        self.epic = os.path.join(self.root, ".swarm", "backlog", "epicos", "EPC-001-cobranca", "epico.json")
+        self.epic = hcore.zpath(self.root, "backlog/epicos/EPC-001-cobranca/epico.json")
 
     def test_epico_e_projecao_sao_json_em_ingles(self):
         with open(self.epic, encoding="utf-8") as f:
@@ -134,7 +134,7 @@ class TestArvore(unittest.TestCase):
         code, out = st(self.root, "validate")
         self.assertEqual(code, 0, out)
         st_ok(self.root, "start", "EPC-001")
-        new = os.path.join(self.root, ".swarm", "state", "epicos", "EPC-001-cobranca", "epico.json")
+        new = hcore.zpath(self.root, "state/epicos/EPC-001-cobranca/epico.json")
         self.assertTrue(os.path.isfile(new))
         self.assertFalse(os.path.exists(self.epic + "5"))
         self.assertEqual(st(self.root, "validate")[0], 0)
@@ -349,11 +349,13 @@ def build_old_target():
 
 
 def _state_files(root):
-    sd = os.path.join(root, ".swarm")
     out = []
-    for z in ("backlog", "state", "archive", ".engine"):
-        for dp, dns, fns in os.walk(os.path.join(sd, z)):
-            rel = os.path.relpath(dp, sd).replace(os.sep, "/")
+    # zona LÓGICA (o dado cita `state/…`, `state/sessoes/…`); o disco é o das zonas (hcore.zpath)
+    for z in ("backlog", "state", "state/sessoes", "archive", ".engine"):
+        base = hcore.zpath(root, z)
+        for dp, dns, fns in os.walk(base):
+            sub = os.path.relpath(dp, base).replace(os.sep, "/")
+            rel = z if sub == "." else z + "/" + sub
             if "memory" in rel.split("/") or "mandatos" in rel.split("/") or "evidence" in rel.split("/"):
                 dns[:] = []
                 continue
@@ -381,7 +383,7 @@ def _copy_old(name):
         raise unittest.SkipTest("skill 0.10.1 indisponível (git archive %s / $CS_OLD_SKILL_DIR)" % OLD_COMMIT)
     d = os.path.join(_old_base(), name)
     shutil.copytree(tpl, d, symlinks=True)
-    return d
+    return fixture.para_zonas(d)  # o motor 0.19 só opera nas zonas: o move do layout é do upgrade (task 12)
 
 
 class TestMigrarFormato(unittest.TestCase):
@@ -390,7 +392,7 @@ class TestMigrarFormato(unittest.TestCase):
     def setUp(self):
         self.root = _copy_old(self.id().split(".")[-1])
         self.before_files = _state_files(self.root)
-        with open(os.path.join(self.root, ".swarm", "events.jsonl"), "rb") as fh:
+        with open(hcore.zpath(self.root, "events.jsonl"), "rb") as fh:
             self.events_before = fh.read()
 
     def test_alvo_de_partida_e_0101_em_json5(self):
@@ -418,7 +420,7 @@ class TestMigrarFormato(unittest.TestCase):
         after = _state_files(self.root)
         self.assertEqual([p for p in after if p.endswith(".json5")], [], after)
         self.assertEqual(sorted(p[:-1] for p in olds), after)
-        with open(os.path.join(self.root, ".swarm", "events.jsonl"), "rb") as fh:
+        with open(hcore.zpath(self.root, "events.jsonl"), "rb") as fh:
             now = fh.read()
         self.assertTrue(now.startswith(self.events_before), "eventos antigos reescritos")
         new = [ln for ln in now[len(self.events_before):].split(b"\n") if ln.strip()]
@@ -433,11 +435,11 @@ class TestMigrarFormato(unittest.TestCase):
         self.assertEqual(sorted(op[1] for op in puts), sorted(board["tree"]), "tput de CADA item")
         self.assertTrue(all("tipo" in op[3] or "kind" in op[3] for op in puts))
         self.assertEqual(st(self.root, "validate")[0], 0, st(self.root, "validate")[1])
-        self.assertEqual(hcore.read_chain(os.path.join(self.root, ".swarm", "events.jsonl"))[1], [])
+        self.assertEqual(hcore.read_chain(hcore.zpath(self.root, "events.jsonl"))[1], [])
         for rel in after:
             if rel.startswith(".engine/"):
                 continue
-            with open(os.path.join(self.root, ".swarm", rel), encoding="utf-8") as fh:
+            with open(hcore.zpath(self.root, rel), encoding="utf-8") as fh:
                 d = json.loads(fh.read())
             self.assertIn("_generated_by", d, rel)
             self.assertNotIn("historico", d, rel)
@@ -456,7 +458,7 @@ class TestMigrarFormato(unittest.TestCase):
 
     def test_find_e_show_resolvem_caminho_antigo_json5(self):
         st_ok(self.root, "migrate", "state-format")
-        with open(os.path.join(self.root, ".swarm", "events.jsonl"), encoding="utf-8") as fh:
+        with open(hcore.zpath(self.root, "events.jsonl"), encoding="utf-8") as fh:
             recs = [json.loads(ln) for ln in fh if ln.strip()]
         old = next(p for p in recs[-1]["data"]["paths"] if p.endswith("/epico.json5"))
         out = st_ok(self.root, "find", old)
@@ -489,7 +491,8 @@ class TestMigrarFormato(unittest.TestCase):
         st_ok(self.root, "migrate", "state-format")
         after = _snap(self.root)
         for k, v in snap.items():
-            if "/memory/" in k or k.endswith("config.json5") or k.endswith("team.json5") or "/mandatos/" in k:
+            if ("/memory/" in k or "/memoria/" in k or k.endswith("config.json5") or k.endswith("team.json5")
+                    or k.endswith("time.json5") or "/mandatos/" in k):
                 self.assertEqual(after.get(k), v, k)
 
 
@@ -521,7 +524,7 @@ class TestMigrarPlanoArvoreLevaMandatoJson(unittest.TestCase):
         self.addCleanup(fixture.rm, root)
         fixture.process(root, "pequena")
         autonomy.start(root, "lead", "FEAT-1", {"tasks": 5, "attempts": 2, "minutes": 60}, klass="pequena")
-        sd = os.path.join(root, ".swarm", "state")
+        sd = hcore.zpath(root, "state")
         self.assertTrue(os.path.isfile(os.path.join(sd, "autonomy.json")), os.listdir(sd))
         for name in ("selftest", "autonomy-report"):
             hcore.write_json(os.path.join(sd, name + ".json"), {"x": name}, "teste")
@@ -567,17 +570,17 @@ class TestAmendHistoricoNormalizado(unittest.TestCase):
     def test_amend_que_nao_muda_nada_nao_registra(self):
         d = self.amend([{"id": "AC-1", "criterion": "Dado x Quando y Então z", "verified_by": "test:tests.t"}])
         n = len(d["history"])
-        with open(os.path.join(self.root, ".swarm", "events.jsonl"), "rb") as fh:
+        with open(hcore.zpath(self.root, "events.jsonl"), "rb") as fh:
             ev = fh.read()
         d2 = self.amend([{"id": "AC-1", "criterion": "Dado x Quando y Então z", "verified_by": "test:tests.t"}])
         self.assertEqual(len(d2["history"]), n)
-        with open(os.path.join(self.root, ".swarm", "events.jsonl"), "rb") as fh:
+        with open(hcore.zpath(self.root, "events.jsonl"), "rb") as fh:
             self.assertEqual(fh.read(), ev)
         st_ok(self.root, "amend", self.tid, "--field", "allowed_paths", "--after", '["src/b.py"]', "--reason", "r")
-        with open(os.path.join(self.root, ".swarm", "events.jsonl"), "rb") as fh:
+        with open(hcore.zpath(self.root, "events.jsonl"), "rb") as fh:
             ev = fh.read()
         st_ok(self.root, "amend", self.tid, "--field", "allowed_paths", "--after", '["src/b.py"]', "--reason", "r")
-        with open(os.path.join(self.root, ".swarm", "events.jsonl"), "rb") as fh:
+        with open(hcore.zpath(self.root, "events.jsonl"), "rb") as fh:
             self.assertEqual(fh.read(), ev)
 
 

@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
 """senha.py — a SENHA do humano no modo autônomo (mandato M5). Stdlib, Python 3.9+. Sem dependência externa.
 
-Só um segredo que apenas o humano conhece separa humano de agente: `--by <humano>` e o guard pre-bash não bastam
+Só um segredo que apenas o humano conhece separa humano de agente: `--por <humano>` e o guard pre-bash não bastam
 (um agente que chame o motor por outro caminho — pty, import, edição do estado — aprovaria sozinho).
 
 - Registro (`$CS_SENHA_FILE` — só CAMINHO —, senão `$XDG_CONFIG_HOME/codebase-specialists/senha.json`, senão
   `~/.config/codebase-specialists/senha.json`; modo 0600, diretório 0700; SEMPRE fora do repositório-alvo) guarda
   só os sais e o verificador PBKDF2-HMAC-SHA256 (≥ 600000 iterações). A senha nunca é gravada.
 - Cada aprovação de mandato leva um SELO: `tag = HMAC-SHA256(K, canonical(mandato, plano_sha256, orcamento, seq,
-  ts))`, `K = PBKDF2(senha, salt_chave)`. Quem não sabe a senha não calcula a tag; `cs-auto conferir` recalcula todas.
+  ts))`, `K = PBKDF2(senha, salt_chave)`. Quem não sabe a senha não calcula a tag; `cs-autonomo conferir` recalcula todas.
 - A senha só entra por `/dev/tty` com eco desligado, e só se a stdin também for tty. Nenhum argumento, nenhuma
   variável de ambiente e nenhuma stdin em pipe a fornecem.
 
 Limite honesto: o registro é legível/gravável pelo agente. Ele pode apagá-lo, definir a senha dele e re-selar; o
-`cs-auto tick` (que roda sem a senha) só confere o FORMATO do selo e se ele cobre o plano atual — não a HMAC. Só o
-`cs-auto conferir` digitado pelo humano com a senha real denuncia a troca.
+`cs-autonomo avancar` (que roda sem a senha) só confere o FORMATO do selo e se ele cobre o plano atual — não a HMAC. Só o
+`cs-autonomo conferir` digitado pelo humano com a senha real denuncia a troca.
 """
 import hashlib
 import hmac
@@ -34,7 +34,7 @@ MIN_DISTINTOS = 6
 MIN_CLASSES = 3
 ENV_FILE = "CS_SENHA_FILE"
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
-DEFINIR = "cs-auto senha definir"
+DEFINIR = "cs-autonomo senha definir"
 
 
 class SemTTY(Exception):
@@ -294,7 +294,7 @@ def pedir_chave(root, contexto=None):
 
 
 def definir(root):
-    """`cs-auto senha definir`: (senha atual, se houver) + nova + repetição. Devolve o caminho gravado.
+    """`cs-autonomo senha definir`: (senha atual, se houver) + nova + repetição. Devolve o caminho gravado.
     Levanta RegistroInvalido, SemTTY ou ValueError."""
     path = caminho_fora_do_alvo(root)
     exigir_tty()

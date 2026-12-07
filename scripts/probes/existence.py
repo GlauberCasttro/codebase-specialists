@@ -211,7 +211,7 @@ CORE_FIX = "_core"
 
 def author_feedback(target, rep):
     """Resultado devolvido ao AUTOR (iteração 5, --fast): um pacote por cartão com falta de existência em
-    `.swarm/probes/existence-fix/<agente>.json5` (+ `_core.json5` para core.lines) — o orquestrador entrega
+    `.swarm/regeneracao/sondas/existence-fix/<agente>.json5` (+ `_core.json5` para core.lines) — o orquestrador entrega
     o caminho ao subagente autor, que conserta e grava com `team card revise <agente> --file` (aceito sem painel
     consolidado). Pacote de quem não tem mais falta é apagado. → {agente|_core: caminho relativo ao alvo}."""
     d = sp_path(target, *FIX_DIR)

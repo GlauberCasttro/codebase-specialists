@@ -25,7 +25,7 @@ class DecisionTest(unittest.TestCase):
         synth.cleanup(self.root)
 
     def acc(self):
-        return json5io.load(os.path.join(self.root, STATE_DIR, "acceptance.json5"))
+        return json5io.load(os.path.join(self.root, STATE_DIR, "projeto", "aprovacoes", "acceptance.json5"))
 
     def test_omitted_gate_is_not_measured_and_no_go(self):
         doc = G.verify(self.root, gates_fn=fake({g for g, _ in G.GATES}))
@@ -42,13 +42,13 @@ class DecisionTest(unittest.TestCase):
 
     def test_g5_and_g16_measures(self):
         self.assertTrue(G.g5(self.root, "G5")["passed"])  # fato ops.test.unittest verified do synth
-        write(self.root, ".swarm/facts/operations.json5",
+        write(self.root, ".swarm/projeto/fatos/operations.json5",
               '{commands: [{cmd: "make test", kind: "test", status: "declared"}], facts: []}')
         self.assertFalse(G.g5(self.root, "G5")["passed"])
-        write(self.root, ".swarm/facts/operations.json5",
+        write(self.root, ".swarm/projeto/fatos/operations.json5",
               '{commands: [{cmd: "python3 -m unittest", kind: "test", status: "verified", exit: 0}], facts: []}')
         self.assertTrue(G.g5(self.root, "G5")["passed"])
-        os.remove(os.path.join(self.root, STATE_DIR, "facts", "operations.json5"))
+        os.remove(os.path.join(self.root, STATE_DIR, "projeto", "fatos", "operations.json5"))
         g = G.g5(self.root, "G5")
         self.assertFalse(g["passed"])
         self.assertIn("não medido", g["evidence"])
@@ -92,7 +92,7 @@ class RealRunTest(unittest.TestCase):
     def test_real_verify_no_go(self):
         code, out, err = cs(self.root, "verify")
         self.assertEqual(code, 1, out + err)
-        doc = json5io.load(os.path.join(self.root, STATE_DIR, "acceptance.json5"))
+        doc = json5io.load(os.path.join(self.root, STATE_DIR, "projeto", "aprovacoes", "acceptance.json5"))
         self.assertEqual([g["id"] for g in doc["gates"]], [g for g, _ in G.GATES])
         by = {g["id"]: g for g in doc["gates"]}
         self.assertEqual(doc["decision"], "NO-GO")
@@ -104,6 +104,47 @@ class RealRunTest(unittest.TestCase):
             self.assertTrue(by[gid]["passed"], by[gid])
         for g in doc["gates"]:
             self.assertTrue(g["command"])
+
+
+class EnforcementNomesTest(unittest.TestCase):
+    """iter31 (0.19.0): o hook do Claude Code é cs-guarda.sh; o nome antigo (cs-guard.sh) vale até o upgrade."""
+
+    def setUp(self):
+        self.root = synth.make_repo()
+        write(self.root, STATE_DIR + "/projeto/execucao.json5", '{"platforms": ["claude-code"]}')
+
+    def tearDown(self):
+        synth.cleanup(self.root)
+
+    def instalar(self, nome, wrapper=True):
+        write(self.root, ".claude/settings.json", '{"hooks": {"PreToolUse": [{"command": ".claude/hooks/%s"}]}}' % nome)
+        if wrapper:
+            write(self.root, ".claude/hooks/" + nome, "#!/bin/sh\n")
+
+    def test_hook_cs_guarda_conta_como_hook(self):
+        self.instalar("cs-guarda.sh")
+        self.assertEqual(G.enforcement(self.root).get("claude-code"), "hook")
+
+    def test_controle_nome_antigo_segue_hook(self):
+        self.instalar("cs-guard.sh")
+        self.assertEqual(G.enforcement(self.root).get("claude-code"), "hook")
+
+    def test_controle_sem_o_arquivo_do_hook_nao_e_hook(self):
+        self.instalar("cs-guarda.sh", wrapper=False)
+        self.assertEqual(G.enforcement(self.root).get("claude-code"), "instructions")
+
+    def test_controle_settings_cita_um_nome_e_o_arquivo_e_o_outro_nao_e_hook(self):
+        write(self.root, ".claude/settings.json", '{"hooks": {"PreToolUse": [{"command": ".claude/hooks/cs-guarda.sh"}]}}')
+        write(self.root, ".claude/hooks/cs-guard.sh", "#!/bin/sh\n")
+        self.assertEqual(G.enforcement(self.root).get("claude-code"), "instructions")
+
+    def test_textos_do_relatorio_so_com_nomes_novos(self):
+        from verify import report
+        txt = " ".join(report.ENF_TEXT.values())
+        for velho in ("cs-guard.sh", "cs-state", "cs-precommit"):
+            self.assertNotIn(velho, txt)
+        self.assertIn("cs-guarda.sh", txt)
+        self.assertIn("cs-pre-commit", txt)
 
 
 if __name__ == "__main__":

@@ -53,7 +53,7 @@ class TestNoAnswerKeysInArtifacts(Base):
         code, _, err = self.emit()
         self.assertEqual(code, 0, err)
         for rel in (".claude/agents/dev-billing.md", ".claude/rules/cs-dev-billing.md", "src/billing/AGENTS.md",
-                    ".claude/agents/reviewer.md"):
+                    ".claude/agents/revisor.md"):
             if not (Path(self.root) / rel).is_file():
                 continue
             t = self.text(rel)
@@ -77,7 +77,7 @@ class TestLayers(Base):
         code, _, err = self.emit()
         self.assertEqual(code, 0, err)
         self.assertIn("feriado bancário", self.text(".claude/rules/cs-dev-billing.md"))
-        mem = j5.loads(self.text(".swarm/knowledge/s5-memoria.json5"))
+        mem = j5.loads(self.text(".swarm/projeto/conhecimento/s5-memoria.json5"))
         self.assertEqual(mem["items"][0]["agent"], "dev-billing")
         self.assertIn("subtotal", mem["items"][0]["text"])
         code, out, err = run("validate", "--target", self.root, "--platforms", ALL)
@@ -86,10 +86,10 @@ class TestLayers(Base):
 
 class TestGatePrecedenceAndFastPath(Base):
     def test_gate_card_states_precedence_and_no_panel_needed(self):
-        self.assertFalse((Path(self.root) / ".swarm" / "panel").exists())
+        self.assertFalse((Path(self.root) / ".swarm" / "regeneracao" / "painel").exists())
         code, _, err = self.emit()
         self.assertEqual(code, 0, err)
-        t = self.text(".claude/agents/reviewer.md")
+        t = self.text(".claude/agents/revisor.md")
         self.assertIn("qualquer `FAIL` vence", t)
         self.assertIn("NEEDS_SPECIALIST", t)
 

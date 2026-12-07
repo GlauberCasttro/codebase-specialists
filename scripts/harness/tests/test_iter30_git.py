@@ -47,8 +47,12 @@ class TestPortasConfigGit(unittest.TestCase):
     def test_lista_unica(self):
         for k in ("core.hooksPath", "CORE.HOOKSPATH", "remote.o.url", "Remote.up.PushUrl"):
             self.assertTrue(bashscan._danger_key(k), k)
-        for k in ("user.name", "core.editor", "remote.o.fetch", ""):
+        for k in ("user.name", "remote.o.fetch", "core.autocrlf", "color.ui", ""):
             self.assertFalse(bashscan._danger_key(k), k)
+        # B-97 (iter31): chaves que EXECUTAM comando entram na mesma lista única
+        for k in ("core.fsmonitor", "Core.FsMonitor", "core.pager", "core.sshCommand", "core.editor", "diff.external",
+                  "credential.helper", "alias.st", "ALIAS.lg", "filter.lfs.clean", "diff.ana.textconv"):
+            self.assertTrue(bashscan._danger_key(k), k)
 
     def test_config_env_duas_formas_e_subcomando(self):
         self.assertIn("core.hookspath", self.bad("git --config-env=core.hooksPath=X status"))

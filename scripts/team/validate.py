@@ -2,7 +2,7 @@
 
 Estágio: `derive` (cartões nulos permitidos; regras de cartão 5/6/7-cartão viram N/A) ou `final`
 (cartão obrigatório, banco de sondas obrigatório para a regra 6). `auto` = derive se nenhum cartão.
-Saída: .swarm/team-validation.json5; exit 1 se houver erro.
+Saída: .swarm/regeneracao/team-validation.json5; exit 1 se houver erro.
 """
 import os
 import re

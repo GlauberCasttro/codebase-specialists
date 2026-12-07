@@ -208,9 +208,9 @@ def verdict_lines(team, agent):
            "achados); `NEEDS_SPECIALIST` roteia para o gate especialista citado nos achados e trava o aceite até o "
            "veredito dele; só sem FAIL e sem NEEDS_SPECIALIST em aberto vale `PASS`.",
            "",
-           "Registre você mesmo: `.swarm/bin/cs-state review --task <id> --by %s --verdict <%s> --findings "
+           "Registre você mesmo: `.swarm/bin/cs-estado revisar --tarefa <id> --por %s --veredito <%s> --achados "
            "'<achados arquivo:linha>'`. 'Só leitura' significa não editar arquivos; os comandos de estado do gate "
-           "são seus (`review`; `abstain` só em delegação que é sua: na entrega de outro agente o guard recusa). "
+           "são seus (`revisar`; `abster` só em delegação que é sua: na entrega de outro agente o guard recusa). "
            "Fora do seu escopo: `NEEDS_SPECIALIST` citando o gate especialista nos achados. O veredito é seu: não "
            "espere que o orquestrador o dite nem devolva só texto."
            % (agent["name"], "|".join(veredito_enum(team)))]
@@ -240,30 +240,30 @@ def agent_map_lines(team, s1_pointer):
 # Linhas operacionais do S0: versão "native" (Claude Code, com comandos /x) e "terminal" (demais plataformas).
 S0_LINES = {
     "session": {
-        "native": "Sessão: `/save-session` ao parar e `/load-session` ao retomar (chamam `.swarm/bin/cs-session`; "
+        "native": "Sessão: `/salvar-sessao` ao parar e `/carregar-sessao` ao retomar (chamam `.swarm/bin/cs-sessao`; "
                   "não leia arquivos de estado).",
-        "terminal": "Sessão: ao parar, `.swarm/bin/cs-session save --did \"<feito>\" --next \"<próximo>\" "
-                    "[--blocked \"<bloqueio>\"]`; ao retomar, `.swarm/bin/cs-session load`. Não leia arquivos de estado."},
+        "terminal": "Sessão: ao parar, `.swarm/bin/cs-sessao salvar --feito \"<feito>\" --proximo \"<próximo>\" "
+                    "[--bloqueado \"<bloqueio>\"]`; ao retomar, `.swarm/bin/cs-sessao carregar`. Não leia arquivos de estado."},
     "autonomy": {
-        "native": "Modo autônomo: `/feature-autonoma <id> <spec>` conduz a aprovação única e inicia o mandato.",
+        "native": "Modo autônomo: `/iniciar-feature-autonoma <id> <spec>` conduz a aprovação única e inicia o mandato.",
         "terminal": "Modo autônomo: após UMA aprovação do usuário (spec, testes de aceite vermelhos, classe, "
-                    "orçamento), `.swarm/bin/cs-state autonomy start --feature <id> --spec <arquivo> --budget "
-                    "tasks=N,attempts=2,minutes=M`; depois `.swarm/bin/cs-state next` até REPORTING."},
+                    "orçamento), `.swarm/bin/cs-estado autonomia iniciar --feature <id> --spec <arquivo> --orcamento "
+                    "tasks=N,attempts=2,minutes=M`; depois `.swarm/bin/cs-estado proximo` até REPORTING."},
     "process": {
-        "native": "Processo: Épico → Feature → Sprint → Story (US|Bug|Fix) via `.swarm/bin/cs-state new epic|feature|story|sprint|task`; "
-                  "`.swarm/bin/cs-state board` mostra a árvore; `/plan-sprint` planeja a sprint (`cs-state plan <id> --sprint`).",
-        "terminal": "Processo: Épico → Feature → Sprint → Story (US|Bug|Fix) via `.swarm/bin/cs-state new epic|feature|story|sprint|task`; "
-                    "`.swarm/bin/cs-state board` mostra a árvore; `.swarm/bin/cs-state plan <id> --sprint <SPR-n>` planeja "
-                    "cada item na sprint; `cs-state drop <id> --reason \"...\"` retira o que não começou."},
+        "native": "Processo: Épico → Feature → Sprint → Story (US|Bug|Fix) via `.swarm/bin/cs-estado criar epico|feature|historia|sprint|tarefa`; "
+                  "`.swarm/bin/cs-estado quadro` mostra a árvore; `/planejar-sprint` planeja a sprint (`cs-estado planejar <id> --sprint`).",
+        "terminal": "Processo: Épico → Feature → Sprint → Story (US|Bug|Fix) via `.swarm/bin/cs-estado criar epico|feature|historia|sprint|tarefa`; "
+                    "`.swarm/bin/cs-estado quadro` mostra a árvore; `.swarm/bin/cs-estado planejar <id> --sprint <SPR-n>` planeja "
+                    "cada item na sprint; `cs-estado descartar <id> --motivo \"...\"` retira o que não começou."},
     "routing": {
-        "native": "Modelo por despacho: passe o `model` de `.swarm/bin/cs-route recommend <id>` (o hook bloqueia despacho "
-                  "sem model); discordou, `.swarm/bin/cs-route override <id> --model X --reason \"...\"`.",
-        "terminal": "Modelo: antes de delegar, `.swarm/bin/cs-route recommend <id>` diz o tier mais barato que resolve; use-o "
-                    "no agente/modo escolhido ou registre `.swarm/bin/cs-route override <id> --model X --reason \"...\"`."},
+        "native": "Modelo por despacho: passe o `model` de `.swarm/bin/cs-rota recomendar <id>` (o hook bloqueia despacho "
+                  "sem model); discordou, `.swarm/bin/cs-rota sobrepor <id> --modelo X --motivo \"...\"`.",
+        "terminal": "Modelo: antes de delegar, `.swarm/bin/cs-rota recomendar <id>` diz o tier mais barato que resolve; use-o "
+                    "no agente/modo escolhido ou registre `.swarm/bin/cs-rota sobrepor <id> --modelo X --motivo \"...\"`."},
     "correction": {
-        "native": "Usuário corrigiu um agente: `/correct` antes de seguir.",
-        "terminal": "Usuário corrigiu um agente: `.swarm/bin/cs-mem correct --agent X --wrong \"...\" --right \"...\" "
-                    "--why \"...\"` antes de seguir."},
+        "native": "Usuário corrigiu um agente: `/registrar-licao` antes de seguir.",
+        "terminal": "Usuário corrigiu um agente: `.swarm/bin/cs-memoria registrar-licao --agent X --errado \"...\" --certo \"...\" "
+                    "--porque \"...\"` antes de seguir."},
 }
 ORCH_INLINE = "Agente principal: o kernel do orquestrador vem logo abaixo deste núcleo; subagente: ignore-o."
 
@@ -273,15 +273,22 @@ def orch_pointer(path):
             "estiver no seu contexto, leia-o agora). Subagente: ignore-o." % path)
 
 
-def s0_block(team, s1_pointer=None, flavor="terminal", orchestrator_line=ORCH_INLINE):
+def contexto_linha(contexto):
+    """Linha do S0 que lista o contexto por pasta (arquivos em `.swarm/projeto/contexto/`), ou vazio."""
+    if not contexto:
+        return ""
+    return "\n- Contexto por pasta (leia ao tocar a pasta): %s." % ", ".join("`%s`" % c for c in contexto)
+
+
+def s0_block(team, s1_pointer=None, flavor="terminal", orchestrator_line=ORCH_INLINE, contexto=None):
     core = "\n".join("- %s" % _clean(l["text"]) for l in team["core"]["lines"])
     lines = {"%s_line" % k: v[flavor] for k, v in S0_LINES.items()}
     return template("core-block.md", core=core, agent_map="\n".join(agent_map_lines(team, s1_pointer)),
-                    orchestrator_line=orchestrator_line, **lines)
+                    orchestrator_line=orchestrator_line, contexto_linha=contexto_linha(contexto), **lines)
 
 
-def s0_fit(team, s1_pointer=None, flavor="terminal", orchestrator_line=ORCH_INLINE):
-    body = s0_block(team, s1_pointer, flavor, orchestrator_line)
+def s0_fit(team, s1_pointer=None, flavor="terminal", orchestrator_line=ORCH_INLINE, contexto=None):
+    body = s0_block(team, s1_pointer, flavor, orchestrator_line, contexto)
     n = count_lines(body)
     if n > BUDGET["S0"]:
         raise BudgetError(
@@ -318,8 +325,8 @@ def s1_card(team, agent, kn, pointers, n, n_inv=None):
         rest.append("- Mais %d invariante(s): lista completa e priorizada em `%s` — leia antes do veredito."
                     % (total_inv - n_inv, invariants_path(agent["name"])))
     if n_terms > len(terms) or n_brules > len(brules):
-        rest.append("- Mais %d termo(s) e %d regra(s) de negócio: `.swarm/bin/cs-mem search \"<termo>\" --kind term|rule "
-                    "--paths \"%s\"`." % (n_terms - len(terms), n_brules - len(brules), search_globs(agent)))
+        rest.append("- Mais %d termo(s) e %d regra(s) de negócio: `.swarm/bin/cs-memoria buscar \"<termo>\" --kind term|rule "
+                    "--caminhos \"%s\"`." % (n_terms - len(terms), n_brules - len(brules), search_globs(agent)))
     sections = join_sections([
         section("Território", territory_lines(agent)),
         section("Fatos deste repositório", knows_lines(card)),
@@ -392,7 +399,7 @@ def s2_sections(agent, kn, shown_t, shown_r, room, n_inv=None):
     extra = [section("Termos do domínio (além do cartão do dono)", t_lines),
              section("Regras de negócio (além do cartão do dono)", r_lines)]
     if omitted:
-        extra.append("- Mais %d termo(s)/regra(s): `.swarm/bin/cs-mem search \"<consulta>\" --kind term|rule --paths \"%s\"`."
+        extra.append("- Mais %d termo(s)/regra(s): `.swarm/bin/cs-memoria buscar \"<consulta>\" --kind term|rule --caminhos \"%s\"`."
                      % (omitted, search_globs(agent)))
     return join_sections(hand + extra), used
 
@@ -416,7 +423,7 @@ def path_note_lines(agent):
 
 
 def s5_items(team):
-    """camadas.s5_memoria de todos os cartões → dado para `cs-mem search` (S5)."""
+    """camadas.s5_memoria de todos os cartões → dado para `cs-memoria buscar` (S5)."""
     items = []
     for ag in team.get("agents") or []:
         globs = ag.get("territory") or []
@@ -436,7 +443,7 @@ def s2_body(team, agent, kn, shown_t, shown_r):
     if used > room:
         raise BudgetError(
             "S2 território de %r: invariantes+regras+armadilhas somam %d linhas > %d. Mova armadilhas antigas "
-            "para a memória (S5, `.swarm/bin/cs-mem add --kind lesson`) ou procedimentos para playbooks (S4)."
+            "para a memória (S5, `.swarm/bin/cs-memoria adicionar --kind lesson`) ou procedimentos para playbooks (S4)."
             % (agent["name"], used, room))
     body = (head.rstrip("\n") + "\n\n" + secs).rstrip("\n") + "\n"
     return body
@@ -484,7 +491,7 @@ def s2_data(agent, kn, shown_t, shown_r):
 
 
 def s4_playbooks(agent):
-    return template("playbooks-skill.md", name=agent["name"],
+    return template("seguir-roteiros.md", name=agent["name"],
                     sections="\n".join(playbook_lines(agent["card"]))).rstrip("\n") + "\n"
 
 
@@ -499,7 +506,7 @@ def orchestrator_kernel(team):
     devs = [a for a in ags if a["kind"] == "dev"] or ags or team["agents"]
     ex = devs[0]
     path = (ex.get("territory") or ex.get("reads") or ["<caminho>"])[0]
-    body = template("orchestrator.md", veredito=" | ".join("`%s`" % v for v in veredito_enum(team)),
+    body = template("orquestrador.md", veredito=" | ".join("`%s`" % v for v in veredito_enum(team)),
                     example_agent=ex["name"], example_path=path).rstrip("\n") + "\n"
     n = count_lines(body)
     if n > BUDGET["ORCH"]:

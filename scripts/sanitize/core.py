@@ -15,17 +15,26 @@ import os
 import shutil
 import stat
 
-from cslib import gitx, json5io, jsonio, log, paths
+from cslib import gitx, json5io, jsonio, log, paths, zonas
 from cslib.errors import CsError
 
 # Nome da pasta da skill num lugar só (o rename para .swarm/ troca a constante em cslib.paths).
 DIRNAME = paths.STATE_DIR
-GITIGNORE_ENTRIES = ("tmp/", "memory/index/", "__pycache__/", "backups/")
+# zonas (cslib.zonas): rascunho, índice da memória e cópias de segurança — relativos a `.swarm/`
+TMP_REL = zonas.pasta("tmp")
+INDEX_REL = zonas.pasta("memory/index")
+BACKUPS_REL = zonas.pasta("backups")
+GITIGNORE_ENTRIES = (TMP_REL + "/", INDEX_REL + "/", "__pycache__/", BACKUPS_REL + "/")
 SCRIPT_EXT = frozenset([".py", ".sh", ".bash", ".zsh", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".ps1"])
 # Escritas gerenciadas fora da pasta além do manifesto do emit: Makefile/CLAUDE.md (blocos gerenciados) e o
 # que `harness install` grava (settings, hook do guard, specialists.mk).
-MANAGED_OUTSIDE = ("Makefile", "CLAUDE.md", "specialists.mk", ".claude/settings.json", ".claude/hooks/cs-guard.sh")
+MANAGED_OUTSIDE = ("Makefile", "CLAUDE.md", "specialists.mk", ".claude/settings.json", ".claude/hooks/cs-guard.sh",
+                   ".claude/hooks/cs-guarda.sh")
 RECORD = "sanitize.json5"
+
+
+def tmp_dir(target):
+    return os.path.join(skill_dir(target), *TMP_REL.split("/"))
 
 
 def skill_dir(target):
@@ -85,7 +94,7 @@ def _is_script(path):
 def workarounds(target):
     """Scripts deixados em `tmp/` = contorno manual do executor (DEFEITO da execução). Cópias de repositório
     (diretório com `.git`, `<exame>/repo/`) são do produto examinado, não do executor: não entram."""
-    tmp = os.path.join(skill_dir(target), "tmp")
+    tmp = tmp_dir(target)
     out = []
     if not os.path.isdir(tmp) or os.path.islink(tmp):
         return out
@@ -105,7 +114,7 @@ def workarounds(target):
 def _walk_skill(target):
     """(dirpath, dirnames) sob a pasta da skill, sem descer em `tmp/` (apagada inteira) nem em symlinks."""
     sp = skill_dir(target)
-    tmp = os.path.join(sp, "tmp")
+    tmp = tmp_dir(target)
     for dp, dn, fn in os.walk(sp, followlinks=False):
         if dp == sp:
             dn[:] = [d for d in dn if os.path.join(sp, d) != tmp]
@@ -132,7 +141,7 @@ def nested_git(target, status=None):
             out.append(_rel(target, os.path.join(dp, ".git")))
             if ".git" in dn:
                 dn.remove(".git")
-    tmp_rel = DIRNAME + "/tmp/"
+    tmp_rel = DIRNAME + "/" + TMP_REL + "/"
     for code, rel in status or []:
         if code == "??" and rel.endswith("/") and not rel.startswith(tmp_rel):
             if os.path.exists(os.path.join(target, rel, ".git")):
@@ -177,7 +186,7 @@ def git_status(target):
 
 
 def _emit_paths(target):
-    p = os.path.join(skill_dir(target), "emit", "manifest.json5")
+    p = zonas.swarm_path(os.path.realpath(target), "emit", "manifest.json5")
     try:
         data = json5io.load(p) if os.path.isfile(p) else {}
     except (ValueError, OSError):
@@ -191,7 +200,7 @@ def _ignored_after(rel):
         return False
     inner = rel[len(DIRNAME) + 1:]
     parts = inner.split("/")
-    return (inner.startswith(("tmp/", "memory/index/", "backups/")) or inner in ("tmp", "backups")
+    return (inner.startswith((TMP_REL + "/", INDEX_REL + "/", BACKUPS_REL + "/")) or inner in (TMP_REL, BACKUPS_REL)
             or "__pycache__" in parts[:-1] or parts[-1] == "__pycache__")
 
 
@@ -220,7 +229,7 @@ def plan(target):
     """Inventário sem escrever nada."""
     target = os.path.realpath(target)
     sp = _require(target)
-    tmp = os.path.join(sp, "tmp")
+    tmp = tmp_dir(target)
     tmp_items = []
     if os.path.islink(tmp):
         tmp_items.append({"path": _rel(target, tmp), "bytes": size_of(tmp), "symlink": True})
@@ -236,7 +245,7 @@ def plan(target):
     before = size_of(sp)
     freed = size_of(tmp) + sum(c["bytes"] for c in caches)
     return {"schema_version": 1, "dir": DIRNAME, "applied": False,
-            "delete": {"tmp": {"path": DIRNAME + "/tmp/", "exists": os.path.lexists(tmp), "bytes": size_of(tmp),
+            "delete": {"tmp": {"path": DIRNAME + "/" + TMP_REL + "/", "exists": os.path.lexists(tmp), "bytes": size_of(tmp),
                                "items": tmp_items},
                        "pycache": caches},
             "gitignore": {"path": _rel(target, gi_path), "exists": gi_text is not None, "missing": gi_missing},
@@ -263,14 +272,14 @@ def apply(target):
     target = os.path.realpath(target)
     pl = plan(target)
     sp = skill_dir(target)
-    tmp = os.path.join(sp, "tmp")
+    tmp = tmp_dir(target)
     deleted = []
     if os.path.islink(tmp):
         os.unlink(tmp)
-        deleted.append(DIRNAME + "/tmp")
+        deleted.append(DIRNAME + "/" + TMP_REL)
     elif os.path.isdir(tmp):
         shutil.rmtree(tmp)
-        deleted.append(DIRNAME + "/tmp/")
+        deleted.append(DIRNAME + "/" + TMP_REL + "/")
     for c in pl["delete"]["pycache"]:
         p = os.path.join(target, c["path"].rstrip("/"))
         if paths.is_within(sp, p) and os.path.isdir(p) and not os.path.islink(p):
@@ -303,9 +312,9 @@ def check(target):
     target = os.path.realpath(target)
     sp = _require(target)
     problems, warnings = [], []
-    tmp = os.path.join(sp, "tmp")
+    tmp = tmp_dir(target)
     if os.path.islink(tmp) or (os.path.isdir(tmp) and os.listdir(tmp)) or os.path.isfile(tmp):
-        problems.append("%s/tmp/ não está vazio (%s)" % (DIRNAME, human(size_of(tmp))))
+        problems.append("%s/%s/ não está vazio (%s)" % (DIRNAME, TMP_REL, human(size_of(tmp))))
     _, gi_text, gi_missing = gitignore_state(target)
     if gi_text is None:
         problems.append("%s/.gitignore ausente" % DIRNAME)
@@ -313,7 +322,7 @@ def check(target):
         problems.append("%s/.gitignore sem %s" % (DIRNAME, ", ".join(gi_missing)))
     status = git_status(target)
     for g in nested_git(target, status):
-        problems.append(".git aninhado fora de tmp/: %s" % g)
+        problems.append(".git aninhado fora de %s/: %s" % (zonas.rotulo("tmp"), g))
     caches = pycaches(target)
     if caches:
         warnings.append("__pycache__ recriado depois do sanitize (ignorado pelo .gitignore): %s"
@@ -339,7 +348,7 @@ def render(rep):
         if len(t["items"]) > 20:
             lines.append("  … +%d item(ns)" % (len(t["items"]) - 20))
     else:
-        lines.append("%s/tmp/: já ausente" % rep["dir"])
+        lines.append("%s/%s/: já ausente" % (rep["dir"], TMP_REL))
     for c in rep["delete"]["pycache"]:
         lines.append("%s: %s (%s)" % (verb, c["path"], human(c["bytes"])))
     gi = rep["gitignore"]
@@ -349,10 +358,10 @@ def render(rep):
         lines.append(".gitignore: %s — %s" % (gi["path"], ("gravar + " + ", ".join(gi["missing"])) if gi["missing"]
                                                else "já completo"))
     for w in rep["defects"]["workaround_scripts"]:
-        lines.append("DEFEITO (contorno manual do executor, script deixado em tmp/): %s (%s)"
+        lines.append("DEFEITO (contorno manual do executor, script deixado em " + zonas.rotulo("tmp") + "/): %s (%s)"
                      % (w["path"], human(w["bytes"])))
     for g in rep["defects"]["nested_git"]:
-        lines.append("DEFEITO: .git aninhado fora de tmp/: %s" % g)
+        lines.append("DEFEITO: .git aninhado fora de %s/: %s" % (zonas.rotulo("tmp"), g))
     for u in rep["product_changes"]:
         lines.append("aviso: alterado fora do esperado (produto?): %s %s" % (u["status"], u["path"]))
     lines.append("tamanho de %s/: antes %s; %s %s" % (rep["dir"], human(rep["size"]["before"]),

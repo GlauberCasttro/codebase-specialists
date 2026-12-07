@@ -23,6 +23,7 @@ for _p in (SCRIPTS, HARNESS_TESTS):
         sys.path.insert(0, _p)
 
 import test_iter19_estado as T  # noqa: E402  (monta o alvo 0.10.1 real; só a função, não os casos)
+from cslib import zonas  # noqa: E402
 from upgrade import core as C  # noqa: E402
 
 ENTRY = ('  ,{\n   to: "0.11.0",\n   why: "estado em JSON legivel (teste)",\n   actions: [\n    {kind: "harness"},\n'
@@ -76,7 +77,7 @@ def cs(root, *args):
 
 
 def sd(root, rel):
-    return os.path.join(root, ".swarm", rel)
+    return os.path.join(root, ".swarm", *zonas.pasta(rel).split("/"))   # o alvo da fixture já está nas zonas
 
 
 def read(path):
@@ -85,7 +86,7 @@ def read(path):
 
 
 def keep(snap):
-    return {k: v for k, v in snap.items() if not k.startswith(".swarm/backups/") and ".git" not in k.split(os.sep)
+    return {k: v for k, v in snap.items() if not k.startswith(".swarm/%s/" % zonas.pasta("backups")) and ".git" not in k.split(os.sep)
             and not k.endswith("harness-ledger.jsonl") and not k.startswith(".swarm/.engine/evidence")}
 
 
@@ -101,6 +102,8 @@ class TestStateFormatUpgrade(Base):
         if tpl is None:
             raise unittest.SkipTest("skill 0.10.1 indisponível")
         cls.root = T._copy_old("t05-aplicado")
+        T._git(cls.root, "add", "-A")        # a fixture já move o alvo para as zonas: a base do commit é esse layout
+        T._git(cls.root, "commit", "-q", "--no-verify", "-m", "alvo nas zonas")
         cls.before_files = T._state_files(cls.root)
         cls.olds = [p for p in cls.before_files if p.endswith(".json5")]
         cls.events_before = read(sd(cls.root, "events.jsonl"))

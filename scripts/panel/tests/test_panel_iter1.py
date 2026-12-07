@@ -26,8 +26,8 @@ class PanelIter1(unittest.TestCase):
                                                        if a["name"] == "dev-billing" else []))
             a["lacunas"] = ["rascunho do autor"]
         write_json(self.root, sp_path(self.root, "team.json5"), t)
-        write(self.root, ".swarm/interview.jsonl", '{"answer": "segredo da entrevista"}\n')
-        write(self.root, ".swarm/cards/dev-billing.draft.json5", "{lacunas: [\"rascunho\"]}\n")
+        write(self.root, ".swarm/regeneracao/entrevista.jsonl", '{"answer": "segredo da entrevista"}\n')
+        write(self.root, ".swarm/regeneracao/cartoes/dev-billing.draft.json5", "{lacunas: [\"rascunho\"]}\n")
         self.assertEqual(cs(self.root, "panel", "plan")[0], 0)
 
     def tearDown(self):
@@ -67,8 +67,31 @@ class PanelIter1(unittest.TestCase):
         self.assertNotEqual(cs(self.root, "panel", "record", "--card", "dev-billing", "--reviewer", "cetico",
                                "--role", "adjacente", "--from", rel)[0], 0)
 
+    def test_record_revisor_e_alias_reviewer_iter31(self):
+        """iter31 (0.19.0): `--revisor` é o nome; `--reviewer` segue aceito (escondido da ajuda); divergência recusa."""
+        old = {"afirmacoes_sem_evidencia": [], "conflitos_com_meu_territorio": [],
+               "regras_cross_cutting_faltando": []}
+        write(self.root, "tmp/rev.json5", json.dumps(old))
+        for flag in ("--revisor", "--reviewer"):
+            code, out, err = cs(self.root, "panel", "record", "dev-orders", flag, "cetico", "--file", "tmp/rev.json5")
+            self.assertEqual(code, 0, flag + err)
+        code, out, err = cs(self.root, "panel", "record", "dev-orders", "--revisor", "cetico", "--reviewer", "outro",
+                            "--file", "tmp/rev.json5")
+        self.assertEqual(code, 2)
+        self.assertIn("divergem", err)
+        # controle (fail-closed): sem revisor nenhum, recusa
+        code, out, err = cs(self.root, "panel", "record", "dev-orders", "--file", "tmp/rev.json5")
+        self.assertEqual(code, 2)
+        self.assertIn("--revisor", err)
+        # a ajuda mostra só o nome novo
+        code, out, err = cs(self.root, "panel", "record", "--help")
+        self.assertEqual(code, 0, err)
+        self.assertIn("--revisor", out)
+        self.assertNotIn("--reviewer", out)
+        self.assertNotIn("--reviewer", cs(self.root, "panel", "pack", "--help")[1])
+
     def test_pack_isolated_copy_without_specialists(self):
-        out = os.path.join(self.root, STATE_DIR, "tmp", "pack-ceticos")
+        out = os.path.join(self.root, STATE_DIR, "trabalho", "temporario", "pack-ceticos")
         code, o, err = cs(self.root, "panel", "pack", "dev-billing", "--role", "cetico", "--out", out)
         self.assertEqual(code, 0, err)
         repo = os.path.join(out, "repo")
@@ -84,7 +107,7 @@ class PanelIter1(unittest.TestCase):
             for f in fn:
                 with open(os.path.join(dp, f), "rb") as fh:
                     self.assertNotIn(b"segredo da entrevista", fh.read(), f)
-        # fora de .swarm/tmp é recusado só se for dentro do alvo e fora de tmp? pack em dir externo vale
+        # fora de .swarm/trabalho/temporario é recusado só se for dentro do alvo e fora de tmp? pack em dir externo vale
         self.assertNotEqual(cs(self.root, "panel", "pack", "dev-billing", "--role", "cetico",
                                "--out", os.path.join(self.root, "src", "pack"))[0], 0)
 

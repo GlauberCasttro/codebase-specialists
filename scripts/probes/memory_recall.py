@@ -15,6 +15,7 @@ import subprocess
 import sys
 import time
 
+from cslib import zonas
 from team._shared_tmp.common import CsError, sp_path, write_json
 from probes.generate import load_bank
 
@@ -84,7 +85,8 @@ def memory_recall(target, mem=None):
               and p.get("atomic_facts")]
     if not probes:
         raise CsError("banco sem sondas TERMO/REGRA positivas",
-                      "confira facts/glossary.json5 e facts/business_rules.json5 e rode `probes generate`")
+                      "confira %s e %s e rode `probes generate`"
+                      % (zonas.rotulo("facts/glossary.json5"), zonas.rotulo("facts/business_rules.json5")))
     search(mem, target, probes[0]["question"])  # aquecimento (constrói índice)
     rows, lat, walls, seen = [], [], [], set()
     for p in probes:

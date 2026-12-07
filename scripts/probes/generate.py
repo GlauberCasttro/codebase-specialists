@@ -9,6 +9,7 @@ import os
 import random
 import re
 
+from cslib import zonas
 from team._shared_tmp.common import (CsError, expand, norm_cmd, read_json, read_lines, sp_path,
                                      write_json)
 from team._shared_tmp.factsio import Facts, fact_files
@@ -102,7 +103,7 @@ class Builder(object):
         self.product = self.f.product_files()
         self.agents = [a for a in team.get("agents") or [] if a.get("name")]
         if not self.agents:
-            raise CsError("team.json5 sem agentes", "rode `cs.py team derive` antes")
+            raise CsError("%s sem agentes" % zonas.rotulo("team.json5"), "rode `cs.py team derive` antes")
         self.owner = {}
         self.terr_files = {}
         for a in self.agents:
@@ -510,7 +511,7 @@ def rotate(target, agent, seed=None):
     team = read_json(sp_path(target, "team.json5"), "team.json5")
     ag = [a for a in team.get("agents") or [] if a.get("name") == agent]
     if not ag:
-        raise CsError("agente inexistente no team.json5: %s" % agent)
+        raise CsError("agente inexistente em %s: %s" % (zonas.rotulo("team.json5"), agent))
     old = [p for p in bank["probes"] if p["agent"] == agent]
     if not old:
         raise CsError("%s sem sondas no banco atual" % agent, "rode `cs.py probes generate` (banco completo) antes")

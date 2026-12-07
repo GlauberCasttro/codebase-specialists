@@ -87,7 +87,7 @@ class Synth(unittest.TestCase):
 
     def draft_all(self):
         for a in self.agents:
-            rel = self.put(".swarm/tmp/cards/%s.json5" % a, {"agent": a, "card": card(a), "camadas": {
+            rel = self.put(".swarm/trabalho/temporario/cards/%s.json5" % a, {"agent": a, "card": card(a), "camadas": {
                 "s0_core": [{"text": "Dinheiro em centavos inteiros", "facts": ["rat.adr.money"]}]}})
             c, o, e = cs(self.root, "team", "card", "set", a, "--file", rel)
             self.assertEqual(c, 0, o + e)
@@ -98,7 +98,7 @@ class Synth(unittest.TestCase):
         empty = {"afirmacoes_sem_evidencia": [], "conflitos_com_meu_territorio": [], "regras_cross_cutting_faltando": []}
         for a, v in pl["agents"].items():
             for r in v["reviewers"]:
-                rel = self.put(".swarm/tmp/rev/%s.%s.json5" % (a, r["name"]), empty)
+                rel = self.put(".swarm/trabalho/temporario/rev/%s.%s.json5" % (a, r["name"]), empty)
                 c, o, e = cs(self.root, "panel", "record", a, "--reviewer", r["name"], "--file", rel)
                 self.assertEqual(c, 0, o + e)
 
@@ -225,7 +225,7 @@ class Specialize(Synth):
     def test_specialize_3_card_must_cite_facts(self):
         self.draft_all()
         self.assertTrue(check(self.root, "specialize.3")[0])
-        rel = self.put(".swarm/tmp/cards/x.json5", dict(card("qa", facts=None),
+        rel = self.put(".swarm/trabalho/temporario/cards/x.json5", dict(card("qa", facts=None),
                                                               refuses=[{"text": "x", "why": "y"}]))
         self.assertEqual(cs(self.root, "team", "card", "set", "qa", "--file", rel)[0], 0)
         self.assertFalse(check(self.root, "specialize.3")[0])
@@ -248,7 +248,7 @@ class Specialize(Synth):
         c = card("dev-billing")
         c["knows"].append({"text": "o cálculo vive em `src/billing/nao_existe.py`", "facts": ["gl.invoice"]})
         self.assertEqual(cs(self.root, "team", "card", "set", "dev-billing", "--file",
-                            self.put(".swarm/tmp/b.json5", c))[0], 0)
+                            self.put(".swarm/trabalho/temporario/b.json5", c))[0], 0)
         # sem mesa redonda (--fast): specialize.5 é a única conferência antes do verify
         self.assertFalse(os.path.exists(sp_path(self.root, "panel", "dev-billing.json5")))
         self.assertFalse(check(self.root, "specialize.5")[0])
@@ -256,7 +256,7 @@ class Specialize(Synth):
         self.assertTrue(os.path.isfile(fb))
         self.assertIn("src/billing/nao_existe.py", [m["value"] for m in read_json(fb)["missing"]])
         code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file",
-                        self.put(".swarm/tmp/limpo.json5", card("dev-billing")), "--note", "conserto")
+                        self.put(".swarm/trabalho/temporario/limpo.json5", card("dev-billing")), "--note", "conserto")
         self.assertEqual(code, 0, o + e)
         ok, detail = check(self.root, "specialize.5")
         self.assertTrue(ok, detail)
@@ -272,7 +272,7 @@ class RoundTable(Synth):
         self.assertTrue(check(self.root, "rt.1")[0])
         c = card("dev-billing")
         c["mission"] = "redigido de novo depois da revisão"
-        rel = self.put(".swarm/tmp/cards/again.json5", c)
+        rel = self.put(".swarm/trabalho/temporario/cards/again.json5", c)
         cs(self.root, "team", "card", "set", "dev-billing", "--file", rel)
         # iteração 2: `panel status --all-reviewed` passava (revisões de um rascunho que não existe mais)
         self.assertFalse(check(self.root, "rt.1")[0])
@@ -281,7 +281,7 @@ class RoundTable(Synth):
         self.draft_all()
         c = card("dev-billing")
         c["knows"].append({"text": "o cálculo vive em `src/billing/nao_existe.py`", "facts": ["gl.invoice"]})
-        cs(self.root, "team", "card", "set", "dev-billing", "--file", self.put(".swarm/tmp/b.json5", c))
+        cs(self.root, "team", "card", "set", "dev-billing", "--file", self.put(".swarm/trabalho/temporario/b.json5", c))
         self.panel_all()
         # antes de rt.4 a falta é ESPERADA: o check antigo (G2 estrito) travava a etapa aqui
         self.assertFalse(old(self.root, "cs.py probes existence"))
@@ -310,7 +310,7 @@ class RoundTable(Synth):
         self.draft_all()
         c = card("dev-billing")
         c["anchors"] = ["src/billing/sumiu.py"]
-        cs(self.root, "team", "card", "set", "dev-billing", "--file", self.put(".swarm/tmp/b.json5", c))
+        cs(self.root, "team", "card", "set", "dev-billing", "--file", self.put(".swarm/trabalho/temporario/b.json5", c))
         self.panel_all()
         cs(self.root, "panel", "consolidate")
         for a in self.agents:
@@ -330,11 +330,11 @@ class Validate1(unittest.TestCase):
         shutil.rmtree(self.root, ignore_errors=True)
 
     def test_validate_1_all_run_platforms_emitted(self):
-        t = json5io.load(os.path.join(self.root, STATE_DIR, "team.json5"))
+        t = json5io.load(os.path.join(self.root, STATE_DIR, "projeto", "time.json5"))
         t["platforms"] = ["claude-code"]  # team derivado antes do init escolher cursor também
-        json5io.dump(t, os.path.join(self.root, STATE_DIR, "team.json5"), "t", target=self.root)
+        json5io.dump(t, os.path.join(self.root, STATE_DIR, "projeto", "time.json5"), "t", target=self.root)
         self.assertEqual(cs(self.root, "emit", "--platforms", "claude-code", "--allow-outside")[0], 0)
-        json5io.dump({"platforms": ["claude-code", "cursor"]}, os.path.join(self.root, STATE_DIR, "run.json5"),
+        json5io.dump({"platforms": ["claude-code", "cursor"]}, os.path.join(self.root, STATE_DIR, "projeto", "execucao.json5"),
                      "r", target=self.root)
         self.assertFalse(check(self.root, "validate.1")[0])
         self.assertEqual(cs(self.root, "emit", "--allow-outside")[0], 0)
@@ -432,7 +432,9 @@ class Harness(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(check(self.root, "approve.3")[0])
         time.sleep(1.1)
-        with open(os.path.join(self.root, STATE_DIR, "approvals.jsonl"), "a") as fh:
+        ap = os.path.join(self.root, STATE_DIR, "projeto", "aprovacoes", "approvals.jsonl")
+        os.makedirs(os.path.dirname(ap), exist_ok=True)
+        with open(ap, "a") as fh:
             fh.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime()),
                                  "decision": "GO"}) + "\n")
         self.assertFalse(check(self.root, "approve.3")[0])  # antes: o save velho "congelava" o baseline

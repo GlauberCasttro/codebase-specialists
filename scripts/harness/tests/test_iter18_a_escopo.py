@@ -27,7 +27,7 @@ class TestWholeTerritory(unittest.TestCase):
 
     def test_dica_de_amend(self):
         msg = engine.whole_territory_problem("T-9", "src/billing/**", "dev-billing", self.TERR)
-        self.assertIn("cs-state amend T-9 --field allowed_paths", msg)
+        self.assertIn("cs-estado emendar T-9 --campo allowed_paths", msg)
 
 
 class TestFilesInScopeSemIgnorados(unittest.TestCase):
@@ -68,7 +68,7 @@ class TestDespachoRecusaTerritorioInteiro(unittest.TestCase):
     def test_ready_recusa_com_dica(self):
         with self.assertRaises(hcore.Refused) as cm:
             cmds.add_task(self.root, fixture.A, fixture.task_spec(paths=("src/billing/**",)), ready=True)
-        self.assertIn("amend", " ".join(cm.exception.problems))
+        self.assertIn("emendar", " ".join(cm.exception.problems))
         cmds.add_task(self.root, fixture.A, fixture.task_spec(paths=("src/billing/discount.py",), title="ok"), ready=True)
 
 

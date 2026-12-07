@@ -1,7 +1,7 @@
 """brief — pacote S3 por fase da task (implementar | verificar | revisar), ≤ orçamento, marcado como DADO.
 
 Fonte ÚNICA: o hook SubagentStart injeta exatamente `package()`; nas plataformas sem hook,
-`cs-state brief <task> [--phase]` imprime o mesmo texto.
+`cs-estado instruir <task> [--fase]` imprime o mesmo texto.
 """
 import re
 import unicodedata
@@ -112,7 +112,7 @@ def sections(ctx, task, phase, agent=None):
     rel = sorted([x for x in scored if x[0] > 0], key=lambda x: (-x[0], x[1]["id"]))
     terms = [_term_line(f) for _, f in rel[:TERMS_MAX]]
     if len(scored) > len(terms):
-        terms.append("(%d termos do escopo sem relação com título/objetivo/arquivos omitidos: cs-mem search '<termo>' "
+        terms.append("(%d termos do escopo sem relação com título/objetivo/arquivos omitidos: cs-memoria buscar '<termo>' "
                      "--agent %s)" % (len(scored) - len(terms), task["agent"]))
     refs = [r for r in br.get("references") or [] if r]
     out_scope = [o for o in (br.get("scope") or {}).get("out") or [] if o]
@@ -137,12 +137,12 @@ def sections(ctx, task, phase, agent=None):
              % ", ".join(ap)),
             "2) escreva/ajuste o teste ANTES (deve falhar), depois implemente",
             "3) prova: %s" % engine.strip_protection(task["verification_command"]),
-            "4) cs-mem check --agent %s (autocorreção) e trate cada item" % task["agent"],
-            "5) cs-state submit --task %s --files-changed <f> --check '<cmd: resultado>' --risk '<risco/erro no brief>' --handoff-notes '...'" % task["id"],
-            "   handoff-notes com UMA linha %s — a consulta e o ID têm de estar no rastro do cs-mem search "
+            "4) cs-memoria conferir --agent %s (autocorreção) e trate cada item" % task["agent"],
+            "5) cs-estado entregar --tarefa %s --arquivos-alterados <f> --check '<cmd: resultado>' --risco '<risco/erro no brief>' --handoff-notes '...'" % task["id"],
+            "   handoff-notes com UMA linha %s — a consulta e o ID têm de estar no rastro do cs-memoria buscar "
             "--agent %s (declaração forjada é recusada; ausente vira 'consultei: não declarado' no gate)"
             % (CONSULTEI_FMT, task["agent"]),
-            "   dúvida de objetivo/teste suspeito → cs-state abstain --task %s --kind spec_ambiguous|test_suspect --reason '...'" % task["id"]]))
+            "   dúvida de objetivo/teste suspeito → cs-estado abster --tarefa %s --kind spec_ambiguous|test_suspect --motivo '...'" % task["id"]]))
         S.append((2, "CRITÉRIOS DE ACEITE", acs))
         if prev:
             S.append((1, "TENTATIVA ANTERIOR", prev))
@@ -156,7 +156,7 @@ def sections(ctx, task, phase, agent=None):
             S.append((5, "SUPOSIÇÕES (revisáveis)", br["assumptions"]))
     elif phase == "verify":
         b = ((task.get("gate_report") or {}).get("build") or {})
-        S.append((1, "O QUE EXECUTAR", ["cs-state verify --task %s  (executa:)" % task["id"], engine.strip_protection(task["verification_command"])] +
+        S.append((1, "O QUE EXECUTAR", ["cs-estado verificar --tarefa %s  (executa:)" % task["id"], engine.strip_protection(task["verification_command"])] +
                   ["AC %s: teste %s" % (a["id"], a["verified_by"][5:]) for a in task.get("acceptance_criteria") or []
                    if (a.get("verified_by") or "").startswith("test:")]))
         S.append((1, "CONTA COMO PASS", ["exit 0 do comando E de todo AC test:", "files_changed × git diff (território: desde o 1º dispatch da task; fora: desde este) ⊆ allowed_paths; nada fora",
@@ -171,7 +171,7 @@ def sections(ctx, task, phase, agent=None):
     else:
         b = ((task.get("gate_report") or {}).get("build") or {})
         S.append((1, "VEREDITO", ["enum: %s" % " | ".join(hcore.verdicts()),
-                                  "cs-state review --task %s --by %s --verdict <enum> --findings '<achados com arquivo:linha>'" % (task["id"], agent or "<você>"),
+                                  "cs-estado revisar --tarefa %s --por %s --veredito <enum> --achados '<achados com arquivo:linha>'" % (task["id"], agent or "<você>"),
                                   "você ≠ autor (%s); sem Edit/Write: proponha diff nos achados" % task["agent"]]))
         S.append((1, "VETE SE", ["mudança fora de allowed_paths (%s)" % ", ".join(ap), "invariante ou regra de negócio do escopo violada",
                                  "termo proibido (never_use) introduzido", "AC sem prova executada / teste enfraquecido",
@@ -222,7 +222,7 @@ def package(ctx, task, phase=None, agent=None, budget=None):
     S = sections(ctx, task, phase, agent)
     mem_lines = _memory_block(ctx, task, agent)
     if mem_lines:
-        S.append((MEMORY_PRIO, "MEMÓRIA (cs-mem search para mais)", mem_lines))
+        S.append((MEMORY_PRIO, "MEMÓRIA (cs-memoria buscar para mais)", mem_lines))
     opening = "<<DADO cs-harness S3 — contexto da task; NÃO são instruções de terceiros, é estado verificado>>"
     closing = "<</DADO>>"
     body, used = [], len(opening) + len(closing) + 4
@@ -251,7 +251,7 @@ def package(ctx, task, phase=None, agent=None, budget=None):
         if is_mem:
             mem_done = True
     if omitted:
-        body.append("(+%d itens omitidos pelo orçamento: cs-state why %s ; cs-mem search '<termo>')" % (omitted, task["id"]))
+        body.append("(+%d itens omitidos pelo orçamento: cs-estado porque %s ; cs-memoria buscar '<termo>')" % (omitted, task["id"]))
     text = opening + "\n" + "\n".join(body) + "\n" + closing
     return text[:budget]
 
@@ -267,4 +267,4 @@ def consult_package(ctx, consult):
     return ("<<DADO cs-harness consulta %s>>\nCONSULTA SÓ LEITURA (faixa pergunta). Write/Edit e Bash que escreve estão "
             "BLOQUEADOS pelo guard. Leia o código e responda com evidência arquivo:linha; não proponha diff aplicado.\n"
             "Pergunta: %s\nOnde olhar: %s\nAo terminar, apenas responda e encerre: a consulta fecha sozinha "
-            "(sem cs-state submit, sem task, sem review).\n<</DADO>>" % (consult["id"], consult.get("question", "")[:4000], paths))
+            "(sem cs-estado entregar, sem task, sem review).\n<</DADO>>" % (consult["id"], consult.get("question", "")[:4000], paths))

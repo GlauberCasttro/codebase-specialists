@@ -17,7 +17,7 @@ def raw(p):
 
 def file_of(root, iid):
     it = hcore.load_board(root)["tree"][iid]
-    p = os.path.join(tree.tree_root(root), it["path"])
+    p = hcore.zpath(root, it["path"])
     with open(p, encoding="utf-8") as f:
         return p, json.loads(f.read())
 

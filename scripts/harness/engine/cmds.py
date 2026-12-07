@@ -1,4 +1,4 @@
-"""cmds — comandos de cs-state (cada um monta eventos e passa por engine.commit)."""
+"""cmds — comandos de cs-estado (cada um monta eventos e passa por engine.commit)."""
 import copy
 import json
 import os
@@ -6,6 +6,7 @@ import re
 
 import engine
 import hcore
+import nomes
 from engine import Event, Refused, ref, transition, latest_deleg
 from hcore import StateError
 
@@ -21,7 +22,7 @@ def _ctx_ro(root, actor="lead"):
 def _task(ctx, tid):
     t = ctx.find("task", tid)
     if t is None:
-        raise Refused("task %s inexistente (cs-state status lista as tasks)" % tid)
+        raise Refused("task %s inexistente (cs-estado status lista as tasks)" % tid)
     return t
 
 
@@ -133,7 +134,7 @@ def add_sprint(root, actor, goal, budget):
 
 def add_story(root, actor, stype, feature, title, **kw):
     if stype not in ("us", "bug", "fix"):
-        raise Refused("--type deve ser us|bug|fix")
+        raise Refused("--tipo deve ser us|bug|fix")
 
     def build(ctx):
         if not ctx.find("feature", feature):
@@ -141,7 +142,7 @@ def add_story(root, actor, stype, feature, title, **kw):
         if kw.get("reopens"):
             old = ctx.find("story", kw["reopens"])
             if stype != "bug" or not old or old["state"] != "DONE":
-                raise Refused("reabrir exige story DONE e uma nova story --type bug")
+                raise Refused("reabrir exige story DONE e uma nova story --tipo bug")
         sid = engine.next_id(ctx.board, "story", stype.upper())
         s = {"id": sid, "type": stype, "state": "BACKLOG", "feature": feature, "title": title, "findings": [], "created_at": _now()}
         for k in ("as_a", "i_want", "so_that", "criteria", "repro", "failing_test", "severity", "environment", "fixes",
@@ -207,7 +208,7 @@ def session_start(root, actor, request, mode="assistido"):
     def build(ctx):
         act = [s["id"] for s in ctx.board["sessions"] if s["state"] != "IDLE"]
         if act:
-            raise Refused("já existe sessão ativa: %s (feche com cs-state session close)" % ", ".join(act))
+            raise Refused("já existe sessão ativa: %s (feche com cs-estado sessao fechar)" % ", ".join(act))
         sid = engine.next_id(ctx.board, "session", "S")
         s = {"id": sid, "state": "TRIAGE", "request": request, "mode": mode, "class": None, "why": None,
              "assumptions": [], "confirmation": None, "reviews": [], "created_at": _now()}
@@ -228,7 +229,7 @@ def session_cmd(root, actor, tname, a=None):
     def build(ctx):
         s = active_session(ctx)
         if s is None:
-            raise Refused("nenhuma sessão ativa", hint="cs-state session start --request '<pedido do usuário>'")
+            raise Refused("nenhuma sessão ativa", hint="cs-estado sessao iniciar --pedido '<pedido do usuário>'")
 
         def extra(to, probs):
             ops = []
@@ -270,36 +271,36 @@ def _quick_session(ctx, spec):
     """Faixa avulsa: só com sessão triada trivial|pequena; devolve a sessão."""
     sess = active_session(ctx)
     if sess is None:
-        raise Refused("task avulsa (--quick) exige sessão triada como trivial|pequena",
-                      hint="cs-state session start --request '<pedido>' ; cs-state session triage --class trivial|pequena --why ...")
+        raise Refused("task avulsa (--rapida) exige sessão triada como trivial|pequena",
+                      hint="cs-estado sessao iniciar --pedido '<pedido>' ; cs-estado sessao triar --classe trivial|pequena --porque ...")
     klass = sess.get("class")
     if klass not in QUICK_LANE_CLASSES:
         lane = engine.lane_of(ctx, klass)
         if lane == "consulta":
-            msg = "sessão %s é classe pergunta (faixa consulta): sem escrita — use cs-state ask <agente> \"<pergunta>\"" % sess["id"]
+            msg = "sessão %s é classe pergunta (faixa consulta): sem escrita — use cs-estado perguntar <agente> \"<pergunta>\"" % sess["id"]
         elif klass:
-            msg = ("sessão %s é classe %s (fluxo completo): --quick só em trivial|pequena — use épico → feature → story → "
-                   "cs-state add task --story <US-n>" % (sess["id"], klass))
+            msg = ("sessão %s é classe %s (fluxo completo): --rapida só em trivial|pequena — use épico → feature → story → "
+                   "cs-estado adicionar tarefa --historia <US-n>" % (sess["id"], klass))
         else:
-            msg = "sessão %s sem classe: cs-state session triage --class trivial|pequena --why ..." % sess["id"]
+            msg = "sessão %s sem classe: cs-estado sessao triar --classe trivial|pequena --porque ..." % sess["id"]
         raise Refused(msg)
     if sess["state"] not in ("TRIAGE", "PLANNING", "EXECUTING"):
         raise Refused("sessão %s em %s: task avulsa só em TRIAGE|PLANNING|EXECUTING" % (sess["id"], sess["state"]))
     if spec.get("session") and spec["session"] != sess["id"]:
-        raise Refused("--session %s ≠ sessão ativa %s" % (spec["session"], sess["id"]))
+        raise Refused("--sessao %s ≠ sessão ativa %s" % (spec["session"], sess["id"]))
     return sess
 
 
 def _quick_defaults(spec, sess):
-    """--quick: story implícita da sessão; goal = título; AC padrão = verification_command. Brief continua exigindo
+    """--rapida: story implícita da sessão; goal = título; AC padrão = verification_command. Brief continua exigindo
     allowed_paths e verification_command (território e prova não afrouxam)."""
     for k in ("story", "epic", "feature", "sprint"):
         if spec.get(k):
-            raise Refused("--quick dispensa a hierarquia: não passe --%s (sem --quick para o fluxo completo)" % k)
+            raise Refused("--rapida dispensa a hierarquia: não passe --%s (sem --rapida para o fluxo completo)" % (nomes.flag_pt("--" + k)[2:] if nomes.flag_pt("--" + k) else k))
     if not spec.get("allowed_paths"):
-        raise Refused("--quick exige --allowed-path <arquivo> (território não afrouxa)")
+        raise Refused("--rapida exige --caminho-permitido <arquivo> (território não afrouxa)")
     if not (spec.get("verification_command") or "").strip():
-        raise Refused("--quick exige --verify-cmd \"<cmd>\" (prova executável não afrouxa)")
+        raise Refused("--rapida exige --verificacao \"<cmd>\" (prova executável não afrouxa)")
     spec["story"] = engine.AVULSA_PREFIX + sess["id"]
     spec["session"] = sess["id"]
     if not (spec.get("goal") or "").strip():
@@ -309,7 +310,7 @@ def _quick_defaults(spec, sess):
                                         "verified_by": "verification_command"}]
     wt = (spec.get("work_type") or "US").upper()
     if wt not in WORK_TYPES:
-        raise Refused("--work-type deve ser us|bug|fix")
+        raise Refused("--tipo-de-trabalho deve ser us|bug|fix")
     spec["work_type"] = wt
 
 
@@ -333,8 +334,8 @@ def add_task(root, actor, spec, ready=False):
         else:
             story = ctx.find("story", spec.get("story") or "")
             if not story:
-                raise Refused("toda task pertence a uma Story: --story US-n|BUG-n|FIX-n",
-                              hint="mudança pequena sem hierarquia: sessão trivial|pequena + cs-state add task --quick ...")
+                raise Refused("toda task pertence a uma Story: --historia US-n|BUG-n|FIX-n",
+                              hint="mudança pequena sem hierarquia: sessão trivial|pequena + cs-estado adicionar tarefa --rapida ...")
             if story["state"] in ("DONE", "REJECTED", "BACKLOG"):
                 raise Refused("story %s em %s: só READY/IN_PROGRESS recebe task (DoR primeiro)" % (story["id"], story["state"]))
         sess = active_session(ctx)
@@ -421,7 +422,7 @@ def dispatch(root, actor, ident, model=None, tool_use_id=None, procedencia=None,
              require_tool_use_id=False, manual=False):
     """BRIEFED → DISPATCHED. No Claude Code o despacho legítimo vem do hook pre-agent (ferramenta Agent com o id da
     delegação na description), que passa o tool_use_id. Plataformas SEM hook pre-agent (Cursor, Copilot, Codex)
-    declaram a execução com manual=True (`cs-state dispatch --manual`): tool_use_id "manual:<timestamp>",
+    declaram a execução com manual=True (`cs-estado despachar --manual`): tool_use_id "manual:<timestamp>",
     dispatch_origin "manual", consome tentativa normalmente. require_tool_use_id=True (CLI): sem tool_use_id e sem
     manual recusa — DEPOIS das guardas (a recusa por guarda continua nomeando a guarda)."""
     if manual and tool_use_id:
@@ -461,7 +462,7 @@ def dispatch(root, actor, ident, model=None, tool_use_id=None, procedencia=None,
             raise Refused(DISPATCH_VIA_AGENT, hint="despache pela ferramenta Agent com o id da delegação na description "
                           "(o hook pre-agent faz a transição e grava o tool_use_id): Agent(subagent_type=%r, model=%r, "
                           "description='%s: <resumo>'); fora do Claude Code (sem hook pre-agent) use --manual: "
-                          "cs-state dispatch --task %s --manual [--model M]" % (d["agent"], m, d["id"], tid))
+                          "cs-estado despachar --tarefa %s --manual [--modelo M]" % (d["agent"], m, d["id"], tid))
         s = ctx.find("story", t["story"])
         if s and s["state"] in ("READY", "IN_PROGRESS"):
             return [ev] + _start_story_chain(ctx, [ev], s)
@@ -475,7 +476,7 @@ _CONSULTEI_Q_RE = re.compile(r'^["\u201c\u201d]([^"\u201c\u201d]+)["\u201c\u201d
 
 
 def _search_trail(root):
-    p = os.path.join(root, hcore.STATE_DIR, "state", "memory", "search.jsonl")
+    p = hcore.zpath(root, "state/memory/search.jsonl")
     rows = []
     try:
         with open(p, encoding="utf-8") as fh:
@@ -522,12 +523,12 @@ def consultei_check(root, agent, notes):
         same = [r for r in trail if " ".join(str(r.get("query") or "").split()) == q]
         rows = [r for r in same if r.get("agent") == agent]
         if not rows and any(r.get("agent") in (None, "") for r in same):
-            probs.append("consultei: a busca %r está no rastro sem dono (agent null): rode `cs-mem search %r "
+            probs.append("consultei: a busca %r está no rastro sem dono (agent null): rode `cs-memoria buscar %r "
                          "--agent %s` e cite o que ela devolveu" % (q, q, agent))
             continue
         if not rows:
             probs.append("consultei: a consulta %r não está no rastro de busca (.swarm/state/memory/search.jsonl) de "
-                         "%s — rode cs-mem search %r --agent %s e cite o que ela devolveu" % (q, agent, q, agent))
+                         "%s — rode cs-memoria buscar %r --agent %s e cite o que ela devolveu" % (q, agent, q, agent))
             continue
         seen = set()
         for r in rows:
@@ -575,7 +576,7 @@ def submit(root, actor, tid, submission):
 
 
 def is_phantom_dispatch(d):
-    """D-1-02: delegação DISPATCHED sem tool_use_id = despacho fantasma (`cs-state dispatch` pelo Bash de motor antigo):
+    """D-1-02: delegação DISPATCHED sem tool_use_id = despacho fantasma (`cs-estado despachar` pelo Bash de motor antigo):
     só o estado mudou, nenhum subagente foi lançado."""
     return bool(d) and d.get("state") == "DISPATCHED" and not d.get("tool_use_id")
 
@@ -751,9 +752,9 @@ def waive_verify(root, actor, tid, reason, by, evidence):
 
 
 def notebook_harness_write_ok(ctx, task, f):
-    """B-49: o caderno `.claude/agent-memory/<a>/MEMORY.md` regravado pelo PRÓPRIO harness (cs-mem notebook/correct/
-    add/retract ou upgrade) não é escrita da task. Aceita só se o bloco gerado == render atual do cs-mem (mesma
-    conferência do guard: notebook_text_problems; sem cs-mem = fail-closed). Caderno de OUTRO agente: a área livre
+    """B-49: o caderno `.claude/agent-memory/<a>/MEMORY.md` regravado pelo PRÓPRIO harness (cs-memoria caderno/registrar-licao/
+    adicionar/retirar ou upgrade) não é escrita da task. Aceita só se o bloco gerado == render atual do cs-memoria (mesma
+    conferência do guard: notebook_text_problems; sem cs-memoria = fail-closed). Caderno de OUTRO agente: a área livre
     também tem de ser igual à do HEAD (o guard só deixa o dono escrever nela)."""
     owner = hcore.notebook_owner(f)
     if not owner:
@@ -936,7 +937,7 @@ def escalate(root, actor, tid, reason):
 
 
 def reroute(root, actor, tid, agent, reason, allowed_paths=None, decision=None):
-    """Troca de agente. De ESCALATED/ABSTAINED é a saída "trocar de agente" da decisão humana (--decision vira o motivo)."""
+    """Troca de agente. De ESCALATED/ABSTAINED é a saída "trocar de agente" da decisão humana (--decisao vira o motivo)."""
     reason = _joined(decision, reason)
 
     def build(ctx):
@@ -1008,7 +1009,7 @@ def amend(root, actor, tid, field, after, reason, found_by=None):
     """Correção formal do brief (evento), nunca edição silenciosa. field pode ser pontuado:
     acceptance_criteria.AC-2 | briefing.scope.out | allowed_paths ..."""
     if not reason:
-        raise Refused("--reason obrigatório")
+        raise Refused("--motivo obrigatório")
 
     def build(ctx):
         t = _task(ctx, tid)
@@ -1079,7 +1080,7 @@ def _list_by_id(lst, ident):
 def ask(root, actor, agent, question, paths=None):
     """Delegação de consulta SÓ LEITURA, já BRIEFED; sem task/story. Devolve o id (ASK-n)."""
     if not (question or "").strip():
-        raise Refused("pergunta vazia: cs-state ask <agente> \"<pergunta>\"")
+        raise Refused("pergunta vazia: cs-estado perguntar <agente> \"<pergunta>\"")
     paths = [hcore.norm_rel(p) for p in paths or []]
 
     def build(ctx):
@@ -1136,7 +1137,7 @@ def override_model(root, actor, ident, model, reason):
         tid = resolve_task_id(ctx, ident)
         t, d = _deleg(ctx, tid, ["BRIEFED", "REJECTED"])
         if not reason:
-            raise Refused("override exige --reason")
+            raise Refused("override exige --motivo")
         return [Event("delegation.override_model", d["id"], [
             ["set", ref("deleg", d["id"]), "route_override", {"model": model, "reason": reason, "at": _now(), "by": actor}]],
             {"args": {"model": model, "reason": reason}})]
@@ -1148,7 +1149,7 @@ def legacy_ack(root, actor, reason):
     ACCEPTED sem gate). Não muda estado nenhum; o validador passa a aceitar SÓ esses itens, só para eventos anteriores
     ao ack — transição nova continua sujeita a machines.json5. Ato do humano (o guard bloqueia agentes)."""
     if not (reason or "").strip():
-        raise Refused("--reason obrigatório (por que esse histórico existe: hotfix, versão antiga do motor…)")
+        raise Refused("--motivo obrigatório (por que esse histórico existe: hotfix, versão antiga do motor…)")
     import validate
 
     def build(ctx):
@@ -1161,7 +1162,7 @@ def legacy_ack(root, actor, reason):
         acked = engine.acked_hierarchy(events)
         hierarchy = [it for it in engine.hierarchy_items(ctx.board) if engine.hierarchy_key(it) not in acked]
         if not illegal and not accepted and not hierarchy:
-            raise Refused("histórico já é canônico: nada a reconhecer (validate --strict)")
+            raise Refused("histórico já é canônico: nada a reconhecer (validate --estrito)")
         return [Event("harness.legacy_ack", "harness", [], {"args": {"reason": reason.strip(), "transitions": illegal,
                                                                        "accepted": accepted, "hierarchy": hierarchy}})]
     return engine.commit(root, actor, build)

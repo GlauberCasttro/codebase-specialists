@@ -1,0 +1,212 @@
+// nomes.json5 — fonte ÚNICA dos nomes (D-65..D-70; mapa 01-MAPA-DE-RENOMEACAO). Cada entrada: "inglês (antigo)": "português (novo)".
+// Consultada por nomes.py. Ninguém mais declara lista de sinônimos. O inglês continua aceito por baixo (compatibilidade não
+// documentada); só o português aparece em ajuda, mensagens e textos emitidos. Dados gravados (chaves JSON, status, tipos,
+// ids de zona e de guarda) NÃO entram aqui.
+{
+  versao: 1,
+
+  // binários (basename; o guard normaliza por aqui)
+  binarios: {
+    "cs-state": "cs-estado",
+    "cs-mem": "cs-memoria",
+    "cs-session": "cs-sessao",
+    "cs-route": "cs-rota",
+    "cs-auto": "cs-autonomo",
+    "cs-precommit": "cs-pre-commit",
+  },
+
+  // subcomandos de 1º nível, por binário (chave = binário em inglês)
+  subcomandos: {
+    "cs-state": {
+      init: "inicializar", new: "criar", start: "iniciar", plan: "planejar", move: "mover", park: "pausar",
+      close: "fechar", reopen: "reabrir", promote: "promover", find: "buscar", show: "mostrar", tree: "arvore",
+      check: "conferir", migrate: "migrar", board: "quadro", next: "proximo", why: "porque", status: "status",
+      validate: "validar", version: "versao", ask: "perguntar", consult: "consultar", dispatch: "despachar",
+      ready: "preparar", submit: "entregar", return: "devolver", verify: "verificar", review: "revisar",
+      accept: "aceitar", reject: "rejeitar", retry: "repetir", escalate: "escalar", block: "bloquear",
+      reroute: "redirecionar", abstain: "abster", delegate: "delegar", amend: "emendar", brief: "instruir",
+      drop: "descartar", reverify: "reverificar", "waive-verify": "dispensar-verificacao",
+      "legacy-ack": "reconhecer-legado", session: "sessao", autonomy: "autonomia",
+      add: "adicionar", epic: "epico", feature: "feature", story: "historia", sprint: "sprint",
+    },
+    "cs-auto": {
+      propose: "propor", status: "status", plan: "planejar", tick: "avancar", report: "relatorio",
+      reflect: "refletir", orphan: "orfao", "final-review": "revisao-final", escalate: "escalar", pause: "pausar",
+      resume: "retomar", spend: "gastar", approve: "aprovar", amend: "emendar", resolve: "resolver",
+      stop: "parar", abort: "abortar", senha: "senha", conferir: "conferir",
+    },
+    "cs-mem": {
+      add: "adicionar", correct: "registrar-licao", retract: "retirar", inject: "injetar", archive: "arquivar",
+      check: "conferir", search: "buscar", revalidate: "revalidar", consolidate: "consolidar",
+      stats: "estatisticas", notebook: "caderno",
+    },
+    "cs-session": { save: "salvar", load: "carregar" },
+    "cs-route": {
+      recommend: "recomendar", override: "sobrepor", outcome: "resultado", anular: "anular", stats: "estatisticas",
+    },
+    "cs-precommit": {},
+  },
+
+  // subcomandos aninhados: binário -> subcomando (en) -> { en: pt }
+  aninhados: {
+    "cs-auto": { plan: { "add-node": "adicionar-no", "edit-node": "editar-no", reset: "reiniciar", submit: "submeter" } },
+    // D-74 (2º nível, palavra comum vai a pt): transições de nível, sessão, autonomia e consulta
+    "cs-state": {
+      epic: { activate: "ativar", done: "concluir", drop: "descartar" },
+      feature: { ready: "pronto", start: "iniciar", done: "concluir", drop: "descartar" },
+      story: { ready: "pronto", start: "iniciar", review: "revisar", done: "concluir", reject: "rejeitar",
+               requeue: "reenfileirar" },
+      sprint: { plan: "planejar", start: "iniciar", review: "revisar", close: "fechar" },
+      session: { start: "iniciar", triage: "triar", confirm: "confirmar", answer: "responder", plan: "planejar",
+                 execute: "executar", replan: "replanejar", verify: "verificar", review: "revisar",
+                 report: "relatorio", close: "fechar", status: "status" },
+      consult: { cancel: "cancelar" },
+      autonomy: { start: "iniciar", status: "status", stop: "parar", report: "relatorio", spend: "gasto",
+                  resume: "retomar" },
+    },
+  },
+
+  // valores de 2º nível (cs-state criar|new <tipo>; `epico` já era alias depreciado)
+  valores: {
+    "cs-state": {
+      new: { epic: "epico", sprint: "sprint", feature: "feature", story: "historia", task: "tarefa" },
+      add: { epic: "epico", sprint: "sprint", feature: "feature", story: "historia", task: "tarefa" },
+    },
+  },
+
+  // atos humanos (só no terminal do founder): binário -> subcomandos em inglês. O guard consulta por aqui nos dois nomes.
+  atos_humanos: {
+    "cs-state": ["waive-verify", "legacy-ack"],
+    // = auto.py HUMAN_CMDS: inclui `senha` (definir a senha) e `conferir` (recalcular as HMACs)
+    "cs-auto": ["approve", "amend", "resolve", "stop", "abort", "senha", "conferir"],
+  },
+
+  // flags (D-67 item 1; D-73): inglês aceito por baixo, ajuda só em pt. Precedente do motor + D-67 item 6 + D-73.
+  flags: {
+    "--type": "--tipo", "--as-a": "--como", "--i-want": "--quero", "--so-that": "--para", "--reason": "--motivo",
+    "--failing-test": "--reproducao", "--objective": "--objetivo", "--metric": "--metrica", "--goal": "--meta",
+    "--epic": "--epico", "--accept-cmd": "--aceite", "--proving-test": "--teste", "--criterion": "--criterio",
+    "--standalone": "--avulsa", "--return": "--devolver", "--reviewer": "--revisor",
+    // D-73
+    "--title": "--titulo", "--summary": "--resumo", "--verify-cmd": "--verificacao",
+    "--allowed-path": "--caminho-permitido", "--request": "--pedido", "--wrong": "--errado", "--right": "--certo",
+    // D-74 (flags secundárias, palavra comum vai a pt; jargão fica: --agent --rule --tag --check --commit --promote
+    // --id --dry-run --hot-path --security-gate --state-tree --kind --from --ref --ac --deps --spec --usd --json)
+    "--task": "--tarefa", "--story": "--historia", "--stories": "--historias", "--session": "--sessao",
+    "--wave": "--onda", "--depends-on": "--depende-de", "--protected-path": "--caminho-protegido", "--out": "--fora",
+    "--subtask": "--subtarefa", "--class": "--classe", "--why": "--porque", "--note": "--nota", "--by": "--por",
+    "--verdict": "--veredito", "--findings": "--achados", "--model": "--modelo", "--risk": "--risco",
+    "--files-changed": "--arquivos-alterados", "--decision": "--decisao", "--field": "--campo", "--after": "--depois",
+    "--found-by": "--achado-por", "--phase": "--fase", "--severity": "--severidade", "--environment": "--ambiente",
+    "--fixes": "--corrige", "--regression": "--regressao", "--reopens": "--reabre", "--accept-file": "--arquivo-aceite",
+    "--mode": "--modo", "--quick": "--rapida", "--work-type": "--tipo-de-trabalho", "--ready": "--pronto",
+    "--add": "--adicionar", "--paths": "--caminhos", "--strict": "--estrito", "--allow-empty": "--permitir-vazio",
+    "--budget": "--orcamento", "--assume": "--premissa", "--readonly": "--somente-leitura",
+    "--text": "--texto", "--scope": "--escopo", "--fact": "--fato", "--choice": "--escolha",
+    "--escalation": "--escalada", "--covers": "--cobre", "--nodes": "--nos", "--node": "--no",
+    "--condition": "--condicao", "--evidence": "--evidencia", "--provenance": "--procedencia", "--path": "--caminho",
+    "--did": "--feito", "--next": "--proximo", "--blocked": "--bloqueado", "--success": "--sucesso",
+  },
+  // flags sem valor (store_true) entre as de cima, no nome inglês
+  flags_booleanas: ["--standalone", "--return"],
+
+  // skills emitidas (nome da skill = nome da pasta = nome do template)
+  skills: {
+    "save-session": "salvar-sessao", "load-session": "carregar-sessao", correct: "registrar-licao",
+    "plan-sprint": "planejar-sprint", "feature-autonoma": "iniciar-feature-autonoma",
+    board: "quadro-de-trabalho", "new-epic": "criar-epico", "new-sprint": "criar-sprint",
+    "new-feature": "criar-feature", "new-story": "criar-historia", "new-task": "criar-tarefa",
+    "close-epic": "fechar-epico", "close-feature": "fechar-feature", "close-sprint": "fechar-sprint",
+    "close-story": "fechar-historia", "close-task": "fechar-tarefa", move: "mover-item-do-quadro",
+    reopen: "reabrir-item", park: "pausar-feature", "auto-status": "status-feature-autonoma",
+    "auto-plan": "planejar-feature-autonoma", "auto-tick": "avancar-feature-autonoma",
+    "auto-report": "relatorio-feature-autonoma",
+  },
+  // skills que saem (B-100: eram atos humanos, só no terminal)
+  skills_removidas: ["auto-approve", "auto-amend", "auto-resolve", "auto-stop", "auto-abort"],
+  // skill por agente: "<agente>-playbooks" -> "seguir-roteiros-do-<agente>"
+  skill_por_agente: { sufixo_antigo: "-playbooks", prefixo_novo: "seguir-roteiros-do-" },
+
+  // templates em assets/templates (relativo): antigo -> novo
+  templates: {
+    "session-save.md": "salvar-sessao.md", "session-load.md": "carregar-sessao.md", "correct.md": "registrar-licao.md",
+    "plan-sprint.md": "planejar-sprint.md", "feature-autonoma.md": "iniciar-feature-autonoma.md",
+    "state/board.md": "state/quadro-de-trabalho.md", "state/new-epic.md": "state/criar-epico.md",
+    "state/new-sprint.md": "state/criar-sprint.md", "state/new-feature.md": "state/criar-feature.md",
+    "state/new-story.md": "state/criar-historia.md", "state/new-task.md": "state/criar-tarefa.md",
+    "state/close-epic.md": "state/fechar-epico.md", "state/close-feature.md": "state/fechar-feature.md",
+    "state/close-sprint.md": "state/fechar-sprint.md", "state/close-story.md": "state/fechar-historia.md",
+    "state/close-task.md": "state/fechar-tarefa.md", "state/move.md": "state/mover-item-do-quadro.md",
+    "state/reopen.md": "state/reabrir-item.md", "state/park.md": "state/pausar-feature.md",
+    "state/auto-status.md": "state/status-feature-autonoma.md", "state/auto-plan.md": "state/planejar-feature-autonoma.md",
+    "state/auto-tick.md": "state/avancar-feature-autonoma.md", "state/auto-report.md": "state/relatorio-feature-autonoma.md",
+    "playbooks-skill.md": "seguir-roteiros.md", "orchestrator.md": "orquestrador.md",
+  },
+
+  // atalhos do make (27 alvos, mapa §4)
+  atalhos: {
+    next: "proximo-passo", board: "quadro-de-trabalho", "new-epic": "criar-epico", "new-sprint": "criar-sprint",
+    "new-feature": "criar-feature", "new-story": "criar-historia", "new-task": "criar-tarefa",
+    plan: "planejar-item-na-sprint", "sprint-start": "iniciar-sprint", "sprint-review": "revisar-sprint",
+    "sprint-close": "fechar-sprint", brief: "gerar-instrucao-da-tarefa", dispatch: "despachar-tarefa",
+    verify: "verificar-tarefa", review: "revisar-tarefa", accept: "aceitar-tarefa", reject: "rejeitar-tarefa",
+    abstain: "abster-se-da-tarefa", "session-save": "salvar-sessao", "session-load": "carregar-sessao",
+    mem: "buscar-na-memoria", "autonomy-start": "iniciar-autonomia", "autonomy-status": "status-autonomia",
+    selftest: "rodar-autoteste", validate: "validar-estado", drift: "conferir-integridade-do-motor", help: "ajuda",
+  },
+
+  // arquivos emitidos/instalados fora da .swarm/ (caminho relativo à raiz do alvo)
+  arquivos: {
+    ".claude/orchestrator.md": ".claude/orquestrador.md",
+    ".cursor/rules/cs-orchestrator.mdc": ".cursor/rules/cs-orquestrador.mdc",
+    ".claude/hooks/cs-guard.sh": ".claude/hooks/cs-guarda.sh",
+  },
+
+  // agentes com nome fixo (o arquivo vem do nome do agente em cada plataforma)
+  agentes: { reviewer: "revisor" },
+
+  // pastas e arquivos da .swarm/ (fase 2; relativo a .swarm/). Casa por prefixo de segmentos, o mais longo vence.
+  pastas: {
+    bin: "motor/comandos",
+    harness: "motor/harness",
+    "harness/adapters": "motor/harness/adaptadores",
+    "specialists.mk": "motor/atalhos.mk",
+    facts: "projeto/fatos",
+    "facts/inventory.json5": "regeneracao/inventario.json5",
+    "facts/graph.json5": "regeneracao/grafo.json5",
+    knowledge: "projeto/conhecimento",
+    "team.json5": "projeto/time.json5",
+    "run.json5": "projeto/execucao.json5",
+    territories: "projeto/contexto/territorios",
+    state: "trabalho/estado",
+    backlog: "trabalho/backlog",
+    archive: "trabalho/arquivo",
+    "events.jsonl": "trabalho/eventos.jsonl",
+    memory: "trabalho/memoria",
+    "state/memory": "trabalho/memoria",
+    session: "trabalho/sessao",
+    "state/sessoes": "trabalho/sessao",
+    "INDEX.md": "trabalho/INDICE.md",
+    "approvals.jsonl": "projeto/aprovacoes/approvals.jsonl",
+    "team-approvals.jsonl": "projeto/aprovacoes/team-approvals.jsonl",
+    "acceptance.json5": "projeto/aprovacoes/acceptance.json5",
+    "emit/manifest.json5": "regeneracao/manifesto-emit.json5",
+    playbooks: "regeneracao/roteiros",
+    probes: "regeneracao/sondas",
+    panel: "regeneracao/painel",
+    cards: "regeneracao/cartoes",
+    stages: "regeneracao/etapas",
+    evidence: "regeneracao/evidencias",
+    "interview.jsonl": "regeneracao/entrevista.jsonl",
+    "team-derivation.json5": "regeneracao/team-derivation.json5",
+    "team-validation.json5": "regeneracao/team-validation.json5",
+    "spotcheck.jsonl": "regeneracao/spotcheck.jsonl",
+    "ledger.jsonl": "regeneracao/ledger.jsonl",
+    "report.md": "regeneracao/report.md",
+    tmp: "trabalho/temporario",
+    backups: "trabalho/copias",
+    "brief-schema.json5": "docs/brief-schema.json5",
+  },
+  // o que NÃO muda de nome (documentado para a varredura): .engine/, instance.json (sinal do outro harness)
+  pastas_fixas: [".engine", "instance.json"],
+}

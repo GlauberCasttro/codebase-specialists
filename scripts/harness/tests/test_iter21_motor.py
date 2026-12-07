@@ -22,7 +22,7 @@ def _ctx(root):
 
 
 def _trail(root, query, ids, agent=AG):
-    p = os.path.join(root, hcore.STATE_DIR, "state", "memory", "search.jsonl")
+    p = hcore.zpath(root, "state/memory/search.jsonl")
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, "a", encoding="utf-8") as fh:
         fh.write(json.dumps({"agent": agent, "query": query, "ids": ids, "hits": len(ids)}) + "\n")
@@ -171,7 +171,7 @@ class TestCadernoSeloNaoEhAceite(TestD002D003Caderno):
         self.assertEqual(mem.block_seal_state(mem.split_notebook(old)[0]), "ok")
         why = guard.decide_notebook(self.root, self.sub, NB, "Write", {"content": old})
         self.assertIsNotNone(why)
-        self.assertIn("cs-mem notebook --agent %s" % AG, why)
+        self.assertIn("cs-memoria caderno --agent %s" % AG, why)
         self.assertIn(NB, why)
         self.assertTrue(self._staged_blocked(old))
 

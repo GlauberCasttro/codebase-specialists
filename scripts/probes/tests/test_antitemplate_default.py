@@ -40,11 +40,11 @@ class AntitemplateDefault(unittest.TestCase):
         with open(os.path.join(DEFAULT_CONTROL, "code-reviewer.md")) as fh:
             body = fh.read().split("---", 2)[2]
         for a in team["agents"]:
-            if a["name"] == "reviewer":
+            if a["name"] == "revisor":
                 a["card"]["mission"] = body
         write_json(self.root, sp_path(self.root, "team.json5"), team)
         rep = run_antitemplate(self.root, DEFAULT_CONTROL)
-        self.assertFalse(rep["agents"]["reviewer"]["pass"])
+        self.assertFalse(rep["agents"]["revisor"]["pass"])
 
 
 if __name__ == "__main__":

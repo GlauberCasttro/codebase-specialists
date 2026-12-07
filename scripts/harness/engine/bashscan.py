@@ -11,6 +11,8 @@ import os
 import re
 import shlex
 
+import nomes
+
 SEPARATORS = {";", "&&", "||", "|", "&", "|&", "(", ")", ";;", "{", "}"}
 WRAPPERS = {"sudo", "env", "nohup", "time", "command", "exec", "nice", "ionice", "stdbuf", "timeout", "builtin"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish", "csh", "tcsh"}
@@ -200,21 +202,32 @@ def _parse_interp(prog, args):
     return info
 
 
+def _swarm_base(hp):
+    """A `.swarm/` do alvo, a partir do realpath do state.py: `.swarm/harness/state.py` (layout antigo) ou
+    `.swarm/motor/harness/state.py` (zonas); não depende do NOME da pasta, só da profundidade de cada layout."""
+    st = hp.get("state")
+    if not st:
+        return None
+    d = os.path.dirname(st)
+    up = os.path.dirname(d)
+    return os.path.dirname(up) if os.path.basename(up) == "motor" and os.path.basename(d) == "harness" else up
+
+
 def _harness_script(s, state, hp, script, rest):
     """Script de arquivo (sh|bash <script>, python3 [-W v] <script>): se for do harness vira harness_call."""
     if _expandable(script):
         norm = os.path.normpath(script)  # fail-closed: '.swarm//harness', '.swarm/./bin', 'x/../harness' casam
-        m = re.search(r"(?:^|/)\.swarm/((?:harness|bin)/.*)$", norm)
+        m = re.search(r"(?:^|/)\.swarm/((?:motor/(?:harness|comandos)|harness|bin)/.*)$", norm)
         if not m:
             if ".swarm" in norm.split("/"):
                 s.unanalyzable.append("script sob .swarm por variável/~ não resolvido: %r" % script)
             return  # script comum com variável: segue como antes
         suf = os.path.normpath(m.group(1))
-        base = hp.get("state") and os.path.dirname(os.path.dirname(hp["state"]))
+        base = _swarm_base(hp)
         cand = os.path.realpath(os.path.join(base, suf)) if base and not _expandable(suf) else None
         for key, path in hp.items():
             if cand and path and cand == path:
-                s.harness_calls.append({"tool": key.replace("bin_", ""), "argv": rest, "cwd": state["cwd"]})
+                s.harness_calls.append({"tool": key.replace("bin_", "").split("~")[0], "argv": rest, "cwd": state["cwd"]})
                 return
         s.unanalyzable.append("script do harness por variável/~ não resolvido: %r" % script)
         return
@@ -224,7 +237,7 @@ def _harness_script(s, state, hp, script, rest):
     rp = os.path.realpath(sp)
     for key, path in hp.items():
         if path and rp == path:
-            s.harness_calls.append({"tool": key.replace("bin_", ""), "argv": rest, "cwd": state["cwd"]})
+            s.harness_calls.append({"tool": key.replace("bin_", "").split("~")[0], "argv": rest, "cwd": state["cwd"]})
             return
 
 
@@ -341,13 +354,14 @@ def _scan_segment(seg, state, s, root, hp):
     if real_prog:
         rp = os.path.realpath(real_prog)
         for key, path in hp.items():
-            tool = key.replace("bin_", "")
+            tool = key.replace("bin_", "").split("~")[0]  # `bin_state~pt`: o mesmo comando pelo nome em português
             if path and rp == path:
                 s.harness_calls.append({"tool": tool, "argv": args, "cwd": state["cwd"]})
                 return
 
-    if prog in ("cs-state", "cs-mem", "cs-session", "cs-route"):
-        s.harness_calls.append({"tool": {"cs-state": "state", "cs-mem": "mem", "cs-session": "session", "cs-route": "route"}[prog],
+    canon = nomes.binario_en(prog)  # cs-estado == cs-state etc.: o mesmo veredito pelos dois nomes
+    if canon in ("cs-state", "cs-mem", "cs-session", "cs-route"):
+        s.harness_calls.append({"tool": {"cs-state": "state", "cs-mem": "mem", "cs-session": "session", "cs-route": "route"}[canon],
                                 "argv": args, "cwd": state["cwd"]})
         return
     if prog == "cd":
@@ -659,8 +673,20 @@ def _note_git_config_names(state, prog, args, envs):
             env[name] = None
 
 
-DANGER_KEY_RE = re.compile(r"^(core\.hookspath|remote\.[^=]*\.(url|pushurl))(=|$)")
-DANGER_WHY = "desliga os hooks ou reaponta o remoto: ato humano"
+# Lista ÚNICA das chaves de config do git que desligam os hooks, reapontam o remoto ou EXECUTAM comando (B-97): as 4 portas
+# (`git -c`, `--config-env`, GIT_CONFIG_KEY_n e `git config`) a consultam. Comparação em minúsculas (o git ignora a caixa
+# da seção e da variável; a subseção pode ter caixa, mas errar para mais é fail-closed).
+DANGER_KEY_RE = re.compile(
+    r"^(core\.(hookspath|fsmonitor|pager|sshcommand|editor|askpass|gitproxy)"
+    r"|remote\.[^=]*\.(url|pushurl|receivepack|uploadpack|vcs)"
+    r"|diff\.external|diff\.[^=]*\.(textconv|command)"
+    r"|credential\.helper|credential\.[^=]*\.helper"
+    r"|alias\.[^=]+"
+    r"|filter\.[^=]*\.(clean|smudge|process)"
+    r"|merge\.[^=]*\.driver|difftool\.[^=]*\.cmd|mergetool\.[^=]*\.cmd"
+    r"|pager\.[^=]+|sequence\.editor|gpg\.program|gpg\.[^=]*\.program|web\.browser|browser\.[^=]*\.cmd"
+    r"|uploadpack\.packobjectshook|include\.path|includeif\.[^=]*\.path)(=|$)")
+DANGER_WHY = "desliga os hooks, reaponta o remoto ou executa comando (config do git): ato humano"
 ENV_OPAQUE = ("GIT_CONFIG_PARAMETERS", "GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_CONFIG")
 
 
@@ -722,7 +748,7 @@ def git_problem(sub, args, protected_branches):
     low = [a.lower() for a in args]
     if sub == "config" and not _is_listing(sub, args) and any(
             _danger_key(a) for a in low):
-        return "git config de core.hooksPath/remote.*.url desliga os hooks ou reaponta o remoto: ato humano"
+        return "git config de %s: %s" % (next(a for a in low if _danger_key(a)).split("=")[0], DANGER_WHY)
     if sub in ("commit", "merge", "push", "am", "cherry-pick", "rebase", "revert"):
         skip = False
         for a in args:

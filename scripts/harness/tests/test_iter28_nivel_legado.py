@@ -16,7 +16,7 @@ LEGACY = [("epic", "activate"), ("epic", "done"), ("epic", "drop"),
           ("story", "ready"), ("story", "start"), ("story", "review"), ("story", "done"),
           ("story", "reject"), ("story", "requeue"),
           ("sprint", "start"), ("sprint", "review"), ("sprint", "close")]
-CMD_RX = re.compile(r"`(cs-state [^`]+)`")
+CMD_RX = re.compile(r"`(cs-estado [^`]+)`")
 PLACEHOLDER = {"<EPC-nnn>": "EPC-001", "<SPR-nnn>": "SPR-001", "<FEA-nnn>": "FEA-001", "<FEA-nnn do backlog>": "FEA-002",
                "<id da story>": "US-001", "<id da task>": "US-001/01", "<agente gate>": "reviewer",
                "<PASS|FAIL|NEEDS_SPECIALIST>": "PASS", "<motivo>": "motivo da Ana", "<resumo>": "resumo da Ana",
@@ -58,15 +58,15 @@ class TabelaApontaComandosReais(unittest.TestCase):
 
     def test_corrigidos_nao_apontam_comando_que_recusa_no_estado(self):
         txt = lambda lvl, tr: "\n".join(state.LEGACY_LEVEL_TO_TREE[(lvl, tr)])  # noqa: E731
-        self.assertNotRegex(txt("epic", "drop"), r"cs-state drop <EPC")
+        self.assertNotRegex(txt("epic", "drop"), r"cs-estado descartar <EPC")
         for lvl, tr in (("story", "review"), ("sprint", "review")):
-            self.assertNotRegex(txt(lvl, tr), r"cs-state check\b")
-            self.assertRegex(txt(lvl, tr), r"`cs-state review <id da task> --by ")
+            self.assertNotRegex(txt(lvl, tr), r"cs-estado conferir\b")
+            self.assertRegex(txt(lvl, tr), r"`cs-estado revisar <id da task> --por ")
         for lvl, tr in (("story", "reject"), ("story", "requeue")):
-            self.assertNotRegex(txt(lvl, tr), r"cs-state reopen\b")
-        self.assertRegex(txt("story", "reject"), r"`cs-state reject <id da task> --reason ")
-        self.assertRegex(txt("story", "requeue"), r"`cs-state (park|move) ")
-        self.assertRegex(txt("story", "requeue"), r"`cs-state escalate <id da task> --reason ")  # antes do submit
+            self.assertNotRegex(txt(lvl, tr), r"cs-estado reabrir\b")
+        self.assertRegex(txt("story", "reject"), r"`cs-estado rejeitar <id da task> --motivo ")
+        self.assertRegex(txt("story", "requeue"), r"`cs-estado (pausar|mover) ")
+        self.assertRegex(txt("story", "requeue"), r"`cs-estado escalar <id da task> --motivo ")  # antes do submit
 
     def test_placeholder_neutro_para_story_e_task(self):
         for lvl, tr in LEGACY:
@@ -99,16 +99,16 @@ class NivelLegadoEmArvore(unittest.TestCase):
             with self.subTest(" ".join(argv[:2])):
                 self.assertEqual(code, 1, msg)
                 self.assertNotRegex(msg, r"inexistente")
-                self.assertRegex(msg, r"`cs-state (start|close|drop|check|park|move|review|reject)\b")
+                self.assertRegex(msg, r"`cs-estado (iniciar|fechar|descartar|conferir|pausar|mover|revisar|rejeitar)\b")
                 self.assertEqual(snapshot(self.root), snap)
 
     def test_pares_start_close_exatos(self):
-        for (lvl, tr), want in {("epic", "activate"): "start", ("feature", "start"): "start", ("story", "start"): "start",
-                                ("sprint", "start"): "start", ("epic", "done"): "close", ("feature", "done"): "close",
-                                ("story", "done"): "close", ("sprint", "close"): "close"}.items():
+        for (lvl, tr), want in {("epic", "activate"): "iniciar", ("feature", "start"): "iniciar", ("story", "start"): "iniciar",
+                                ("sprint", "start"): "iniciar", ("epic", "done"): "fechar", ("feature", "done"): "fechar",
+                                ("story", "done"): "fechar", ("sprint", "close"): "fechar"}.items():
             code, out, err = cs(self.root, lvl, tr, "--id", self.ids[lvl])
             self.assertEqual(code, 1)
-            self.assertIn("cs-state " + want, out + err)
+            self.assertIn("cs-estado " + want, out + err)
 
     def test_epic_drop_aponta_o_caminho_que_a_arvore_executa(self):
         # sem descarte de épico na árvore: descartar a sprint nunca iniciada e encerrar o épico com o motivo.
@@ -118,13 +118,13 @@ class NivelLegadoEmArvore(unittest.TestCase):
         self.assertEqual(code, 1, out + err)
         cmds = CMD_RX.findall(out + err)
         real = {"<SPR-nnn>": spr, "<EPC-nnn>": self.ids["epic"]}
-        run = [c for c in cmds if c.startswith("cs-state drop <SPR") or c.startswith("cs-state close <EPC")]
+        run = [c for c in cmds if c.startswith("cs-estado descartar <SPR") or c.startswith("cs-estado fechar <EPC")]
         self.assertEqual(len(run), 2, cmds)
         for c in run:
             for k, v in real.items():
                 c = c.replace(k, v)
             cs_ok(self.root, *argv_of(c))
-        self.assertIn("/archive/", cs_ok(self.root, "show", self.ids["epic"]))
+        self.assertIn(".swarm/trabalho/arquivo/", cs_ok(self.root, "show", self.ids["epic"]))
 
 
 if __name__ == "__main__":

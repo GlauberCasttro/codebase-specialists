@@ -20,8 +20,8 @@ class FixWithoutPanel(unittest.TestCase):
         derive(self.root)
         bad = card("dev-billing")
         bad["anchors"] = ["src/billing/invoice.py", "src/billing/nao_existe.py"]
-        self.put(".swarm/tmp/bad.json5", bad)
-        self.assertEqual(cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/tmp/bad.json5")[0], 0)
+        self.put(".swarm/trabalho/temporario/bad.json5", bad)
+        self.assertEqual(cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/trabalho/temporario/bad.json5")[0], 0)
         self.assertFalse(os.path.exists(sp_path(self.root, "panel", "dev-billing.json5")))
 
     def tearDown(self):
@@ -36,8 +36,8 @@ class FixWithoutPanel(unittest.TestCase):
         return rel
 
     def test_existence_fix_accepted_without_panel(self):
-        self.put(".swarm/tmp/fix.json5", card("dev-billing"))
-        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/tmp/fix.json5",
+        self.put(".swarm/trabalho/temporario/fix.json5", card("dev-billing"))
+        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/trabalho/temporario/fix.json5",
                         "--note", "conserto de existência")
         self.assertEqual(code, 0, o + e)
         st = read_json(sp_path(self.root, "cards", "status.json5"))["dev-billing"]
@@ -48,14 +48,14 @@ class FixWithoutPanel(unittest.TestCase):
         row = [r for r in card_status(self.root) if r["agent"] == "dev-billing"][0]
         self.assertEqual(row["problems_drafted"], [], row)  # não é "alterado fora de card set|revise"
         # sem falta de existência no cartão atual, sem painel não há o que consertar
-        self.assertEqual(cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/tmp/fix.json5",
+        self.assertEqual(cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/trabalho/temporario/fix.json5",
                             "--note", "outra")[0], 2)
 
     def test_fix_without_panel_still_checks_new_card(self):
         worse = card("dev-billing")
         worse["anchors"] = ["src/billing/outro_inexistente.py"]
-        self.put(".swarm/tmp/worse.json5", worse)
-        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/tmp/worse.json5",
+        self.put(".swarm/trabalho/temporario/worse.json5", worse)
+        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/trabalho/temporario/worse.json5",
                         "--note", "x")
         self.assertEqual(code, 2, o + e)
         self.assertIn("outro_inexistente.py", e)

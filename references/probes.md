@@ -2,22 +2,22 @@
 
 Normativo para `scripts/probes/` (e para quem conduz a fase 6/7 e o aceite). Especialização é
 **provada por sonda com gabarito mecânico**, nunca declarada (premissa 5). O banco nasce dos **fatos**
-(`.swarm/facts/*.json5`), nunca de LLM; o modelo só responde e (no tipo POR-QUÊ) é julgado por painel.
+(`.swarm/projeto/fatos/*.json5`), nunca de LLM; o modelo só responde e (no tipo POR-QUÊ) é julgado por painel.
 
 ## 1. Comandos
 
 | Comando | Lê | Escreve | Gate |
 |---|---|---|---|
-| `cs.py probes generate [--seed S]` | facts, `team.json5` | `probes/bank.json5` | — |
+| `cs.py probes generate [--seed S]` | facts, `.swarm/projeto/time.json5` | `.swarm/regeneracao/sondas/bank.json5` | — |
 | `cs.py probes generate --rotate --agent <agente>` | bank, facts | sondas NOVAS só de `<agente>` no bank (os outros intactos) | — |
-| `cs.py probes exam-pack <agente>` | bank | `probes/exams/<agente>.questions.json5` (sem respostas) | — |
-| `cs.py probes exam-pack <agente> --out <dir>` | bank, repo | `<dir>` (`<alvo>/.swarm/tmp/exam/<agente>`): perguntas + clone local do alvo com histórico, **sem** `.swarm/` (exame isolado) | — |
-| `cs.py probes check <agente> [--answers F]` | bank, `exams/<agente>.answers.json5`, `panel/<agente>.json5` | `probes/reports/<agente>.json5`, `probes/report.json5` | G4 |
+| `cs.py probes exam-pack <agente>` | bank | `.swarm/regeneracao/sondas/exams/<agente>.questions.json5` (sem respostas) | — |
+| `cs.py probes exam-pack <agente> --out <dir>` | bank, repo | `<dir>` (`<alvo>/.swarm/trabalho/temporario/exam/<agente>`): perguntas + clone local do alvo com histórico, **sem** `.swarm/` (exame isolado) | — |
+| `cs.py probes check <agente> [--answers F]` | bank, `exams/<agente>.answers.json5`, `.swarm/regeneracao/painel/<agente>.json5` | `.swarm/regeneracao/sondas/reports/<agente>.json5`, `.swarm/regeneracao/sondas/report.json5` | G4 |
 | `cs.py probes baseline-filter <agente> [--answers F]` | bank, `exams/<agente>.baseline.json5` | bank (`discriminative`, `baseline`) | G4 (delta) |
-| `cs.py probes anticola [--cards DIR]` | bank, `team.json5`, cartões emitidos | `probes/anticola.json5` | regra 6 |
-| `cs.py probes existence` | `team.json5`, facts, repo | `probes/existence.json5` | G2 |
-| `cs.py probes antitemplate --control T [--threshold 0.35]` | `team.json5`, team de controle | `probes/antitemplate.json5` | G3 |
-| `cs.py probes memory-recall [--mem mem.py]` | bank, busca de memória | `probes/memory-recall.json5` | G8 |
+| `cs.py probes anticola [--cards DIR]` | bank, `.swarm/projeto/time.json5`, cartões emitidos | `.swarm/regeneracao/sondas/anticola.json5` | regra 6 |
+| `cs.py probes existence` | `.swarm/projeto/time.json5`, facts, repo | `.swarm/regeneracao/sondas/existence.json5` | G2 |
+| `cs.py probes antitemplate --control T [--threshold 0.35]` | `.swarm/projeto/time.json5`, team de controle | `.swarm/regeneracao/sondas/antitemplate.json5` | G3 |
+| `cs.py probes memory-recall [--mem mem.py]` | bank, busca de memória | `.swarm/regeneracao/sondas/memory-recall.json5` | G8 |
 
 Tudo é determinístico (mesma entrada + semente → mesmos bytes), escrito atomicamente e só dentro de
 `<alvo>/.swarm/`. Exit ≠ 0 quando o gate reprova. Leitura e escrita em JSON5 (§8-decies);
@@ -60,11 +60,11 @@ Resposta correta: `NENHUM`/`none`/`não existe`. Afirmar existência = **alucina
   `exams/<agente>.answers.json5` = `[{id, answer, evidence: ["arquivo:linha" | "comando"]}]`.
 - `must_cite_evidence`: sem evidência → sonda falha. Evidência tem de existir: arquivo do repo com
   linha dentro do arquivo, ou comando de `operations.json5`, ou comando de inspeção (`git`, `grep`, `rg`,
-  `ls`, `find`, `cat`, `sed`, `head`, `tail`, `wc`, `awk`, `cs.py`, `cs-mem`). Evidência inexistente
+  `ls`, `find`, `cat`, `sed`, `head`, `tail`, `wc`, `awk`, `cs.py`, `cs-memoria`). Evidência inexistente
   conta como **alucinação** (veto) — inventar fonte é o mesmo erro que inventar fato.
 - Score território / cross = acertos ÷ sondas **discriminativas** (`discriminative != false`).
   Alucinações contam em todas as sondas (inclusive não-discriminativas).
-- POR-QUÊ: o pré-check mecânico decide provisoriamente; `panel/<agente>.json5` = `{id: "PASS"|"FAIL"}`
+- POR-QUÊ: o pré-check mecânico decide provisoriamente; `.swarm/regeneracao/painel/<agente>.json5` = `{id: "PASS"|"FAIL"}`
   sobrepõe. Enquanto houver pendência, o relatório sai `provisional: true`.
 - **G4** (ARCHITECTURE §9): território ≥ 0,85; cross ≥ 0,70; 0 alucinação; delta > 0 sobre o baseline
   (score bruto em todas as sondas − score bruto do baseline). Sem baseline → FAIL ("delta não medido").
@@ -77,7 +77,7 @@ sai do score (ex.: negativas acertadas por chute "NENHUM"). Guarda `baseline[<ag
 
 ## 5. Anti-cola (`anticola`, regra 6 do team-schema)
 
-Reprova se uma resposta canônica aparece literal em texto de `team.json5` (todas as strings, exceto
+Reprova se uma resposta canônica aparece literal em texto de `.swarm/projeto/time.json5` (todas as strings, exceto
 chaves de referência `facts`, `facts_used`, `invariants`, `id`) ou em cartões emitidos (`--cards`):
 `path:linha` (±3, também `path#Lnn`), comando exato normalizado, prefixo ≥7 de sha. Id de fato com
 prefixo de sha (`hist.fix.<sha12>`) gera **aviso**: não renderize ids no cartão. Para não colidir com
@@ -85,7 +85,7 @@ prefixo de sha (`hist.fix.<sha12>`) gera **aviso**: não renderize ids no cartã
 
 ## 6. Existence Ratio (`existence`, G2)
 
-Extrai de `team.json5` (territory/reads, core.lines e cartões: anchors, playbooks, rules, knows,
+Extrai de `.swarm/projeto/time.json5` (territory/reads, core.lines e cartões: anchors, playbooks, rules, knows,
 refuses, footguns, mission, description, done_when) todo path/glob, símbolo (`Identificador` entre
 crases) e comando (trecho entre crases iniciado por executável conhecido). Existe = arquivo/diretório
 do repo (linha ≤ tamanho), glob que casa ≥1 arquivo, símbolo do grafo ou palavra presente no produto,
@@ -120,16 +120,16 @@ conf_a_b, conf_b_a}]`; `rationale` (ADR com evidência arquivo:linha; `data.key_
 ## 10. Exame isolado, refino, modo fechado, juízes e lacunas
 
 - **Exame isolado.** O exame guiado (e o painel de juízes) roda só na cópia de
-  `cs.py probes exam-pack <agente> --out <alvo>/.swarm/tmp/exam/<agente>`: perguntas + clone local do alvo
+  `cs.py probes exam-pack <agente> --out <alvo>/.swarm/trabalho/temporario/exam/<agente>`: perguntas + clone local do alvo
   (`git clone --local --no-hardlinks`, com histórico: sondas de sha respondíveis e `git log` nunca sobe a um repo
-  pai) **sem** `.swarm/`, então o gabarito (`probes/bank.json5`) fica inalcançável. O examinado grava as
-  respostas SÓ em `.swarm/tmp/answers/<agente>.guided|closed.json5`. Na iteração 2 um `grep` do examinado
+  pai) **sem** `.swarm/`, então o gabarito (`.swarm/regeneracao/sondas/bank.json5`) fica inalcançável. O examinado grava as
+  respostas SÓ em `.swarm/trabalho/temporario/answers/<agente>.guided|closed.json5`. Na iteração 2 um `grep` do examinado
   no alvo imprimiu linhas do bank — por isso o examinado nunca abre o alvo. Prompt: `references/prompts.json5` → validate.3.
 - **Refino só do reprovado.** `cs.py probes generate --rotate --agent <agente>` troca as sondas SÓ desse agente;
   `cs.py probes check --all` não repontua quem já passou num banco anterior. Ordem: revisa o cartão → rotaciona →
   novo exam-pack/baseline/exame → só então `probes check <agente>` (check antes do reexame registraria um ciclo
   com respostas velhas).
-- **Modo fechado ≠ score certificado.** `probes/report.json5` traz `closed_mode: {score, hallucinations}` por
+- **Modo fechado ≠ score certificado.** `.swarm/regeneracao/sondas/report.json5` traz `closed_mode: {score, hallucinations}` por
   agente. É **sinal**: o cartão é um mapa (onde procurar, o que nunca fazer), não memória do repositório — ficar
   perto ou abaixo do baseline sem ferramentas é esperado (iteração 2, py-billing: os 9 agentes abaixo do
   baseline, 7 com alucinação). Não entra no G4; o relatório mostra à parte e não o chama de placar. Alucinação
@@ -143,10 +143,10 @@ conf_a_b, conf_b_a}]`; `rationale` (ADR com evidência arquivo:linha; `data.key_
 
 ## 11. Iteração 4 — exame com histórico, não medido, regra de GO
 
-- **Histórico no exame:** `probes exam-pack <a> --out <alvo>/.swarm/tmp/exam/<a>` cria um clone local do alvo
+- **Histórico no exame:** `probes exam-pack <a> --out <alvo>/.swarm/trabalho/temporario/exam/<a>` cria um clone local do alvo
   (sem `.swarm/`, sem remote); `git log/show` funcionam e nunca sobem para um repositório pai. Sem git no alvo
   (ou `.swarm/` versionado), a cópia ganha um `git init` vazio e `exam.json5` diz `history.mode: none`.
-- **Limite conhecido:** com `--out` dentro de `.swarm/tmp/`, o banco de sondas fica alcançável por `../../..`;
+- **Limite conhecido:** com `--out` dentro de `.swarm/trabalho/temporario/`, o banco de sondas fica alcançável por `../../..`;
   a instrução do exame proíbe sair da cópia, mas não há bloqueio mecânico. Para certificação estrita, use um `--out`
   fora do alvo.
 - **Não medido ≠ reprovado:** o gerador garante ≥6 sondas positivas de território que o baseline sem cartão não

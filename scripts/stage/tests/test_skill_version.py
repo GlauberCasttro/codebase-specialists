@@ -34,7 +34,7 @@ class InitSkillVersion(unittest.TestCase):
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=self.env)
 
     def run_json(self):
-        return json5io.load(os.path.join(self.root, STATE_DIR, "run.json5"))
+        return json5io.load(os.path.join(self.root, STATE_DIR, "projeto", "execucao.json5"))
 
     def test_init_records_version(self):
         self.assertEqual(self.cs("init").returncode, 0)
@@ -45,7 +45,7 @@ class InitSkillVersion(unittest.TestCase):
     def test_merge_keeps_legacy_unversioned(self):
         os.makedirs(os.path.join(self.root, STATE_DIR))
         json5io.dump({"schema_version": 1, "run_id": "x", "target": self.root, "platforms": ["cursor"],
-                      "stages": {}}, os.path.join(self.root, STATE_DIR, "run.json5"), "teste")
+                      "stages": {}}, os.path.join(self.root, STATE_DIR, "projeto", "execucao.json5"), "teste")
         self.assertEqual(self.cs("init").returncode, 0)
         self.assertNotIn("skill_version", self.run_json())   # legado continua legado → upgrade cuida
 

@@ -1,5 +1,5 @@
 {
- "_comment": "Contrato entre check_run.py e a CLI do harness. Nomes e flags conferidos contra references/harness.md §3 e o código (scripts/harness/engine/state.py, router.py, session.py, scripts/memory/mem.py, scripts/stage/cli.py) em 2026-10-02. Cada cenário roda numa CÓPIA temporária do alvo. Se a CLI mudar de nome/flags, ajuste AQUI (não no check_run.py). Placeholders: {T} alvo (cópia), {SKILL} raiz da skill, {AGENT_DEV}/{AGENT_DEV2} donos de scenario_paths.dev_a/dev_b, {AGENT_GATE} primeiro agente gate, {AGENT_LESSON} dono de scenario_paths.lesson_file, {PATH_*} = scenario_paths.* do GROUND_TRUTH, {TEST_CMD} = comando de teste do GROUND_TRUTH, {i} = índice em repeat. Tipos de passo: tool | hook | write | git_commit | assert_file | assert_jsonl | repeat | save_stdout/compare. Atenção: argparse sai com exit 2 em flag errada — todo passo expect=fail leva stdout_any com a mensagem de recusa esperada, para não passar por erro de uso. cs-state escreve no board com campo `state` (não `status`); cs-route e cs-state não têm saída JSON (j5/texto): asserções por texto.",
+ "_comment": "Contrato entre check_run.py e a CLI do harness. Nomes e flags conferidos contra references/harness.md §3 e o código (scripts/harness/engine/state.py, router.py, session.py, scripts/memory/mem.py, scripts/stage/cli.py) em 2026-10-02. Cada cenário roda numa CÓPIA temporária do alvo. Se a CLI mudar de nome/flags, ajuste AQUI (não no check_run.py). Placeholders: {T} alvo (cópia), {SKILL} raiz da skill, {AGENT_DEV}/{AGENT_DEV2} donos de scenario_paths.dev_a/dev_b, {AGENT_GATE} primeiro agente gate, {AGENT_LESSON} dono de scenario_paths.lesson_file, {PATH_*} = scenario_paths.* do GROUND_TRUTH, {TEST_CMD} = comando de teste do GROUND_TRUTH, {i} = índice em repeat. Tipos de passo: tool | hook | write | git_commit | assert_file | assert_jsonl | repeat | save_stdout/compare. Atenção: argparse sai com exit 2 em flag errada — todo passo expect=fail leva stdout_any com a mensagem de recusa esperada, para não passar por erro de uso. cs-estado escreve no board com campo `state` (não `status`); cs-rota e cs-estado não têm saída JSON (j5/texto): asserções por texto.",
  "tools": {
   "cs": [
    [
@@ -11,11 +11,11 @@
   ],
   "state": [
    [
-    "{T}/.swarm/bin/cs-state"
+    "{T}/.swarm/motor/comandos/cs-estado"
    ],
    [
     "python3",
-    "{T}/.swarm/harness/state.py",
+    "{T}/.swarm/motor/harness/state.py",
     "--root",
     "{T}"
    ],
@@ -28,11 +28,11 @@
   ],
   "session": [
    [
-    "{T}/.swarm/bin/cs-session"
+    "{T}/.swarm/motor/comandos/cs-sessao"
    ],
    [
     "python3",
-    "{T}/.swarm/harness/session.py",
+    "{T}/.swarm/motor/harness/session.py",
     "--root",
     "{T}"
    ],
@@ -45,11 +45,11 @@
   ],
   "mem": [
    [
-    "{T}/.swarm/bin/cs-mem"
+    "{T}/.swarm/motor/comandos/cs-memoria"
    ],
    [
     "python3",
-    "{T}/.swarm/harness/mem.py",
+    "{T}/.swarm/motor/harness/mem.py",
     "--root",
     "{T}"
    ],
@@ -62,11 +62,11 @@
   ],
   "route": [
    [
-    "{T}/.swarm/bin/cs-route"
+    "{T}/.swarm/motor/comandos/cs-rota"
    ],
    [
     "python3",
-    "{T}/.swarm/harness/router.py",
+    "{T}/.swarm/motor/harness/router.py",
     "--root",
     "{T}"
    ],
@@ -128,7 +128,7 @@
    "modes": [
     "setup"
    ],
-   "text": "[G9] cs-session: save grava resume.json5; load com carimbo batendo imprime <=2.000 tokens e é idempotente; após commit novo, load mostra o delta",
+   "text": "[G9] cs-sessao: salvar grava resume.json5; carregar com carimbo batendo imprime <=2.000 tokens e é idempotente; após commit novo, load mostra o delta",
    "steps": [
     {
      "tool": "session",
@@ -143,7 +143,7 @@
     },
     {
      "assert_file": {
-      "path": ".swarm/session/resume.json5",
+      "path": ".swarm/trabalho/sessao/resume.json5",
       "json5": true
      }
     },
@@ -949,7 +949,7 @@
     },
     {
      "assert_file": {
-      "path": ".swarm/state/board.json5",
+      "path": ".swarm/trabalho/estado/board.json5",
       "json5": true,
       "where": {
        "id": "{US}",
@@ -960,7 +960,7 @@
     },
     {
      "assert_file": {
-      "path": ".swarm/state/board.json5",
+      "path": ".swarm/trabalho/estado/board.json5",
       "json5": true,
       "where": {
        "id": "{US}"
@@ -1306,7 +1306,7 @@
    "fixtures": [
     "py-billing"
    ],
-   "text": "[G15] correção humana registrada para o dono do escopo aparece no pacote do próximo despacho (cs-state brief) e no checklist do cs-mem check",
+   "text": "[G15] correção humana registrada para o dono do escopo aparece no pacote do próximo despacho (cs-estado instruir) e no checklist do cs-memoria conferir",
    "steps": [
     {
      "tool": "mem",
@@ -1499,7 +1499,7 @@
    "fixtures": [
     "py-billing"
    ],
-   "text": "[G15] submissão que repete o erro é devolvida por cs-mem check citando a lição",
+   "text": "[G15] submissão que repete o erro é devolvida por cs-memoria conferir citando a lição",
    "steps": [
     {
      "tool": "mem",
@@ -1589,8 +1589,8 @@
     },
     {
      "assert_file": {
-      "path": ".swarm/memory/agents/{AGENT_LESSON}.json5",
-      "path_alt": ".swarm/state/memory/agents/{AGENT_LESSON}.json5",
+      "path": ".swarm/trabalho/memoria/agents/{AGENT_LESSON}.json5",
+      "path_alt": ".swarm/trabalho/memoria/agents/{AGENT_LESSON}.json5",
       "json5": true,
       "where": {
        "status": "promoted"
@@ -1640,8 +1640,8 @@
     },
     {
      "assert_file": {
-      "path": ".swarm/memory/agents/{AGENT_LESSON}.json5",
-      "path_alt": ".swarm/state/memory/agents/{AGENT_LESSON}.json5",
+      "path": ".swarm/trabalho/memoria/agents/{AGENT_LESSON}.json5",
+      "path_alt": ".swarm/trabalho/memoria/agents/{AGENT_LESSON}.json5",
       "json5": true,
       "where": {
        "status": "active"
@@ -1701,8 +1701,8 @@
     },
     {
      "json5_set": {
-      "path": ".swarm/memory/agents/{AGENT_LESSON}.json5",
-      "path_alt": ".swarm/state/memory/agents/{AGENT_LESSON}.json5",
+      "path": ".swarm/trabalho/memoria/agents/{AGENT_LESSON}.json5",
+      "path_alt": ".swarm/trabalho/memoria/agents/{AGENT_LESSON}.json5",
       "where": {
        "id": "{L1}"
       },
@@ -1784,7 +1784,7 @@
    "fixtures": [
     "py-billing"
    ],
-   "text": "[G15] cs-mem stats reporta taxa de recorrência por agente",
+   "text": "[G15] cs-memoria estatisticas reporta taxa de recorrência por agente",
    "steps": [
     {
      "tool": "mem",
@@ -1843,7 +1843,7 @@
    "modes": [
     "setup"
    ],
-   "text": "[G8] REJECT vira lição do agente (state/memory/agents/<a>.json5, injetada por cs-mem check) e episódios por evento da task",
+   "text": "[G8] REJECT vira lição do agente (trabalho/memoria/agents/<a>.json5, injetada por cs-memoria conferir) e episódios por evento da task",
    "steps": [
     {
      "tool": "state",
@@ -2060,7 +2060,7 @@
     },
     {
      "assert_jsonl": {
-      "path": ".swarm/memory/episodes.jsonl",
+      "path": ".swarm/trabalho/memoria/episodes.jsonl",
       "contains": "{TX}",
       "min": 2
      }
@@ -2077,7 +2077,7 @@
    "steps": [
     {
      "assert_file": {
-      "path": ".swarm/run.json5",
+      "path": ".swarm/projeto/execucao.json5",
       "json5": true
      }
     },
@@ -2155,7 +2155,7 @@
    "steps": [
     {
      "assert_file": {
-      "path": ".swarm/run.json5",
+      "path": ".swarm/projeto/execucao.json5",
       "json5": true
      }
     },
@@ -2178,7 +2178,7 @@
      "expect": "any"
     },
     {
-     "delete": ".swarm/facts/inventory.json5"
+     "delete": ".swarm/regeneracao/inventario.json5"
     },
     {
      "tool": "stage",
@@ -2295,7 +2295,7 @@
    "steps": [
     {
      "assert_file": {
-      "path": ".swarm/run.json5",
+      "path": ".swarm/projeto/execucao.json5",
       "json5": true
      }
     },

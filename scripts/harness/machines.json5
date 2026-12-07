@@ -6,7 +6,7 @@
   story_types: ["us", "bug", "fix"],
   severities: ["critical", "high", "medium", "low"],
   limits: {max_retries: 2, max_attempts: 3},
-  // lane = faixa de interação (fonte única): consulta (cs-state ask) | avulsa (cs-state add task --quick) | completo.
+  // lane = faixa de interação (fonte única): consulta (cs-estado perguntar) | avulsa (cs-estado adicionar tarefa --rapida) | completo.
   classes: {
     pergunta: {why: "nenhuma escrita", lane: "consulta", max_tasks: 0, review_required: false, min_gate_reviews: 0},
     trivial: {why: "<=1 arquivo, diff numa frase, sem invariante tocado", lane: "avulsa", max_tasks: 1, single_literal_file: true,
@@ -108,7 +108,7 @@
       ],
     },
     // M4 — consulta (faixa `pergunta`): delegação SÓ LEITURA e descartável; sem task, sem story, sem review.
-    // Criada já BRIEFED por `cs-state ask`; o guard (pre-agent) a despacha; SubagentStop a fecha (ANSWERED).
+    // Criada já BRIEFED por `cs-estado perguntar`; o guard (pre-agent) a despacha; SubagentStop a fecha (ANSWERED).
     consult: {
       field: "state",
       states: ["BRIEFED", "DISPATCHED", "ANSWERED", "CANCELLED"],
@@ -170,8 +170,8 @@
         requeue: {from: ["REJECTED", "READY", "IN_PROGRESS", "IN_REVIEW"], to: "BACKLOG", guards: ["reason_present"]},
       },
     },
-    // M5 — mandato (modo autônomo, AUTONOMIA-DESENHO §5; piloto `cs-auto`, engine/auto.py). Tudo que é mecânico é do
-    // motor (`cs-auto tick`: ondas, verify, accept, close, integração, orçamento, parada, escalada, retomada); o modelo
+    // M5 — mandato (modo autônomo, AUTONOMIA-DESENHO §5; piloto `cs-autonomo`, engine/auto.py). Tudo que é mecânico é do
+    // motor (`cs-autonomo avancar`: ondas, verify, accept, close, integração, orçamento, parada, escalada, retomada); o modelo
     // só executa nós de julgamento (PLAN/REPLAN, DISPATCH, REVIEW, REFLECT, FINAL_REVIEW). Portões HUMANOS (approve,
     // amend, abort, resolve_*, stop → wrap_up) exigem --by <humano> e o guard bloqueia o modelo de rodá-los.
     // to "=" = mesmo estado; to "^" = volta ao estado de onde veio (gravado em `anterior` ao entrar em PAUSED /
@@ -225,12 +225,12 @@
       active_gap_cap_min: 10,
     },
   },
-  // Transições da ÁRVORE (cs-state start|close|park|drop|reopen|move|plan × epic|sprint|feature|story|task), declaradas
+  // Transições da ÁRVORE (cs-estado iniciar|fechar|pausar|descartar|reabrir|mover|planejar × epic|sprint|feature|story|task), declaradas
   // aqui e conferidas por scripts/harness/tests/test_iter28_transicoes.py (cobertura nos dois sentidos, por sonda).
   // A tabela DECLARA; as guardas seguem no código (engine/tree.py): `guards` são NOMES estáveis, cada um mapeado no teste
   // a um marcador do tree.py (função ou texto da recusa). Zonas: backlog | state | archive. `to`: uma zona, "=" (a mesma
   // de origem), "origin" (a zona de onde o item foi fechado) ou "parent" (a zona do destino: --to / --sprint).
-  // `refused` = par que o motor recusa por desenho. `drop × feature` é `cs-state feature drop --id ... --reason ...`.
+  // `refused` = par que o motor recusa por desenho. `drop × feature` é `cs-estado feature descartar --id ... --motivo ...`.
   tree_transitions: {
     start: {
       epic: {from: ["backlog"], to: "state", guards: ["only_from_backlog", "epic_objective_dor"]},
@@ -282,7 +282,7 @@
       sprint: {refused: "plan vale para task e story"},
       feature: {refused: "plan vale para task e story"},
       story: {from: ["backlog", "state"], to: "=", guards: ["story_not_closed_plan", "plan_target_is_sprint"]},
-      // ATENÇÃO — `archive` em `from` é o comportamento ATUAL, não desenho: `cs-state plan <task fechada> --sprint SPR` sai 0 e
+      // ATENÇÃO — `archive` em `from` é o comportamento ATUAL, não desenho: `cs-estado planejar <task fechada> --sprint SPR` sai 0 e
       // devolve a task de archive/ a state/ (o `plan` não confere archive/). Defeito pré-existente registrado (candidato ao
       // BACKLOG); quando corrigido, `archive` sai desta lista.
       task: {from: ["backlog", "state", "archive"], to: "parent", guards: ["task_not_in_progress", "plan_target_is_sprint"]},
@@ -291,7 +291,7 @@
   autonomy: {
     states: ["ACTIVE", "ESCALATED", "DONE", "STOPPED"],
     terminal: ["DONE", "STOPPED"],
-    // ESCALATED espera o humano: `cs-state autonomy resume --decision "..."` (→ ACTIVE) ou `autonomy stop` (→ STOPPED).
+    // ESCALATED espera o humano: `cs-estado autonomia retomar --decisao "..."` (→ ACTIVE) ou `autonomia parar` (→ STOPPED).
     transitions: {resume: {from: ["ESCALATED"], to: "ACTIVE"}, stop: {from: ["ACTIVE", "ESCALATED"], to: "STOPPED"},
                   escalate: {from: ["ACTIVE"], to: "ESCALATED"}, done: {from: ["ACTIVE"], to: "DONE"}},
     escalation_conditions: ["invariant_or_frozen_touched", "material_ambiguity", "same_rejection_twice", "budget_exhausted",

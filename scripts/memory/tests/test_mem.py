@@ -17,7 +17,7 @@ MEM = os.path.join(os.path.dirname(HERE), "mem.py")
 
 
 def write_facts(root, name, items):
-    with open(os.path.join(root, ".swarm", "facts", name), "w") as f:
+    with open(os.path.join(root, ".swarm", "projeto", "fatos", name), "w") as f:
         f.write(j5.dumps(items))
 
 
@@ -178,7 +178,7 @@ class TestLessons(unittest.TestCase):
         self.assertTrue(any("desconto negativo" in l["rule"] and l["source"] == "review" for l in ls))
         st = mem.lesson_stats(self.root)
         self.assertIn("recurrence_rate", st["dev-billing"])
-        self.assertTrue(os.path.isfile(os.path.join(self.root, ".swarm", "state", "memory", "agents", "dev-billing.json5")))
+        self.assertTrue(os.path.isfile(os.path.join(self.root, ".swarm", "trabalho", "memoria", "agents", "dev-billing.json5")))
 
     def test_cli(self):
         env = dict(os.environ, CLAUDE_PROJECT_DIR=self.root)

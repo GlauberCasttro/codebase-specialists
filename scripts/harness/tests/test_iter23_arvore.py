@@ -31,7 +31,7 @@ def cs(root, *args):
 
 def cs_ok(root, *args):
     code, out, err = cs(root, *args)
-    assert code == 0, "cs-state %s → %d: %s%s" % (" ".join(args), code, out, err)
+    assert code == 0, "cs-estado %s → %d: %s%s" % (" ".join(args), code, out, err)
     return out
 
 
@@ -96,7 +96,7 @@ class TestDrop(Arvore):
         before = snapshot(self.root)
         code, out, err = cs(self.root, "drop", a)
         self.assertNotEqual(code, 0)
-        self.assertIn("--reason", out + err)
+        self.assertIn("--motivo", out + err)
         self.assertEqual(snapshot(self.root), before)
 
     def test_drop_task_iniciada_segue_o_fluxo_da_m2(self):
@@ -204,7 +204,7 @@ class TestSprintPorEpico(Arvore):
 class TestDorNaCriacao(Arvore):
     CASES = [
         ("reservado", ("reservad", ".claude"), us_args("n", ".claude/agent-memory/x.md", "--backlog")),
-        ("fix", ("fixes", "teste"), task_args("FIX", "f", "src/billing/tax.py", "--backlog")),
+        ("fix", ("corrige", "teste"), task_args("FIX", "f", "src/billing/tax.py", "--backlog")),
         ("chore", ("motivo",), task_args("CHORE", "c", "src/billing/tax.py", "--backlog")),
         ("bug", ("reproducao",), task_args("BUG", "b", "src/billing/tax.py", "--backlog")),
         ("us sem historia", ("como",), task_args("US", "u", "src/billing/tax.py", "--criterio", C1, "--backlog")),
@@ -272,18 +272,18 @@ class TestPlanStory(Arvore):
     def test_sprint_plan_em_arvore_aponta_o_comando_certo(self):
         code, out, err = cs(self.root, "sprint", "plan", "--goal", "g", "--budget", "10")
         self.assertNotEqual(code, 0)
-        self.assertRegex(out + err, r"cs-state plan <story\|task> --sprint")
+        self.assertRegex(out + err, r"cs-estado planejar <story\|task> --sprint")
 
 
 class TestVersao(Arvore):
     def _manifest(self, **kw):
-        d = os.path.join(self.root, ".swarm", "harness")
+        d = hcore.zpath(self.root, "harness")
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "MANIFEST.json5"), "w") as f:
             f.write(json.dumps(dict({"files": {}}, **kw)))
 
     def _run(self, skill):
-        with open(os.path.join(self.root, ".swarm", "run.json5"), "w") as f:
+        with open(hcore.zpath(self.root, "run.json5"), "w") as f:
             f.write(json.dumps({"skill_version": skill}))
 
     def test_version_mostra_a_do_manifest(self):

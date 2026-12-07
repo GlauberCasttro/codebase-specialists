@@ -1,4 +1,4 @@
-"""Mapas em .swarm/knowledge/ (ARCHITECTURE §8-nonies + §8-decies): JSON5, grafos {nodes, edges}.
+"""Mapas em .swarm/projeto/conhecimento/ (ARCHITECTURE §8-nonies + §8-decies): JSON5, grafos {nodes, edges}.
 
 Este emissor GERA:
 - tree.json5  — árvore do produto: nó por pasta com dono e ≥1 arquivo representativo; fixtures/gerados
@@ -9,30 +9,31 @@ Este emissor só VALIDA (são do construtor de team): deps.json5 e collision.jso
 
 Entradas lidas de forma defensiva (.json5, com .json aceito na transição).
 """
+import os
 import posixpath
 from pathlib import Path
-from cslib.paths import STATE_DIR
+from cslib import zonas
+from cslib.paths import STATE_DIR, swarm_path
 
 from emit import j5
 from emit.common import EmitError
 from emit.knowledge import path_in
 
-KNOW_DIR = ".swarm/knowledge"
+KNOW_DIR = "%s/%s" % (STATE_DIR, zonas.pasta("knowledge"))  # .swarm/projeto/conhecimento
 GENERATED = ("tree.json5", "stack.json5")
 EXTERNAL = ("deps.json5", "collision.json5")
 
 
 def _load(root, stem, required=False):
-    base = Path(root) / STATE_DIR
     for ext in (".json5", ".json"):
-        p = base / (stem + ext)
+        p = Path(swarm_path(str(root), stem + ext))
         if p.is_file():
             try:
                 return j5.load(p)
             except ValueError as exc:
                 raise EmitError("%s ilegível: %s" % (p, exc))
     if required:
-        raise EmitError(".swarm/%s.json5 ausente: rode `cs.py scan` antes de emitir" % stem)
+        raise EmitError("%s ausente: rode `cs.py scan` antes de emitir" % os.path.relpath(swarm_path(str(root), stem + ".json5"), str(root)))
     return None
 
 

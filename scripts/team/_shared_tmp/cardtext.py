@@ -15,7 +15,7 @@ EXECUTABLES = frozenset([
     "gradle", "./gradlew", "gradlew", "dotnet", "ruby", "bundle", "rake", "rspec", "php", "composer",
     "phpunit", "mix", "elixir", "swift", "xcodebuild", "java", "javac", "docker", "docker-compose",
     "kubectl", "helm", "terraform", "bash", "sh", "git", "just", "task", "cmake", "ctest", "bazel",
-    "sbt", "lein", "flutter", "dart", "cs.py", "cs-mem"])
+    "sbt", "lein", "flutter", "dart", "cs.py", "cs-mem", "cs-memoria"])
 FILE_NAMES = frozenset(["Makefile", "Dockerfile", "Jenkinsfile", "Procfile", "Gemfile", "Rakefile",
                         "Justfile", "Taskfile.yml"])
 _BACKTICK = re.compile(r"`([^`\n]+)`")

@@ -96,7 +96,7 @@ class TestHumanContent(Base):
         self.assertTrue(text.startswith(self.HUMAN_TOP))
         self.assertEqual(text.count(BEGIN), 1)
         self.assertIn("append-block", out)
-        backups = list((self.p(".swarm/emit/backups")).rglob("CLAUDE.md.*.bak"))
+        backups = list((self.p(".swarm/regeneracao/emit/backups")).rglob("CLAUDE.md.*.bak"))
         self.assertEqual(len(backups), 1)
         self.assertEqual(backups[0].read_text(encoding="utf-8"), self.HUMAN_TOP)
         self.assertTrue(Path(str(backups[0])[:-4] + ".diff").is_file())
@@ -123,11 +123,11 @@ class TestHumanContent(Base):
         self.assertEqual(code, 3)
         self.assertEqual(self.p(".claude/agents/dev-billing.md").read_text(encoding="utf-8"), human)
         self.assertFalse(self.p("CLAUDE.md").exists(), "conflito deve impedir toda escrita")
-        self.assertTrue(self.p(".swarm/emit/conflicts/.claude/agents/dev-billing.md.proposed").is_file())
+        self.assertTrue(self.p(".swarm/regeneracao/emit/conflicts/.claude/agents/dev-billing.md.proposed").is_file())
         code, out, err = self.emit("--force")
         self.assertEqual(code, 0, err)
         self.assertIn("codebase-specialists:generated", self.p(".claude/agents/dev-billing.md").read_text())
-        self.assertTrue(list(self.p(".swarm/emit/backups").rglob("dev-billing.md.*.bak")))
+        self.assertTrue(list(self.p(".swarm/regeneracao/emit/backups").rglob("dev-billing.md.*.bak")))
 
     def test_malformed_markers_conflict(self):
         self.p("CLAUDE.md").write_text("x\n%s\nmeio\n" % BEGIN, encoding="utf-8")
@@ -202,7 +202,7 @@ class TestValidator(Base):
         self.assertFails("órfão")
 
     def test_map_json5_broken(self):
-        self.p(".swarm/knowledge/deps.json5").write_text("{nodes: [", encoding="utf-8")
+        self.p(".swarm/projeto/conhecimento/deps.json5").write_text("{nodes: [", encoding="utf-8")
         self.assertFails("deps.json5: JSON5 inválido")
 
     def test_tree_must_cover_product_dirs(self):
@@ -210,7 +210,7 @@ class TestValidator(Base):
         fixture_files.append({"path": "src/novo/mod.py", "category": "product", "lang": "python", "loc": 3})
         data = fixture.scan_facts()
         data["inventory.json5"]["files"] = fixture_files
-        self.p(".swarm/facts/inventory.json5").write_text(j5.dumps(data["inventory.json5"], "fixture"))
+        self.p(".swarm/regeneracao/inventario.json5").write_text(j5.dumps(data["inventory.json5"], "fixture"))
         self.assertFails("tree.json5")
 
 
@@ -218,16 +218,16 @@ class TestGate(Base):
     def test_emitted_gate_has_no_write_anywhere(self):
         code, _, err = self.emit()
         self.assertEqual(code, 0, err)
-        fm, _ = parse_frontmatter(self.p(".claude/agents/reviewer.md").read_text())
+        fm, _ = parse_frontmatter(self.p(".claude/agents/revisor.md").read_text())
         tools = [t.strip() for t in fm["tools"].split(",")]
         self.assertFalse({"Edit", "Write", "MultiEdit", "NotebookEdit"} & set(tools))
         self.assertTrue({"Edit", "Write"} <= {t.strip() for t in fm["disallowedTools"].split(",")})
-        fm, _ = parse_frontmatter(self.p(".cursor/agents/reviewer.md").read_text())
+        fm, _ = parse_frontmatter(self.p(".cursor/agents/revisor.md").read_text())
         self.assertIs(fm["readonly"], True)
-        fm, _ = parse_frontmatter(self.p(".github/agents/reviewer.agent.md").read_text())
+        fm, _ = parse_frontmatter(self.p(".github/agents/revisor.agent.md").read_text())
         self.assertNotIn("edit", fm["tools"])
-        self.assertIn('sandbox_mode = "read-only"', self.p(".codex/agents/reviewer.toml").read_text())
-        self.assertFalse(self.p(".claude/rules/cs-reviewer.md").exists(), "gate não tem território (S2)")
+        self.assertIn('sandbox_mode = "read-only"', self.p(".codex/agents/revisor.toml").read_text())
+        self.assertFalse(self.p(".claude/rules/cs-revisor.md").exists(), "gate não tem território (S2)")
 
     def test_gate_with_write_tool_rejected(self):
         team = fixture.team()
@@ -239,10 +239,10 @@ class TestGate(Base):
 
     def test_gate_tampered_to_write_fails_validation(self):
         self.emit()
-        self.edit(".claude/agents/reviewer.md", "tools: Read, Grep, Glob, Bash", "tools: Read, Grep, Glob, Bash, Edit")
-        self.edit(".github/agents/reviewer.agent.md", '"execute"]', '"execute", "edit"]')
-        self.edit(".codex/agents/reviewer.toml", '"read-only"', '"workspace-write"')
-        self.edit(".cursor/agents/reviewer.md", "readonly: true", "readonly: false")
+        self.edit(".claude/agents/revisor.md", "tools: Read, Grep, Glob, Bash", "tools: Read, Grep, Glob, Bash, Edit")
+        self.edit(".github/agents/revisor.agent.md", '"execute"]', '"execute", "edit"]')
+        self.edit(".codex/agents/revisor.toml", '"read-only"', '"workspace-write"')
+        self.edit(".cursor/agents/revisor.md", "readonly: true", "readonly: false")
         code, _, err = self.validate()
         self.assertEqual(code, 1)
         for needle in ("gate com ferramenta de escrita", "gate com ferramenta edit",

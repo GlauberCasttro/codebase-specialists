@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from emit import platforms as P
+from emit.common import canon
 
 SKILL_ROOT = Path(__file__).resolve().parents[2]
 GUIDE = "MODO-DE-USO.md"
@@ -35,7 +36,7 @@ def rows():
     """→ [(nome, linha da tabela)] na ordem do catálogo."""
     out = []
     for s in P.skills_catalog():
-        line = "| %s | %s | %s | %s |" % (_code("/" + s["name"]), _cell(s["desc"]), HUMAN if s["human"] else MODEL,
+        line = "| %s | %s | %s | %s |" % (_code("/" + s["name"]), _cell(canon(s["desc"])), HUMAN if s["human"] else MODEL,
                                           _code(s["hint"]) if s["hint"] else NO_ARG)
         out.append((s["name"], line))
     return out

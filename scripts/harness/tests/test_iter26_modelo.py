@@ -15,7 +15,7 @@ DEAD = ("dod", "handoff", "knowledge_context")
 
 def file_json(root, iid):
     it = hcore.load_board(root)["tree"][iid]
-    with open(os.path.join(tree.tree_root(root), it["path"]), encoding="utf-8") as f:
+    with open(hcore.zpath(root, it["path"]), encoding="utf-8") as f:
         return json.loads(f.read())
 
 
@@ -46,7 +46,7 @@ class KindEpic(Base):
         e1 = new_id(self.root, "epic", "--title", "Fiscal da Ana", "--objetivo", "nota")
         code, out, err = cs(self.root, "new", "epico", "--title", "Outro da Ana", "--objetivo", "x")
         self.assertEqual(code, 0, out + err)
-        self.assertIn("depreciado", err)
+        self.assertEqual(err.strip(), "")  # iter31: epico é o nome oficial, sem aviso
         e2 = out.split()[1]
         for e in (e1, e2):
             self.assertEqual(file_json(self.root, e)["kind"], "epic")
@@ -55,7 +55,7 @@ class KindEpic(Base):
     def test_arquivo_antigo_kind_epico_e_lido_e_valida(self):
         e = new_id(self.root, "epic", "--title", "Fiscal da Ana", "--objetivo", "nota")
         it = hcore.load_board(self.root)["tree"][e]
-        p = os.path.join(tree.tree_root(self.root), it["path"])
+        p = hcore.zpath(self.root, it["path"])
         with open(p, encoding="utf-8") as f:
             txt = f.read()
         with open(p, "w", encoding="utf-8") as f:
@@ -96,7 +96,7 @@ class FlagsEn(Base):
         code, out, err = cs(self.root, "new", *(base + ["--tipo", "US", "--como", "cliente", "--quero", "cupom",
                                                          "--para", "pagar"]))
         self.assertEqual(code, 0, out + err)
-        self.assertIn("depreciada", err)
+        self.assertEqual(err.strip(), "")  # iter31: pt é o nome oficial, sem aviso
         pt = out.split()[1]
         a, b = file_json(self.root, en), file_json(self.root, pt)
         for k in ("type", "as_a", "i_want", "so_that"):
@@ -104,15 +104,18 @@ class FlagsEn(Base):
         code, out, err = cs(self.root, "new", *(base + ["--type", "US", "--tipo", "BUG", "--as-a", "x", "--i-want", "y",
                                                          "--so-that", "z"]))
         self.assertEqual(code, 0, out + err)
-        self.assertIn("ignorada", err)
+        self.assertIn("ignorad", err)
+        self.assertEqual(len(err.strip().splitlines()), 1)
         self.assertEqual(file_json(self.root, out.split()[1])["type"], "US")
 
     def test_help_so_en(self):
+        """Nome histórico (pré-iter31); a iter31 inverteu a política: pt oficial, en aceito sem aviso."""
         for args in (["new", "task", "--help"], ["new", "--help"]):
             code, out, err = cs(self.root, *args)
             self.assertEqual(code, 0)
-            for w in ("--tipo", "--como", "--quero", "--motivo", "epico"):
+            for w in ("--type", "--as-a", "--i-want", "--reason", " epic ", "--title"):
                 self.assertNotIn(w, out)
+            self.assertIn("--tipo", out) if args[1] == "task" else self.assertIn("epico", out)
 
 
 class CloseOrienta(Base):

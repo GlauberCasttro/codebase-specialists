@@ -2,7 +2,7 @@
 
 import sys
 
-from cslib import CsError, json5io
+from cslib import CsError, json5io, zonas
 from . import engine
 
 
@@ -16,22 +16,22 @@ def h_init(args):
         run = engine.read_run(args.target)
         miss = [k for k in ("schema_version", "run_id", "target", "stages") if k not in run]
         if miss:
-            raise CsError("run.json5 sem chaves %s" % miss, "recrie com `cs.py init --force`", code=1)
+            raise CsError("%s sem chaves %s" % (zonas.rotulo("run.json5"), miss), "recrie com `cs.py init --force`", code=1)
         if not run.get("initialized_by"):
-            raise CsError("run.json5 criado automaticamente (stage load), sem `cs.py init` explícito",
+            raise CsError("%s criado automaticamente (stage load), sem `cs.py init` explícito" % zonas.rotulo("run.json5"),
                           "rode `cs.py init --platforms <as escolhidas em init.2>` (merge; não perde progresso)",
                           code=1)
         if not run.get("platforms"):
-            raise CsError("run.json5 sem plataformas", "rode `cs.py init --platforms ...`", code=1)
-        sys.stdout.write("ok: run.json5 válido (run_id %s; plataformas %s)\n" % (run["run_id"],
+            raise CsError("%s sem plataformas" % zonas.rotulo("run.json5"), "rode `cs.py init --platforms ...`", code=1)
+        sys.stdout.write("ok: %s válido (run_id %s; plataformas %s)\n" % (zonas.rotulo("run.json5"), run["run_id"],
                                                                                ",".join(run["platforms"])))
         return 0
     run, created, changes = engine.init_run(args.target, plats, force=args.force)
     if created:
-        sys.stdout.write("criado .swarm/run.json5 (run_id %s; plataformas %s)\n"
+        sys.stdout.write("criado .swarm/projeto/execucao.json5 (run_id %s; plataformas %s)\n"
                          % (run["run_id"], ",".join(run["platforms"])))
     else:
-        sys.stdout.write("mesclado em .swarm/run.json5 (run_id %s; progresso mantido): %s\n"
+        sys.stdout.write("mesclado em .swarm/projeto/execucao.json5 (run_id %s; progresso mantido): %s\n"
                          % (run["run_id"], "; ".join(changes) if changes else "nada mudou (idempotente)"))
     return 0
 
@@ -91,8 +91,8 @@ def h_done(args):
             sys.stderr.write("FALHOU %s: %s\n" % (sid, why))
         sys.stderr.write("etapa %s NÃO avançou (%d item(ns) pendente(s))\n" % (args.stage, len(failures)))
         return 1
-    sys.stdout.write("etapa %s fechada → .swarm/stages/%s.handoff.json5; próxima: %s\n"
-                     % (args.stage, args.stage, engine.read_run(args.target).get("current_stage")))
+    sys.stdout.write("etapa %s fechada → %s; próxima: %s\n"
+                     % (args.stage, zonas.rotulo("stages/%s.handoff.json5" % args.stage), engine.read_run(args.target).get("current_stage")))
     return 0
 
 
@@ -106,11 +106,11 @@ def h_skip(args):
 
 
 def register(subparsers):
-    pi = subparsers.add_parser("init", help="cria .swarm/run.json5 (estado da execução)")
+    pi = subparsers.add_parser("init", help="cria .swarm/projeto/execucao.json5 (estado da execução)")
     pi.add_argument("--platforms", default="", help="ex.: claude-code,cursor,copilot,codex")
-    pi.add_argument("--force", action="store_true", help="recria run.json5 (perde o progresso)")
+    pi.add_argument("--force", action="store_true", help="recria .swarm/projeto/execucao.json5 (perde o progresso)")
     pi.add_argument("--check", action="store_true",
-                    help="check de init.3: run.json5 válido, criado/mesclado por `cs.py init` explícito")
+                    help="check de init.3: .swarm/projeto/execucao.json5 válido, criado/mesclado por `cs.py init` explícito")
     pi.add_argument("--check-repo", action="store_true", help="check de init.1: o alvo é a RAIZ de um repo git")
     pi.set_defaults(func=h_init)
 

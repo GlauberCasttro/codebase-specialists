@@ -20,8 +20,8 @@ CARD = {"description": "d", "mission": "m", "done_when": "x"}
 class StaleExam(unittest.TestCase):
     def setUp(self):
         self.root = synth.make_repo()
-        self.dump(("team.json5",), {"agents": [{"name": "dev-a", "card": CARD}]})
-        self.dump(("probes", "report.json5"), {"schema_version": 1, "agents": {
+        self.dump(("projeto", "time.json5"), {"agents": [{"name": "dev-a", "card": CARD}]})
+        self.dump(("regeneracao", "sondas", "report.json5"), {"schema_version": 1, "agents": {
             "dev-a": {"decision": "PASS", "status": "especialista"}}})
 
     def tearDown(self):
@@ -31,7 +31,7 @@ class StaleExam(unittest.TestCase):
         json5io.dump(doc, os.path.join(self.root, STATE_DIR, *parts), "teste", target=self.root)
 
     def cycles(self, sha):
-        self.dump(("probes", "cycles.json5"), {"dev-a": [{"at": "x", "probes_sha256": "p", "answers_sha256": "a",
+        self.dump(("regeneracao", "sondas", "cycles.json5"), {"dev-a": [{"at": "x", "probes_sha256": "p", "answers_sha256": "a",
                                                           "card_sha256": sha, "decision": "PASS", "retakes": 0}]})
 
     def test_card_changed_after_exam_is_no_go(self):

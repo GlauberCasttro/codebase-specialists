@@ -1,4 +1,4 @@
-// routing.json5 — configuração do model router (cs-route). Copiado para .swarm/harness/ por cs.py harness install.
+// routing.json5 — configuração do model router (cs-rota). Copiado para .swarm/harness/ por cs.py harness install.
 {
   platform: "claude-code",
   platforms: {

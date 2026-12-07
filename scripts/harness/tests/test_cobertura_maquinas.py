@@ -863,7 +863,7 @@ def deleg_review(h):
     h.ok(root, "review", "--task", tid, "--by", "reviewer", "--verdict", "PASS", "--findings", "ok discount.py:1", actor="reviewer")
     h.ok(root, "review", "--task", tid, "--by", "security", "--verdict", "PASS", "--findings", "ok discount.py:1", actor="security")
     # reviewer_not_author SOZINHA: só se o autor virar gate depois do despacho (team.json5 editado)
-    tp = os.path.join(root, hcore.STATE_DIR, "team.json5")
+    tp = hcore.zpath(root, "team.json5")
     with open(tp, encoding="utf-8") as f:
         orig = f.read()
     team = j5.loads(orig)

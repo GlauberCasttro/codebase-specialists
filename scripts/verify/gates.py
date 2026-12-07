@@ -3,13 +3,13 @@
 Cada gate vira {id, name, passed, evidence, command}. Gate sem como medir neste alvo = passed:false com
 evidence "não medido: …" (nunca omitido). G9–G12, G14, G15 e parte de G16 são propriedades do motor da
 skill (o mesmo código instalado no alvo): medidos pelas suítes da própria skill — nunca por script do alvo.
-Saída: <alvo>/.swarm/acceptance.json5 {gates[], decision: GO|NO-GO, at, commit}.
+Saída: <alvo>/.swarm/projeto/aprovacoes/acceptance.json5 {gates[], decision: GO|NO-GO, at, commit}.
 """
 import os
 import subprocess
 import sys
 
-from cslib import gitx, json5io
+from cslib import gitx, json5io, zonas
 from facts import store
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -101,7 +101,7 @@ def g3(target, name, control):
 
 
 def g5(target, name):
-    cmd = "leitura de .swarm/facts/operations.json5"
+    cmd = "leitura de .swarm/projeto/fatos/operations.json5"
     ops = store.read5(os.path.join(store.facts_dir(target), "operations.json5"), required=False, default=None)
     if ops is None:
         return gate("G5", name, False, "não medido: operations.json5 ausente (scan L7)", cmd)
@@ -145,11 +145,11 @@ def g13(target, name):
 def g16(target, name):
     run = store.read5(store.sp(target, "run.json5"), required=False, default=None)
     if run is None:
-        st = (1, "run.json5 ausente", "leitura de .swarm/run.json5")
+        st = (1, "run.json5 ausente", "leitura de .swarm/projeto/execucao.json5")
     else:
         notdone = [s for s in PRE_VALIDATE if ((run.get("stages") or {}).get(s) or {}).get("status") != "done"]
         st = (1 if notdone else 0, ("etapas não fechadas: %s" % ", ".join(notdone)) if notdone else
-              "etapas %s fechadas" % ", ".join(PRE_VALIDATE), "leitura de .swarm/run.json5")
+              "etapas %s fechadas" % ", ".join(PRE_VALIDATE), "leitura de .swarm/projeto/execucao.json5")
     return _combine("G16", name, [st, suite("stage", "test_*.py")])
 
 
@@ -205,21 +205,23 @@ def run_platforms(target):
 
 def enforcement(target):
     """{plataforma: hook|instructions} (contrato `enforcement`). `hook` = bloqueio ANTES da escrita (Claude Code
-    com cs-guard instalado no .claude/settings.json); `instructions` = instrução + estado por CLI + detecção
-    DEPOIS (verify/cs-precommit) — Cursor, Copilot e Codex, e Claude Code sem os hooks instalados."""
+    com cs-guarda instalado no .claude/settings.json); `instructions` = instrução + estado por CLI + detecção
+    DEPOIS (verify/cs-pre-commit) — Cursor, Copilot e Codex, e Claude Code sem os hooks instalados."""
     out = {}
     for p in run_platforms(target):
         mode = "instructions"
         if p == "claude-code":
             sp = os.path.join(target, ".claude", "settings.json")
-            wrapper = os.path.join(target, ".claude", "hooks", "cs-guard.sh")
             try:
                 with open(sp, "r", encoding="utf-8") as fh:
-                    hooked = "cs-guard.sh" in fh.read()
+                    cfg = fh.read()
             except OSError:
-                hooked = False
-            if hooked and os.path.isfile(wrapper):
-                mode = "hook"
+                cfg = ""
+            # o hook novo é cs-guarda.sh; cs-guard.sh (0.18 e antes) segue valendo até o upgrade reinstalar
+            for nome in ("cs-guarda.sh", "cs-guard.sh"):
+                if nome in cfg and os.path.isfile(os.path.join(target, ".claude", "hooks", nome)):
+                    mode = "hook"
+                    break
         out[p] = mode
     return out
 
@@ -334,7 +336,7 @@ def approve(target, by, decision, note, simulated=False):
     ap = store.sp(target, "acceptance.json5")
     acc = store.read5(ap, required=False, default=None)
     if acc is None:
-        raise CsError("acceptance.json5 ausente", "rode `cs.py verify` antes da aprovação")
+        raise CsError("%s ausente" % zonas.rotulo("acceptance.json5"), "rode `cs.py verify` antes da aprovação")
     kind = "simulated" if simulated else "human"
     rec = {"ts": store.now(), "by": by.strip(), "decision": decision, "note": (note or "").strip(),
            "approval": kind, "acceptance_sha256": acceptance_sha(acc), "acceptance_decision": acc.get("decision"),

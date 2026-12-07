@@ -44,11 +44,11 @@ class SpotcheckTest(unittest.TestCase):
                             "O fix de arredondamento tocou src/billing/refund.py", "--supports", "gl.invoice",
                             "--evidence", "src/billing/refund.py:4", "--corrects", "hist.fix.abc1234")
         self.assertEqual(code, 0, err)
-        doc = json5io.load(os.path.join(self.root, STATE_DIR, "facts", "interpretation.json5"))
+        doc = json5io.load(os.path.join(self.root, STATE_DIR, "projeto", "fatos", "interpretation.json5"))
         f = doc["facts"][0]
         self.assertEqual((f["id"], f["origin"], f["data"]["corrects"]),
                          ("interp.fix-refund", "llm_interpretation", "hist.fix.abc1234"))
-        idx = json5io.load(os.path.join(self.root, STATE_DIR, "facts", "index.json5"))
+        idx = json5io.load(os.path.join(self.root, STATE_DIR, "projeto", "fatos", "index.json5"))
         self.assertIn("interp.fix-refund", idx["facts"])
         self.assertEqual(self.rec("hist.fix.abc1234", "wrong", "corrigido")[0], 0)
         self.rec("gl.invoice")
@@ -58,7 +58,7 @@ class SpotcheckTest(unittest.TestCase):
         cs(self.root, "facts", "interpret", "--id", "x", "--claim", "c", "--supports", "gl.invoice",
            "--evidence", "src/billing/refund.py:4", "--corrects", "gl.invoice")
         self.rec("gl.invoice", "wrong", "errado")
-        os.remove(os.path.join(self.root, STATE_DIR, "facts", "interpretation.json5"))
+        os.remove(os.path.join(self.root, STATE_DIR, "projeto", "fatos", "interpretation.json5"))
         code, _, err = cs(self.root, "facts", "spotcheck", "--min", "1")
         self.assertEqual(code, 1)
         self.assertIn("sem fato llm_interpretation", err)

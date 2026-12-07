@@ -31,7 +31,7 @@ class Base(unittest.TestCase):
         return p.returncode, p.stdout.decode(), p.stderr.decode()
 
     def run_json(self):
-        return json5io.load(os.path.join(self.root, STATE_DIR, "run.json5"))
+        return json5io.load(os.path.join(self.root, STATE_DIR, "projeto", "execucao.json5"))
 
 
 class InitMerge(Base):
@@ -62,9 +62,9 @@ class InitMerge(Base):
         self.cs("init")
         sp = os.path.join(self.root, STATE_DIR)
         json5io.dump({"schema_version": 1, "platforms": ["claude-code", "codex", "copilot", "cursor"], "agents": []},
-                     os.path.join(sp, "team.json5"), "t", target=self.root)
+                     os.path.join(sp, "projeto", "time.json5"), "t", target=self.root)
         self.assertEqual(self.cs("init", "--platforms", "claude-code,copilot")[0], 0)
-        self.assertEqual(json5io.load(os.path.join(sp, "team.json5"))["platforms"], ["claude-code", "copilot"])
+        self.assertEqual(json5io.load(os.path.join(sp, "projeto", "time.json5"))["platforms"], ["claude-code", "copilot"])
 
     def test_check_repo_refuses_subdirectory(self):
         sub = os.path.join(self.root, "pkg")
@@ -90,7 +90,7 @@ class StageSkip(Base):
         run = self.run_json()
         for st in ("init", "scan", "specialize"):
             run.setdefault("stages", {})[st] = {"status": "done", "substages": {}}
-        json5io.dump(run, os.path.join(self.root, STATE_DIR, "run.json5"), "x", target=self.root)
+        json5io.dump(run, os.path.join(self.root, STATE_DIR, "projeto", "execucao.json5"), "x", target=self.root)
         for sid in ("rt.1", "rt.2", "rt.3", "rt.4"):
             code, out, err = self.cs("stage", "skip", sid, "--reason", "--fast pedido pelo usuário")
             self.assertEqual(code, 0, err)
@@ -98,13 +98,13 @@ class StageSkip(Base):
         st = json5io.loads(out)
         self.assertEqual([s["id"] for s in st["skipped"]], ["rt.1", "rt.2", "rt.3", "rt.4"])
         self.assertEqual(st["skipped"][0]["reason"], "--fast pedido pelo usuário")
-        os.makedirs(os.path.join(self.root, STATE_DIR, "stages"), exist_ok=True)
+        os.makedirs(os.path.join(self.root, STATE_DIR, "regeneracao", "etapas"), exist_ok=True)
         json5io.dump({"schema_version": 1, "stage": "specialize", "pending": []},
-                     os.path.join(self.root, STATE_DIR, "stages", "specialize.handoff.json5"), "h",
+                     os.path.join(self.root, STATE_DIR, "regeneracao", "etapas", "specialize.handoff.json5"), "h",
                      target=self.root)
         code, out, err = self.cs("stage", "done", "round-table-deep-specialize")
         self.assertEqual(code, 0, err)
-        ho = json5io.load(os.path.join(self.root, STATE_DIR, "stages",
+        ho = json5io.load(os.path.join(self.root, STATE_DIR, "regeneracao", "etapas",
                                        "round-table-deep-specialize.handoff.json5"))
         self.assertEqual(len(ho["skipped"]), 4)
 

@@ -60,7 +60,7 @@ class Base(unittest.TestCase):
         return rel
 
     def pack(self, name):
-        rel = ".swarm/tmp/facts/%s.json5" % name
+        rel = ".swarm/trabalho/temporario/facts/%s.json5" % name
         code, o, e = cs(self.root, "team", "facts", name, "--out", rel)
         self.assertEqual(code, 0, o + e)
         return read_json(os.path.join(self.root, rel))
@@ -73,7 +73,7 @@ class FactsPack(Base):
             self.assertIn(INSTR["id"], ids, "%s sem a instrução do time (escopo **)" % name)
 
     def test_gates_receive_never_rules_adr_and_ops(self):
-        for name in ("security", "reviewer"):
+        for name in ("security", "revisor"):
             doc = self.pack(name)
             ids = [f["id"] for f in doc["facts"]]
             self.assertFalse(all(i.startswith("gap.") for i in ids), "%s só com gap.*: %s" % (name, ids))
@@ -106,22 +106,22 @@ class ApproveSimulated(Base):
 class ReviseExistence(Base):
     def setUp(self):
         Base.setUp(self)
-        self.put(".swarm/tmp/c.json5", card("dev-billing"))
-        self.assertEqual(cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/tmp/c.json5")[0], 0)
+        self.put(".swarm/trabalho/temporario/c.json5", card("dev-billing"))
+        self.assertEqual(cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/trabalho/temporario/c.json5")[0], 0)
         write_json(self.root, sp_path(self.root, "panel", "dev-billing.json5"), {"agent": "dev-billing"})
 
     def test_revise_refuses_missing_reference_and_unverified_command(self):
         bad = card("dev-billing")
         bad["anchors"] = ["src/billing/nao_existe.py"]
-        self.put(".swarm/tmp/bad.json5", bad)
-        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/tmp/bad.json5",
+        self.put(".swarm/trabalho/temporario/bad.json5", bad)
+        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/trabalho/temporario/bad.json5",
                         "--note", "rt.4")
         self.assertEqual(code, 2, o + e)
         self.assertIn("nao_existe.py", e)
         cmd = card("dev-billing")
         cmd["rules"] = [{"text": "rode `make deploy-agora` antes do PR", "facts": ["rat.adr.money"]}]
-        self.put(".swarm/tmp/cmd.json5", cmd)
-        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/tmp/cmd.json5",
+        self.put(".swarm/trabalho/temporario/cmd.json5", cmd)
+        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/trabalho/temporario/cmd.json5",
                         "--note", "rt.4")
         self.assertEqual(code, 2, o + e)
         self.assertIn("deploy-agora", e)
@@ -135,8 +135,8 @@ class ReviseExistence(Base):
                    {"dev-billing": [{"decision": "FAIL"}, {"decision": "PASS"}]})
         r1 = card("dev-billing")
         r1["mission"] = "refinado"
-        self.put(".swarm/tmp/r1.json5", r1)
-        self.assertEqual(cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/tmp/r1.json5",
+        self.put(".swarm/trabalho/temporario/r1.json5", r1)
+        self.assertEqual(cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/trabalho/temporario/r1.json5",
                             "--note", "validate.4 ciclo 1")[0], 0)
         # iteração 3 (py-billing qa): o cartão do refino chegou com um comando sem [unverified] (versão antiga da
         # CLI não conferia) e, com o reexame aprovado, `card revise` travava → G2 sem saída
@@ -158,35 +158,35 @@ class ReviseExistence(Base):
         fixed["rules"] = [{"text": "rode `git log --grep fix` antes", "facts": ["rat.adr.money"]},
                           {"text": "rode a suíte `python3 -m unittest discover -s tests` antes do PR",
                            "facts": ["rat.adr.money"]}]
-        self.put(".swarm/tmp/fix.json5", fixed)
-        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/tmp/fix.json5",
+        self.put(".swarm/trabalho/temporario/fix.json5", fixed)
+        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/trabalho/temporario/fix.json5",
                         "--note", "só existência")
         self.assertEqual(code, 0, o + e)
         row = [r for r in card_status(self.root) if r["agent"] == "dev-billing"][0]
         self.assertEqual(row["problems_revised"], [])
         # sem falta de existência, a válvula fecha de novo
-        self.assertEqual(cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/tmp/fix.json5",
+        self.assertEqual(cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/trabalho/temporario/fix.json5",
                             "--note", "outra")[0], 2)
 
 
 class CardStatusLatest(Base):
     def test_latest_revision_wins(self):
-        self.put(".swarm/tmp/c.json5", card("dev-billing"))
-        cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/tmp/c.json5")
+        self.put(".swarm/trabalho/temporario/c.json5", card("dev-billing"))
+        cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/trabalho/temporario/c.json5")
         write_json(self.root, sp_path(self.root, "panel", "dev-billing.json5"), {"agent": "dev-billing"})
         self.assertEqual(cs(self.root, "team", "card", "revise", "dev-billing", "--note", "rt.4")[0], 0)
         write_json(self.root, sp_path(self.root, "probes", "cycles.json5"), {"dev-billing": [{"decision": "FAIL"}]})
         r1 = card("dev-billing")
         r1["mission"] = "refino 1"
-        self.put(".swarm/tmp/r1.json5", r1)
-        self.assertEqual(cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/tmp/r1.json5",
+        self.put(".swarm/trabalho/temporario/r1.json5", r1)
+        self.assertEqual(cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/trabalho/temporario/r1.json5",
                             "--note", "refino")[0], 0)
         # painel re-consolidado → nova revisão de mesa redonda (mais recente que o refino)
         write_json(self.root, sp_path(self.root, "panel", "dev-billing.json5"), {"agent": "dev-billing", "v": 2})
         r2 = card("dev-billing")
         r2["mission"] = "mesa redonda 2"
-        self.put(".swarm/tmp/r2.json5", r2)
-        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/tmp/r2.json5",
+        self.put(".swarm/trabalho/temporario/r2.json5", r2)
+        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/trabalho/temporario/r2.json5",
                         "--note", "rt.4 de novo")
         self.assertEqual(code, 0, o + e)
         from team.cards import card_status

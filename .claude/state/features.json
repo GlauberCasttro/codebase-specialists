@@ -1,13 +1,6 @@
 {
  "schema": 1,
- "ativas": [
-  {
-   "id": "iter31",
-   "origem": "criar-feature",
-   "aberta_em": "2026-11-26T21:42:34-0300",
-   "campanha": "campanhas/iter31"
-  }
- ],
+ "ativas": [],
  "entregues": [
   {
    "id": "iter18",
@@ -89,6 +82,11 @@
    "id": "iter30",
    "fechada_em": "2026-11-26T21:42:04-0300",
    "archive": ".claude/state/archive/iter30/iter30.md"
+  },
+  {
+   "id": "iter31",
+   "fechada_em": "2026-12-07T15:45:00-0300",
+   "archive": ".claude/state/archive/iter31/iter31.md"
   }
  ]
 }

@@ -4,20 +4,22 @@ Garantias:
 - idempotente: mesma entrada -> mesmos bytes (sem timestamp, ordem estável, LF);
 - conteúdo humano fora dos blocos gerenciados nunca é alterado;
 - arquivo humano (sem marcador) em caminho de arquivo gerado = conflito (proposta + diff em
-  .swarm/emit/conflicts/), nada é escrito; `--force` faz backup + diff e sobrescreve;
+  .swarm/regeneracao/emit/conflicts/), nada é escrito; `--force` faz backup + diff e sobrescreve;
 - arquivo com conteúdo humano que recebe bloco pela 1ª vez ganha backup + diff;
 - destino symlink ou fora da raiz = recusado (nem com --force).
 """
 import difflib
 from pathlib import Path
+from cslib import zonas
 from cslib.paths import STATE_DIR
 
 from emit import j5
-from emit.common import GEN_TOKEN, atomic_write, find_block, merge_block, read_text, safe_dest, sha256_bytes
+from emit.common import ALL_PLATFORMS, GEN_TOKEN, atomic_write, find_block, merge_block, read_text, safe_dest, sha256_bytes
 from emit.platforms import OWNED
 
-EMIT_DIR = Path(STATE_DIR) / "emit"
-MANIFEST = EMIT_DIR / "manifest.json5"
+# manifesto pelo mapa de zonas (regeneracao/manifesto-emit.json5); cópias e conflitos numa subpasta `emit/` ao lado
+MANIFEST = Path(STATE_DIR) / zonas.pasta("emit/manifest.json5")
+EMIT_DIR = MANIFEST.parent / "emit"
 
 
 class Step(object):
@@ -37,7 +39,7 @@ def _diff(old, new, path):
                                         "a/" + path, "b/" + path))
 
 
-def plan(root, artifacts, platforms, force=False):
+def plan(root, artifacts, platforms, force=False, platforms_in_use=None):
     steps = []
     for art in artifacts:
         dest, unsafe = safe_dest(root, art.path)
@@ -75,7 +77,7 @@ def plan(root, artifacts, platforms, force=False):
                 steps.append(Step(art, art.path, "unchanged", "", old, new))
             else:
                 steps.append(Step(art, art.path, "update", "só o bloco gerenciado", old, new))
-    steps.extend(_prune_steps(root, artifacts, platforms))
+    steps.extend(_prune_steps(root, artifacts, platforms, platforms_in_use))
     return steps
 
 
@@ -89,7 +91,13 @@ def _load_manifest(root):
         return []
 
 
-def _prune_steps(root, artifacts, platforms):
+def _why_pruned(entry, in_use):
+    if in_use is not None and entry.get("platform") in ALL_PLATFORMS and entry.get("platform") not in in_use:
+        return "plataforma %s fora de uso" % entry.get("platform")
+    return "não está mais em team.json5"
+
+
+def _prune_steps(root, artifacts, platforms, platforms_in_use=None):
     wanted = {a.path for a in artifacts}
     steps = []
     for entry in _load_manifest(root):
@@ -101,7 +109,7 @@ def _prune_steps(root, artifacts, platforms):
         old = read_text(dest)
         if entry.get("mode") == OWNED:
             if GEN_TOKEN in old:
-                steps.append(Step(None, entry["path"], "delete", "não está mais em team.json5", old, None))
+                steps.append(Step(None, entry["path"], "delete", _why_pruned(entry, platforms_in_use), old, None))
         else:
             try:
                 span = find_block(old)
@@ -112,7 +120,7 @@ def _prune_steps(root, artifacts, platforms):
             b, e = span
             rest = (old[:b] + old[e:]).strip("\n")
             if rest.strip():
-                steps.append(Step(None, entry["path"], "remove-block", "não está mais em team.json5", old,
+                steps.append(Step(None, entry["path"], "remove-block", _why_pruned(entry, platforms_in_use), old,
                                   rest + "\n"))
             else:
                 steps.append(Step(None, entry["path"], "delete", "só continha o bloco", old, None))
@@ -192,11 +200,14 @@ def _skill_version():
 
 
 def _rmdir_if_empty(root, d):
-    """Pasta de arquivo gerado que ficou vazia depois da poda sai (ex.: `.claude/skills/<antiga>/`); com qualquer
-    arquivo dentro (humano), fica. Só a pasta imediata, nunca a raiz."""
+    """Pasta de arquivo gerado que ficou vazia depois da poda sai (ex.: `.claude/skills/<antiga>/`, e as pastas de
+    plataforma que esvaziaram, como `.cursor/`); com qualquer arquivo dentro (humano), fica. Sobe até a raiz do
+    alvo (nunca a remove) e para na `.swarm/`."""
     try:
-        if d != root and root in d.parents and d.is_dir() and not d.is_symlink() and not any(d.iterdir()):
+        while (d != root and root in d.parents and d.name != STATE_DIR and d.is_dir() and not d.is_symlink()
+               and not any(d.iterdir())):
             d.rmdir()
+            d = d.parent
     except OSError:
         pass
 

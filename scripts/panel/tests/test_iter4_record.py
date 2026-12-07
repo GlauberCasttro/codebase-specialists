@@ -35,19 +35,19 @@ class RecordOwnFileOnly(unittest.TestCase):
     def test_reviewer_field_must_match(self):
         a, b = self.revs[0], self.revs[1]
         for key in ("revisor", "reviewer"):
-            code, out, err = self.rec(".swarm/tmp/panel/x.json5", dict(EMPTY, **{key: b}), a)
+            code, out, err = self.rec(".swarm/trabalho/temporario/panel/x.json5", dict(EMPTY, **{key: b}), a)
             self.assertEqual(code, 2, "%s: %s" % (key, out + err))
             self.assertIn(b, err)
-        self.assertEqual(self.rec(".swarm/tmp/panel/x.json5", dict(EMPTY, reviewer=a), a)[0], 0)
+        self.assertEqual(self.rec(".swarm/trabalho/temporario/panel/x.json5", dict(EMPTY, reviewer=a), a)[0], 0)
 
     def test_file_named_for_another_reviewer_refused(self):
         a, b = self.revs[0], self.revs[1]
-        code, out, err = self.rec(".swarm/tmp/panel/dev-billing.%s.json5" % b, EMPTY, a)
+        code, out, err = self.rec(".swarm/trabalho/temporario/panel/dev-billing.%s.json5" % b, EMPTY, a)
         self.assertEqual(code, 2, out + err)
         self.assertIn("dev-billing.%s.json5" % b, err)
-        self.assertEqual(self.rec(".swarm/tmp/panel/dev-billing.%s.json5" % a, EMPTY, a)[0], 0)
+        self.assertEqual(self.rec(".swarm/trabalho/temporario/panel/dev-billing.%s.json5" % a, EMPTY, a)[0], 0)
         # arquivo de outro AGENTE também não
-        self.assertEqual(self.rec(".swarm/tmp/panel/dev-orders.%s.json5" % a, EMPTY, a)[0], 2)
+        self.assertEqual(self.rec(".swarm/trabalho/temporario/panel/dev-orders.%s.json5" % a, EMPTY, a)[0], 2)
 
 
 if __name__ == "__main__":

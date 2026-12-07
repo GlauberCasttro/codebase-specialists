@@ -1,9 +1,9 @@
 """cs.py team maps — mapas de dependência e colisão entre territórios (ARCHITECTURE §8-nonies).
 
-  .swarm/knowledge/deps.json5       matriz território×território (nº de arestas do graph L1,
+  .swarm/projeto/conhecimento/deps.json5       matriz território×território (nº de arestas do graph L1,
                                           exemplos arquivo:linha do import), ciclos (SCC) entre
                                           territórios e entre arquivos
-  .swarm/knowledge/collision.json5  risco por par = dependência estática + co-change histórico
+  .swarm/projeto/conhecimento/collision.json5  risco por par = dependência estática + co-change histórico
                                           (L5: suporte/confiança) + arquivos de fronteira;
                                           `do_not_parallelize` acima do limiar, com o porquê
 
@@ -14,6 +14,7 @@ Co-change: TODO(integrador) trocar Facts.cochange() pelo helper de cslib quando 
 import os
 import re
 
+from cslib import zonas
 from team._shared_tmp.common import CsError, expand, read_json, read_lines, sp_path, write_json
 from team._shared_tmp.factsio import Facts
 
@@ -122,7 +123,7 @@ def build_maps(target, threshold=THRESHOLD):
     product = facts.product_files()
     owner, names = _owners(team, product)
     if not names:
-        raise CsError("team.json5 sem territórios de escrita", "rode `cs.py team derive` antes")
+        raise CsError("%s sem territórios de escrita" % zonas.rotulo("team.json5"), "rode `cs.py team derive` antes")
     edges = facts.edges()
     matrix = {a: {b: 0 for b in names} for a in names}
     examples = {}

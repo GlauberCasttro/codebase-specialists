@@ -3,18 +3,31 @@
 Formatos e fontes oficiais: references/platforms.md. Camadas: references/ARCHITECTURE.md §8-ter.
 """
 import json
+import posixpath
 import re
 from pathlib import Path
-from cslib.paths import STATE_DIR
+from cslib import zonas
+from cslib.paths import STATE_DIR, swarm_path
 
 from emit import j5, maps, render
-from emit.common import (GEN_MARK, GEN_MARK_TOML, GEN_TOKEN, WRITE_TOOLS, EmitError, expand_braces, frontmatter,
-                         template, toml_multiline, toml_str, yq)
+from emit.common import (ALL_PLATFORMS, GEN_MARK, GEN_MARK_TOML, GEN_TOKEN, WRITE_TOOLS, EmitError, canon,
+                         expand_braces, frontmatter, template, toml_multiline, toml_str, yq)
 
 OWNED = "owned"   # arquivo inteiro é gerado (carrega GEN_MARK)
 BLOCK = "block"   # só o bloco entre marcadores é gerado; o resto é humano
 SHARED = "shared"  # artefato neutro (.swarm/...) usado por mais de uma plataforma
-MAPS = "maps"      # .swarm/knowledge/*.json5 — sempre emitidos
+MAPS = "maps"      # .swarm/projeto/conhecimento/*.json5 — sempre emitidos
+FONTE = "fonte"    # .swarm/fonte/{agentes,skills,regras}: o que as plataformas em uso reescrevem (fonte única)
+
+FONTE_DIR = "%s/fonte" % STATE_DIR  # zona nova (não vem de pasta antiga: fora do mapa de zonas)
+# contexto por pasta do produto (era <pasta>/AGENTS.md): irmã de `territorios/` no mapa de zonas
+CONTEXTO_DIR = "%s/%s" % (STATE_DIR, posixpath.dirname(zonas.pasta("territories")))
+TOK_S2, TOK_S4 = "<<cs:ponteiro-s2>>", "<<cs:ponteiro-s4>>"  # ponteiros do cartão que cada plataforma preenche
+
+
+def contexto_path(pasta):
+    """`.swarm/projeto/contexto/<pasta>.md` — contexto de uma pasta do produto, FORA do produto."""
+    return "%s/%s.md" % (CONTEXTO_DIR, pasta)
 
 
 class Artifact(object):
@@ -41,9 +54,10 @@ def owned_md(fm_pairs, body):
     return "%s%s\n\n%s" % (head, GEN_MARK, body.rstrip("\n") + "\n")
 
 
-def s0_plus_kernel(team, s1_pointer):
-    """Plataformas sem arquivo sempre-carregado separado: núcleo S0 + kernel no mesmo bloco."""
-    return render.s0_fit(team, s1_pointer) + "\n" + render.orchestrator_kernel(team)
+def s0_plus_kernel(team, s1_pointer, contexto=None):
+    """Plataformas sem arquivo sempre-carregado separado: núcleo S0 + kernel no mesmo bloco.
+    `contexto`: arquivos de contexto por pasta (fora do produto) que o bloco lista."""
+    return render.s0_fit(team, s1_pointer, contexto=contexto) + "\n" + render.orchestrator_kernel(team)
 
 
 def territory_agents(team):
@@ -59,7 +73,7 @@ def shared_territory_path(name):
 
 
 def owned_j5(obj, what):
-    return j5.dumps(obj, "%s: %s; não edite: altere team.json5 e rode `cs.py emit`" % (GEN_TOKEN, what))
+    return j5.dumps(obj, "%s: %s; não edite: altere .swarm/team.json5 e rode `cs.py emit`" % (GEN_TOKEN, what))
 
 
 def routing_floor(root, agent):
@@ -67,7 +81,7 @@ def routing_floor(root, agent):
     if not is_gate(agent):
         return None
     for rel in ("routing.json5", "state/routing.json5"):
-        p = Path(root) / STATE_DIR / rel
+        p = Path(swarm_path(str(root), rel))
         if p.is_file():
             try:
                 data = j5.load(p)
@@ -88,9 +102,62 @@ class Ctx(object):
     def __init__(self, team, kn, root):
         self.team, self.kn, self.root = team, kn, root
         self.shared = {}  # path -> Artifact neutro
+        self.fonte = {}   # path -> Artifact de .swarm/fonte/ (agentes, skills, regras: escritos uma vez)
+        self._agentes = {}
+        self._skills = {}
 
     def add_shared(self, art):
         self.shared.setdefault(art.path, art)
+
+    def _add_fonte(self, art):
+        self.fonte.setdefault(art.path, art)
+
+    def agente(self, ag):
+        """Agente da fonte (corpo do cartão com ponteiros em aberto): calculado uma vez, qualquer plataforma."""
+        n = ag["name"]
+        if n not in self._agentes:
+            ptr = {"s2": TOK_S2 if ag.get("territory") else None, "s4": TOK_S4 if render.has_playbooks(ag) else None}
+            body, st, sr = render.s1_fit(self.team, ag, self.kn, ptr)
+            fm = [("name", n), ("description", yq(ag["card"]["description"])), ("kind", ag["kind"]),
+                  ("tools", ", ".join(ag["tools"]))]
+            if ag.get("territory"):
+                fm.append(("territory", list(ag["territory"])))
+            fonte_body = body.replace(TOK_S2, "%s/regras/cs-%s.md" % (FONTE_DIR, n)).replace(
+                TOK_S4, "%s/skills/seguir-roteiros-do-%s/SKILL.md" % (FONTE_DIR, n))
+            self._add_fonte(Artifact(FONTE, "fonte.agent", "S1", "%s/agentes/%s.md" % (FONTE_DIR, n), OWNED,
+                                     owned_md(fm, fonte_body), n))
+            self._agentes[n] = (body, st, sr)
+        return self._agentes[n]
+
+    def corpo(self, ag, s2=None, s4=None):
+        """Corpo do cartão do agente (fonte) com os ponteiros da plataforma: (corpo, mostrados_t, mostrados_r)."""
+        body, st, sr = self.agente(ag)
+        if s2:
+            body = body.replace(TOK_S2, s2)
+        if s4:
+            body = body.replace(TOK_S4, s4)
+        return body, st, sr
+
+    def regra(self, ag, st, sr):
+        """Regra do território da fonte (corpo S2 sem plataforma): registra e devolve o corpo."""
+        body = render.s2_body(self.team, ag, self.kn, st, sr)
+        n = ag["name"]
+        self._add_fonte(Artifact(FONTE, "fonte.rule", "S2", "%s/regras/cs-%s.md" % (FONTE_DIR, n), OWNED,
+                                 owned_md([("paths", list(ag["territory"]))], body), n))
+        return body
+
+    def skill(self, name, desc, body, human=False, hint=None, layer="STATE"):
+        """Skill da fonte: registra (uma vez por nome) e devolve o corpo que as plataformas reescrevem."""
+        if name not in self._skills:
+            fm = [("name", name), ("description", yq(desc))]
+            if human:
+                fm.append(("disable-model-invocation", "true"))
+            if hint:
+                fm.append(("argument-hint", yq(hint)))
+            self._add_fonte(Artifact(FONTE, "fonte.skill", layer, "%s/skills/%s/SKILL.md" % (FONTE_DIR, name),
+                                     OWNED, owned_md(fm, body)))
+            self._skills[name] = body
+        return self._skills[name]
 
 
 def _shared_playbooks(ctx, ag):
@@ -105,89 +172,79 @@ def _shared_playbooks(ctx, ag):
 
 # ------------------------------------------------------------------ Claude Code
 
-ORCH_CLAUDE = ".claude/orchestrator.md"
-ORCH_CURSOR = ".cursor/rules/cs-orchestrator.mdc"
+ORCH_CLAUDE = ".claude/orquestrador.md"
+ORCH_CURSOR = ".cursor/rules/cs-orquestrador.mdc"
 
 SESSION_SKILLS = (
-    ("save-session", "session-save.md",
-     "Salva a sessão via `.swarm/bin/cs-session save` (feito/próximo/bloqueio em 1 linha cada).",
-     [("argument-hint", yq("[--commit]")), ("allowed-tools", yq("Bash(.swarm/bin/cs-session save *)"))]),
-    ("load-session", "session-load.md",
-     "Retoma a sessão: injeta o briefing de `.swarm/bin/cs-session load` sem ler arquivos de estado.",
-     [("allowed-tools", yq("Bash(.swarm/bin/cs-session load *)"))]),
+    ("salvar-sessao", "salvar-sessao.md",
+     "Salva a sessão via `.swarm/bin/cs-sessao salvar` (feito/próximo/bloqueio em 1 linha cada).",
+     [("argument-hint", yq("[--commit]")), ("allowed-tools", yq("Bash(.swarm/bin/cs-sessao salvar *)"))]),
+    ("carregar-sessao", "carregar-sessao.md",
+     "Retoma a sessão: injeta o briefing de `.swarm/bin/cs-sessao carregar` sem ler arquivos de estado.",
+     [("allowed-tools", yq("Bash(.swarm/bin/cs-sessao carregar *)"))]),
 )
 
 # Demais skills de comando do Claude Code (todas só humanas): (nome, kind, camada, template, descrição, frontmatter).
 COMMAND_SKILLS = (
-    ("correct", "claude.session", "SESSION", "correct.md",
-     "Registra a correção do usuário como lição de quem errou (agente ou brief), com prévia e confirmação (`.swarm/bin/cs-mem correct`).",
+    ("registrar-licao", "claude.session", "SESSION", "registrar-licao.md",
+     "Registra a correção do usuário como lição de quem errou (agente ou brief), com prévia e confirmação (`.swarm/bin/cs-memoria registrar-licao`).",
      [("argument-hint", yq("<agente> <o que estava errado> -> <o certo>, porque <porquê>")),
-      ("allowed-tools", yq("Bash(.swarm/bin/cs-mem correct *) Bash(.swarm/bin/cs-mem retract *) "
-                           "Bash(.swarm/bin/cs-mem notebook *)"))]),
-    ("plan-sprint", "claude.command", "CMD", "plan-sprint.md",
-     "Planeja a próxima sprint com stories que passam no DoR, via `.swarm/bin/cs-state new sprint` e `cs-state plan <id> --sprint`.",
+      ("allowed-tools", yq("Bash(.swarm/bin/cs-memoria registrar-licao *) Bash(.swarm/bin/cs-memoria retirar *) "
+                           "Bash(.swarm/bin/cs-memoria caderno *)"))]),
+    ("planejar-sprint", "claude.command", "CMD", "planejar-sprint.md",
+     "Planeja a próxima sprint com stories que passam no DoR, via `.swarm/bin/cs-estado criar sprint` e `cs-estado planejar <id> --sprint`.",
      [("argument-hint", yq("[--dry-run]"))]),
-    ("feature-autonoma", "claude.command", "CMD", "feature-autonoma.md",
+    ("iniciar-feature-autonoma", "claude.command", "CMD", "iniciar-feature-autonoma.md",
      "Inicia o modo autônomo de uma feature: aprovação única de spec, testes de aceite, "
-     "classe e orçamento; depois `.swarm/bin/cs-state next` até o relatório.",
+     "classe e orçamento; depois `.swarm/bin/cs-estado proximo` até o relatório.",
      [("argument-hint", yq("<feature-id> <arquivo-spec>")), ("arguments", "[feature, spec]")]),
 )
 
-# Skills de estado (árvore de trabalho): finas, tudo mecânico no `cs-state`. Consulta e criação são
+# Skills de estado (árvore de trabalho): finas, tudo mecânico no `cs-estado`. Consulta e criação são
 # model-invocable; mudança de estado exige o humano (disable-model-invocation: true).
 STATE_SKILLS = (
-    ("board", False, "[--json]", ("board", "tree", "find"),
-     "Mostra o quadro de trabalho (épicos, sprints, features, stories, tasks) via `cs-state board`/`tree --json`."),
-    ("new-epic", False, "<título> -- <objetivo> [-- <métrica>]", ("new epic", "board"),
-     "Cria um épico via `cs-state new epic` (mostra antes com --dry-run). Use quando o usuário pedir um épico novo."),
-    ("new-sprint", False, "<meta> [<EPC>]", ("new sprint", "board"),
-     "Cria uma sprint via `cs-state new sprint` (mostra antes com --dry-run). Use quando o usuário pedir uma sprint nova."),
-    ("new-feature", False, "<título> <SPR|--backlog> <comando de aceite>", ("new feature", "check", "board"),
-     "Cria uma feature via `cs-state new feature` com teste de aceite (mostra antes com --dry-run; DoR por `cs-state check`)."),
-    ("new-task", False, "<US|BUG|FIX|CHORE> <pai> <título>", ("new task", "check", "board"),
-     "Cria uma task US/BUG/FIX/CHORE via `cs-state new task` (mostra antes com --dry-run; DoR por `cs-state check`). "
+    ("quadro-de-trabalho", False, "[--json]", ("quadro", "arvore", "buscar"),
+     "Mostra o quadro de trabalho (épicos, sprints, features, stories, tasks) via `cs-estado quadro`/`arvore --json`."),
+    ("criar-epico", False, "<título> -- <objetivo> [-- <métrica>]", ("criar epico", "quadro"),
+     "Cria um épico via `cs-estado criar epico` (mostra antes com --dry-run). Use quando o usuário pedir um épico novo."),
+    ("criar-sprint", False, "<meta> [<EPC>]", ("criar sprint", "quadro"),
+     "Cria uma sprint via `cs-estado criar sprint` (mostra antes com --dry-run). Use quando o usuário pedir uma sprint nova."),
+    ("criar-feature", False, "<título> <SPR|--backlog> <comando de aceite>", ("criar feature", "conferir", "quadro"),
+     "Cria uma feature via `cs-estado criar feature` com teste de aceite (mostra antes com --dry-run; DoR por `cs-estado conferir`)."),
+    ("criar-tarefa", False, "<US|BUG|FIX|CHORE> <pai> <título>", ("criar tarefa", "conferir", "quadro"),
+     "Cria uma task US/BUG/FIX/CHORE via `cs-estado criar tarefa` (mostra antes com --dry-run; DoR por `cs-estado conferir`). "
      "Use antes de qualquer alteração de produto sem task em andamento."),
-    ("new-story", False, "<US|BUG|FIX> <FEA> <agentes> <título>", ("new story", "check", "board"),
-     "Cria uma story (1 agente: task tipada; 2+: story composta) via `cs-state new story` (dry-run antes; DoR por `cs-state check`)."),
-    ("close-task", True, "<id da task> <resumo>", ("close", "board"),
-     "Fecha uma task via `cs-state close` (o motor confere o DoD e arquiva)."),
-    ("close-feature", True, "<FEA> <resumo>", ("close", "board"),
-     "Fecha uma feature via `cs-state close` (o motor confere o DoD e arquiva)."),
-    ("close-sprint", True, "<SPR> <resumo>", ("close", "board"),
-     "Fecha uma sprint via `cs-state close` (o motor confere o DoD e arquiva)."),
-    ("close-epic", True, "<EPC> <resumo>", ("close", "board"),
-     "Fecha um épico via `cs-state close` (o motor confere o DoD e arquiva)."),
-    ("close-story", True, "<US|BUG|FIX id> <resumo>", ("close", "board"),
-     "Fecha uma story composta via `cs-state close` (só com todas as tasks fechadas)."),
-    ("reopen", True, "<id> <motivo>", ("reopen", "find", "tree"),
-     "Reabre um item fechado via `cs-state reopen` (volta ao mesmo caminho, com motivo)."),
-    ("park", True, "<FEA> <motivo>", ("park", "board"),
-     "Estaciona uma feature ativa via `cs-state park` (sai de execução com motivo)."),
-    ("move", True, "<id> <novo pai|--standalone>", ("move", "board"),
-     "Troca o pai de um item via `cs-state move` (o id antigo continua resolvendo em `find`)."),
+    ("criar-historia", False, "<US|BUG|FIX> <FEA> <agentes> <título>", ("criar historia", "conferir", "quadro"),
+     "Cria uma story (1 agente: task tipada; 2+: story composta) via `cs-estado criar historia` (dry-run antes; DoR por `cs-estado conferir`)."),
+    ("fechar-tarefa", True, "<id da task> <resumo>", ("fechar", "quadro"),
+     "Fecha uma task via `cs-estado fechar` (o motor confere o DoD e arquiva)."),
+    ("fechar-feature", True, "<FEA> <resumo>", ("fechar", "quadro"),
+     "Fecha uma feature via `cs-estado fechar` (o motor confere o DoD e arquiva)."),
+    ("fechar-sprint", True, "<SPR> <resumo>", ("fechar", "quadro"),
+     "Fecha uma sprint via `cs-estado fechar` (o motor confere o DoD e arquiva)."),
+    ("fechar-epico", True, "<EPC> <resumo>", ("fechar", "quadro"),
+     "Fecha um épico via `cs-estado fechar` (o motor confere o DoD e arquiva)."),
+    ("fechar-historia", True, "<US|BUG|FIX id> <resumo>", ("fechar", "quadro"),
+     "Fecha uma story composta via `cs-estado fechar` (só com todas as tasks fechadas)."),
+    ("reabrir-item", True, "<id> <motivo>", ("reabrir", "buscar", "arvore"),
+     "Reabre um item fechado via `cs-estado reabrir` (volta ao mesmo caminho, com motivo)."),
+    ("pausar-feature", True, "<FEA> <motivo>", ("pausar", "quadro"),
+     "Estaciona uma feature ativa via `cs-estado pausar` (sai de execução com motivo)."),
+    ("mover-item-do-quadro", True, "<id> <novo pai|--avulsa>", ("mover", "quadro"),
+     "Troca o pai de um item via `cs-estado mover` (o id antigo continua resolvendo em `buscar`)."),
 )
-# Skills do mandato autônomo (M5): finas, tudo mecânico no `cs-auto`. O modelo pode consultar e conduzir
-# (status/plan/tick/report); aprovar, emendar, resolver, parar e abortar são só humanos.
+# Skills do mandato autônomo (M5): finas, tudo mecânico no `cs-autonomo`. O modelo pode consultar e conduzir
+# (status/planejar/avancar/relatorio); aprovar, emendar, resolver, parar e abortar são só humanos e
+# só no terminal (ver `status-feature-autonoma`), sem skill.
 AUTO_SKILLS = (
-    ("auto-status", False, "[--brief]", ("status",),
-     "Mostra o estado do mandato autônomo via `cs-auto status` (objetivo, estado, orçamento, aceite e próximo comando)."),
-    ("auto-plan", False, "<add-node|edit-node|reset|submit> ...", ("plan", "status"),
-     "Monta e submete o plano do mandato via `cs-auto plan` (o motor valida; recusa traz a guarda e o que falta)."),
-    ("auto-tick", False, "[--json]", ("tick", "status"),
-     "Pede ao motor a próxima ação do mandato via `cs-auto tick` e executa só ela (o motor decide, integra e para)."),
-    ("auto-report", False, "[--json]", ("report",),
-     "Mostra o relatório do mandato via `cs-auto report` (critérios verdes, verificações com hash, devolvidos)."),
-    ("auto-approve", True, "[despachos=,tentativas=,replanos=,minutos=]", ("approve", "status"),
-     "Humano aprova a proposta do mandato via `cs-auto approve` (mostra a proposta por `cs-auto status`)."),
-    ("auto-amend", True, "<motivo> [orçamento]", ("amend", "status"),
-     "Humano emenda o mandato via `cs-auto amend` (volta a PROPOSED para nova aprovação)."),
-    ("auto-resolve", True, "<retomar|trocar-agente|emendar|descartar-ramo|encerrar|abortar> <decisão>",
-     ("resolve", "status"),
-     "Humano resolve uma escalada do mandato via `cs-auto resolve` (escolhe uma das opções do pacote)."),
-    ("auto-stop", True, "<motivo>", ("stop", "status"),
-     "Humano manda o mandato encerrar com relatório via `cs-auto stop`."),
-    ("auto-abort", True, "<motivo>", ("abort", "status"),
-     "Humano aborta o mandato via `cs-auto abort` (o relatório traz o comando para restaurar o ponto seguro)."),
+    ("status-feature-autonoma", False, "[--brief]", ("status",),
+     "Mostra o estado do mandato autônomo via `cs-autonomo status` (objetivo, estado, orçamento, aceite e próximo comando)."),
+    ("planejar-feature-autonoma", False, "<adicionar-no|editar-no|reiniciar|submeter> ...", ("planejar", "status"),
+     "Monta e submete o plano do mandato via `cs-autonomo planejar` (o motor valida; recusa traz a guarda e o que falta)."),
+    ("avancar-feature-autonoma", False, "[--json]", ("avancar", "status"),
+     "Pede ao motor a próxima ação do mandato via `cs-autonomo avancar` e executa só ela (o motor decide, integra e para)."),
+    ("relatorio-feature-autonoma", False, "[--json]", ("relatorio",),
+     "Mostra o relatório do mandato via `cs-autonomo relatorio` (critérios verdes, verificações com hash, devolvidos)."),
 )
 STATE_SKILL_NAMES = tuple(s[0] for s in STATE_SKILLS) + tuple(s[0] for s in AUTO_SKILLS)
 STATE_SKILLS_HUMAN = tuple(s[0] for s in STATE_SKILLS + AUTO_SKILLS if s[1])
@@ -211,15 +268,15 @@ def _catalog_entry(name, desc, human, extra):
     return {"name": name, "desc": desc, "human": human, "hint": json.loads(hint) if hint is not None else None}
 
 
-def state_skills():
+def state_skills(ctx=None):
     """Artifacts das 14 skills de estado (Claude Code). Corpo em assets/templates/state/<nome>.md."""
     arts = []
-    for binary, table in (("cs-state", STATE_SKILLS), ("cs-auto", AUTO_SKILLS)):
-        arts.extend(_bin_skills(binary, table))
+    for binary, table in (("cs-estado", STATE_SKILLS), ("cs-autonomo", AUTO_SKILLS)):
+        arts.extend(_bin_skills(binary, table, ctx))
     return arts
 
 
-def _bin_skills(binary, table):
+def _bin_skills(binary, table, ctx=None):
     arts = []
     for name, human, hint, cmds, desc in table:
         tools = " ".join("Bash(.swarm/bin/%s %s *)" % (binary, c) for c in cmds)
@@ -227,8 +284,11 @@ def _bin_skills(binary, table):
         if human:
             fm.append(("disable-model-invocation", "true"))
         fm += [("argument-hint", yq(hint)), ("allowed-tools", yq(tools))]
+        body = template("state/%s.md" % name)
+        if ctx is not None:
+            body = ctx.skill(name, desc, body, human, hint)
         arts.append(Artifact("claude-code", "claude.state", "STATE", ".claude/skills/%s/SKILL.md" % name,
-                             OWNED, owned_md(fm, template("state/%s.md" % name))))
+                             OWNED, owned_md(fm, body)))
     return arts
 
 
@@ -246,40 +306,49 @@ def skill_path(platform, name):
     return "%s/%s/SKILL.md" % (SKILL_DIRS[platform], name)
 
 
-def portable_skill_body(platform, name, human):
-    body = template("state/%s.md" % name).replace("$ARGUMENTS", "<argumentos do pedido>")
+def portable_skill_body(platform, name, human, base=None):
+    body = (template("state/%s.md" % name) if base is None else base).replace("$ARGUMENTS", "<argumentos do pedido>")
+    if platform == "codex":  # o Codex chama skill por `$nome`; Cursor e Copilot, por `/nome`
+        body = re.sub(r"`/(%s)`" % "|".join(re.escape(n) for n in STATE_SKILL_NAMES), r"`$\1`", body)
     if platform == "codex" and human:
         body = HUMAN_ONLY_LINE + "\n\n" + body
     return body
 
 
-def portable_state_skills(platform):
-    """Artifacts das 23 skills finas (cs-state + cs-auto) para Cursor, Copilot ou Codex."""
+def portable_state_skills(platform, ctx=None):
+    """Artifacts das 23 skills finas (cs-estado + cs-autonomo) para Cursor, Copilot ou Codex."""
     arts = []
-    for binary, table in (("cs-state", STATE_SKILLS), ("cs-auto", AUTO_SKILLS)):
+    for binary, table in (("cs-estado", STATE_SKILLS), ("cs-autonomo", AUTO_SKILLS)):
         for name, human, hint, cmds, desc in table:
             fm = [("name", name), ("description", yq(desc))]
             if human and platform in ("cursor", "copilot"):
                 fm.append(("disable-model-invocation", "true"))
             if platform == "copilot":
                 fm.append(("argument-hint", yq(hint)))
+            base = ctx.skill(name, desc, template("state/%s.md" % name), human, hint) if ctx is not None else None
             arts.append(Artifact(platform, "%s.skill" % platform, "STATE", skill_path(platform, name), OWNED,
-                                 owned_md(fm, portable_skill_body(platform, name, human))))
+                                 owned_md(fm, portable_skill_body(platform, name, human, base))))
     return arts
+
+
+def _hint(extra):
+    """`argument-hint` cru do frontmatter extra de uma skill de comando (ou None)."""
+    raw = dict(extra).get("argument-hint")
+    return json.loads(raw) if raw is not None else None
 
 
 def claude_code(ctx):
     team, arts = ctx.team, []
     for ag in team["agents"]:
         n = ag["name"]
-        skill_dir = "%s-playbooks" % n
+        skill_dir = "seguir-roteiros-do-%s" % n
         pointers = {"s2": ".claude/rules/cs-%s.md" % n if ag.get("territory") else None,
                     "s4": ".claude/skills/%s/SKILL.md" % skill_dir if render.has_playbooks(ag) else None}
-        body, st, sr = render.s1_fit(team, ag, ctx.kn, pointers)
+        body, st, sr = ctx.corpo(ag, pointers["s2"], pointers["s4"])
         fm = [("name", n),
               ("description", yq(ag["card"]["description"])),
               ("tools", ", ".join(ag["tools"])),
-              ("model", routing_floor(ctx.root, ag) or "inherit"),  # tier é decidido por despacho (cs-route)
+              ("model", routing_floor(ctx.root, ag) or "inherit"),  # tier é decidido por despacho (cs-rota)
               ("memory", "project")]
         if is_gate(ag):
             fm.append(("disallowedTools", ", ".join(WRITE_TOOLS)))
@@ -289,23 +358,25 @@ def claude_code(ctx):
             titles = "; ".join(p["title"] for p in ag["card"]["playbooks"])
             desc = "Procedimentos passo a passo de %s neste repo. Use quando %s for executar: %s" % (n, n, titles)
             sfm = [("name", skill_dir), ("description", yq(desc[:1400]))]
+            sbody = ctx.skill(skill_dir, desc[:1400], render.s4_playbooks(ag), layer="S4")
             arts.append(Artifact("claude-code", "claude.skill", "S4", pointers["s4"], OWNED,
-                                 owned_md(sfm, render.s4_playbooks(ag)), n))
+                                 owned_md(sfm, sbody), n))
         if pointers["s2"]:
             arts.append(Artifact("claude-code", "claude.rule", "S2", pointers["s2"], OWNED,
-                                 owned_md([("paths", list(ag["territory"]))],
-                                          render.s2_body(team, ag, ctx.kn, st, sr)), n))
+                                 owned_md([("paths", list(ag["territory"]))], ctx.regra(ag, st, sr)), n))
     for cmd, tpl, desc, extra in SESSION_SKILLS:
         sfm = [("name", cmd), ("description", yq(desc)), ("disable-model-invocation", "true")] + extra
+        sbody = ctx.skill(cmd, desc, template(tpl), True, _hint(extra), "SESSION")
         arts.append(Artifact("claude-code", "claude.session", "SESSION", ".claude/skills/%s/SKILL.md" % cmd,
-                             OWNED, owned_md(sfm, template(tpl))))
+                             OWNED, owned_md(sfm, sbody)))
     arts.append(Artifact("claude-code", "claude.memory", "S0", "CLAUDE.md", BLOCK,
                          render.s0_fit(team, ".claude/agents/{n}.md", "native", render.orch_pointer(ORCH_CLAUDE))))
     for cmd, kind, layer, tpl, desc, extra in COMMAND_SKILLS:
         sfm = [("name", cmd), ("description", yq(desc)), ("disable-model-invocation", "true")] + extra
+        sbody = ctx.skill(cmd, desc, template(tpl), True, _hint(extra), layer)
         arts.append(Artifact("claude-code", kind, layer, ".claude/skills/%s/SKILL.md" % cmd,
-                             OWNED, owned_md(sfm, template(tpl))))
-    arts.extend(state_skills())
+                             OWNED, owned_md(sfm, sbody)))
+    arts.extend(state_skills(ctx))
     arts.append(Artifact("claude-code", "claude.orchestrator", "ORCH", ORCH_CLAUDE, OWNED,
                          owned_md(None, render.orchestrator_kernel(team))))
     return arts
@@ -327,7 +398,7 @@ def cursor(ctx):
         n = ag["name"]
         pointers = {"s2": ".cursor/rules/cs-%s.mdc" % n if ag.get("territory") else None,
                     "s4": _shared_playbooks(ctx, ag)}
-        body, st, sr = render.s1_fit(team, ag, ctx.kn, pointers)
+        body, st, sr = ctx.corpo(ag, pointers["s2"], pointers["s4"])
         fm = [("name", n), ("description", yq(ag["card"]["description"])), ("model", "inherit"),
               ("readonly", "false" if writes(ag) else "true")]
         arts.append(Artifact("cursor", "cursor.agent", "S1", ".cursor/agents/%s.md" % n, OWNED,
@@ -337,8 +408,8 @@ def cursor(ctx):
                    ("globs", ",".join(expand_braces(ag["territory"]))),  # vírgulas, sem aspas (docs Cursor)
                    ("alwaysApply", "false")]
             arts.append(Artifact("cursor", "cursor.rule.territory", "S2", pointers["s2"], OWNED,
-                                 owned_md(rfm, render.s2_body(team, ag, ctx.kn, st, sr)), n))
-    arts.extend(portable_state_skills("cursor"))
+                                 owned_md(rfm, ctx.regra(ag, st, sr)), n))
+    arts.extend(portable_state_skills("cursor", ctx))
     return arts
 
 
@@ -370,7 +441,7 @@ def copilot(ctx):
         n = ag["name"]
         pointers = {"s2": ".github/instructions/cs-%s.instructions.md" % n if ag.get("territory") else None,
                     "s4": _shared_playbooks(ctx, ag)}
-        body, st, sr = render.s1_fit(team, ag, ctx.kn, pointers)
+        body, st, sr = ctx.corpo(ag, pointers["s2"], pointers["s4"])
         tools = "[%s]" % ", ".join(yq(t) for t in copilot_tools(ag))
         fm = [("name", n), ("description", yq(ag["card"]["description"])), ("tools", tools)]
         arts.append(Artifact("copilot", "copilot.agent", "S1", ".github/agents/%s.agent.md" % n, OWNED,
@@ -378,8 +449,8 @@ def copilot(ctx):
         if pointers["s2"]:
             ifm = [("applyTo", yq(",".join(expand_braces(ag["territory"]))))]
             arts.append(Artifact("copilot", "copilot.instructions.path", "S2", pointers["s2"], OWNED,
-                                 owned_md(ifm, render.s2_body(team, ag, ctx.kn, st, sr)), n))
-    arts.extend(portable_state_skills("copilot"))
+                                 owned_md(ifm, ctx.regra(ag, st, sr)), n))
+    arts.extend(portable_state_skills("copilot", ctx))
     return arts
 
 
@@ -433,8 +504,6 @@ def shipped_dirs(root):
 
 def codex(ctx):
     team, arts = ctx.team, []
-    arts.append(Artifact("codex", "codex.agents_md", "S0", "AGENTS.md", BLOCK,
-                         s0_plus_kernel(team, ".codex/agents/{n}.toml")))
     by_dir, shown = {}, {}
     shipped = shipped_dirs(ctx.root)
     for ag in team["agents"]:
@@ -443,13 +512,13 @@ def codex(ctx):
         if dirs and (shipped is None or any(d.split("/")[0] in shipped for d in dirs)):
             dirs = None  # pasta vai para a imagem de build: S2 no arquivo compartilhado
         if dirs:
-            s2 = ", ".join("%s/AGENTS.md" % d for d in dirs)
+            s2 = ", ".join(contexto_path(d) for d in dirs)
         elif ag.get("territory"):
             s2 = shared_territory_path(n)
         else:
             s2 = None
         pointers = {"s2": s2, "s4": _shared_playbooks(ctx, ag)}
-        body, st, sr = render.s1_fit(team, ag, ctx.kn, pointers)
+        body, st, sr = ctx.corpo(ag, pointers["s2"], pointers["s4"])
         shown[n] = (st, sr)
         if dirs:
             for d in dirs:
@@ -465,10 +534,12 @@ def codex(ctx):
             "developer_instructions = %s" % toml_multiline(body),
         ]) + "\n"
         arts.append(Artifact("codex", "codex.agent", "S1", ".codex/agents/%s.toml" % n, OWNED, content, n))
-    for d, agents in sorted(by_dir.items()):
-        arts.append(Artifact("codex", "codex.agents_md.nested", "S2", "%s/AGENTS.md" % d, BLOCK,
-                             render.nested_block(team, agents, ctx.kn, shown)))
-    arts.extend(portable_state_skills("codex"))
+    for d, agents in sorted(by_dir.items()):  # contexto por pasta: FORA do produto (era <pasta>/AGENTS.md)
+        arts.append(Artifact("codex", "codex.contexto", "S2", contexto_path(d), OWNED,
+                             owned_md(None, render.nested_block(team, agents, ctx.kn, shown))))
+    arts.append(Artifact("codex", "codex.agents_md", "S0", "AGENTS.md", BLOCK,
+                         s0_plus_kernel(team, ".codex/agents/{n}.toml", [contexto_path(d) for d in sorted(by_dir)])))
+    arts.extend(portable_state_skills("codex", ctx))
     return arts
 
 
@@ -481,11 +552,12 @@ def build(team, kn, root, platforms):
     for p in platforms:
         arts.extend(EMITTERS[p](ctx))
     arts.extend(ctx.shared.values())
+    arts.extend(ctx.fonte.values())
     s5 = render.s5_items(team)
-    if s5:  # camadas.s5_memoria dos cartões → indexado por cs-mem (fonte única: não aparece em S0–S2)
+    if s5:  # camadas.s5_memoria dos cartões → indexado por cs-memoria (fonte única: não aparece em S0–S2)
         arts.append(Artifact(MAPS, "maps.s5-memoria", "S5", "%s/s5-memoria.json5" % maps.KNOW_DIR, OWNED,
                              owned_j5({"schema_version": 1, "items": s5},
-                                      "S5 memória (camadas.s5_memoria dos cartões), lida por cs-mem search")))
+                                      "S5 memória (camadas.s5_memoria dos cartões), lida por cs-memoria buscar")))
     for ag in team["agents"]:  # lista completa e priorizada de invariantes (o cartão do gate aponta para ela)
         if render.invariant_count(ag, kn.facts):
             arts.append(Artifact(MAPS, "maps.invariants", "S5", render.invariants_path(ag["name"]), OWNED,
@@ -495,6 +567,8 @@ def build(team, kn, root, platforms):
     for name in sorted(texts):
         arts.append(Artifact(MAPS, "maps." + name.split(".")[0], "S5", "%s/%s" % (maps.KNOW_DIR, name), OWNED,
                              texts[name]))
+    for a in arts:  # caminhos do layout canônico → zonas, pelo mapa único (cslib.zonas)
+        a.path, a.content = canon(a.path), canon(a.content)
     paths = [a.path for a in arts]
     dup = sorted({p for p in paths if paths.count(p) > 1})
     if dup:
@@ -504,7 +578,13 @@ def build(team, kn, root, platforms):
 
 def manifest_platforms(platforms):
     """Plataformas cujo manifesto esta emissão governa (SHARED vai junto de qualquer não-Claude)."""
-    out = set(platforms) | {MAPS}
-    if out - {"claude-code", MAPS}:
+    out = set(platforms) | {MAPS, FONTE}
+    if out - {"claude-code", MAPS, FONTE}:
         out.add(SHARED)
     return out
+
+
+def governed_platforms(platforms=None):
+    """O que `cs.py emit` GOVERNA no manifesto: toda plataforma conhecida + mapas, fonte e compartilhados. Quem não
+    está em `platforms` (as em uso) tem seus artefatos podados — nada órfão de plataforma removida."""
+    return set(ALL_PLATFORMS) | {MAPS, FONTE, SHARED}

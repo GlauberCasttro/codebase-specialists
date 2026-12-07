@@ -25,10 +25,10 @@ cartão trabalha isolado, sem ver os outros cartões — independência antes da
 | | |
 |---|---|
 | Quem | main |
-| Comando | `cs.py team derive` (`--force` sobrescreve um `team.json5` que já tem cartões) |
+| Comando | `cs.py team derive` (`--force` sobrescreve um `.swarm/projeto/time.json5` que já tem cartões) |
 | Check | `cs.py team validate --stage derive` |
 | Lê | fatos (inventário, grafo, comunidades, histórico) |
-| Grava | `.swarm/team.json5`, `.swarm/team-derivation.json5`, `.swarm/team-validation.json5` |
+| Grava | `.swarm/projeto/time.json5`, `.swarm/regeneracao/team-derivation.json5`, `.swarm/regeneracao/team-validation.json5` |
 
 O derive propõe bounded contexts pelo grafo + papéis transversais. Saída real (py-billing, iteração 4):
 
@@ -38,12 +38,12 @@ dev-invoices           dev      scripts/**, src/billing/*, src/billing/invoices/
 dev-ledger             dev      src/billing/ledger/**
 dev-payments           dev      src/billing/payments/**
 dev-shared             dev      src/billing/shared/**
-reviewer               gate     (sem escrita)
+revisor                gate     (sem escrita)
 security               gate     (sem escrita)
 qa                     dev      tests/**
 architect              design   .gitignore, Makefile, README.md, docs/**, pyproject.toml, ruff.toml, uv.lock
 po                     product  (sem escrita)
-gravado: .swarm/team.json5 e .swarm/team-derivation.json5
+gravado: .swarm/projeto/time.json5 e .swarm/regeneracao/team-derivation.json5
 ```
 
 `team validate` aplica as 8 regras de `references/team-schema.md` (nome válido e único; `kind` válido; gate sem
@@ -58,7 +58,7 @@ donos).
 | Comandos de ajuste | `cs.py team roster move "<glob>" --to <agente>` · `cs.py team roster rename <de> <para>` · `cs.py team roster add <agente> --kind dev --territory "<glob>" [--reads "<glob>"]` · `cs.py team roster remove <agente> --to <herdeiro>` · `cs.py team roster set --file <abs>` |
 | Aprovação | `cs.py team approve --by <quem>` (sem usuário: `cs.py team approve --by <quem> --simulated`) |
 | Check | `cs.py team approved` — aprovação gravada **e** roster inalterado desde então |
-| Grava | `team.json5`; `.swarm/team-approvals.jsonl` (com sha do roster) |
+| Grava | `.swarm/projeto/time.json5`; `.swarm/projeto/aprovacoes/team-approvals.jsonl` (com sha do roster) |
 
 Cada comando de roster **revalida** (regras 1–4 e 8; inválido = nada gravado), recalcula `invariants` e
 `facts_used` e **invalida a aprovação**. `roster set --file` recebe `{agents:[{name, kind, territory, reads,
@@ -78,7 +78,7 @@ $ cs team roster move scripts/** --to dev-shared
   …
 revalidado (regras 1–4, 8); aprovação INVALIDADA → `cs.py team approve --by <nome>`
 $ cs team approve --by eval-sim --simulated
-roster aprovado (simulado) por eval-sim (9 agentes; sha f37ec497f74a) → .swarm/team-approvals.jsonl
+roster aprovado (simulado) por eval-sim (9 agentes; sha f37ec497f74a) → .swarm/projeto/aprovacoes/team-approvals.jsonl
 ```
 
 (No log o glob saiu sem aspas porque o executor usou uma função que já citava os argumentos; digitando no zsh,
@@ -89,11 +89,11 @@ use `"scripts/**"`.)
 | | |
 |---|---|
 | Quem | sub — 1 redator por agente, lotes ≤3, só leitura, sem ver os outros cartões |
-| Antes (main) | `cs.py team facts <agente> --out <alvo>/.swarm/tmp/in/<agente>.facts.json5` e `{tmp}/in/core.json5` (linhas do core já gravadas; vazio na primeira rodada) |
+| Antes (main) | `cs.py team facts <agente> --out <alvo>/.swarm/trabalho/temporario/in/<agente>.facts.json5` e `{tmp}/in/core.json5` (linhas do core já gravadas; vazio na primeira rodada) |
 | Saída do subagente | `{tmp}/cards/<agente>.draft.json5` = `{agent, card, camadas, facts_used, lacunas, injection_attempts}` |
-| Registro (main) | `cs.py team card set <agente> --file <alvo>/.swarm/tmp/cards/<agente>.draft.json5` |
+| Registro (main) | `cs.py team card set <agente> --file <alvo>/.swarm/trabalho/temporario/cards/<agente>.draft.json5` |
 | Check | `cs.py team card-status --all-drafted` |
-| Grava | `card` e `camadas` em `team.json5`; identidade do rascunho em `.swarm/cards/status.json5` |
+| Grava | `card` e `camadas` em `.swarm/projeto/time.json5`; identidade do rascunho em `.swarm/regeneracao/cartoes/status.json5` |
 
 `team facts <agente>` calcula o pacote **na leitura**: fatos do território + `reads` + citados + lacunas do
 escopo, mais, para todo agente, instrução do time (`docs.instr.*`), decisões de ADR (`rat.adr.*`) e fatos de
@@ -125,7 +125,7 @@ Cartão que não cita nenhum fato não conta como redigido.
 | Quem | main |
 | Comandos | `cs.py team core from-panel` (sem painel consolidado = caminho rápido só com os `s0_core` dos cartões) **ou** `cs.py team core set --file <abs>` (`{lines:[{text, facts}]}`, ≤40); depois `cs.py emit budget` |
 | Check | `cs.py emit budget --require-core` (falha se `core.lines` vazio ou alguma camada estoura) |
-| Grava | `core.lines` em `team.json5`; `.swarm/panel/core-promotion.json5` (`promoted[]`, `refused[{text, why}]`) |
+| Grava | `core.lines` em `.swarm/projeto/time.json5`; `.swarm/regeneracao/painel/core-promotion.json5` (`promoted[]`, `refused[{text, why}]`) |
 
 O core recusa, linha a linha, referência inexistente (classificador `scripts/cslib/refs.py`), deduplica (texto
 igual, Jaccard ≥0,6, fatos contidos ou fato em comum com ≥30% das palavras) e respeita o espaço do S0.
@@ -137,7 +137,7 @@ Saída real (py-billing, iteração 4):
 ```text
 $ cs team core from-panel
 core.lines gravado: 9 linha(s) (sem painel consolidado: só s0_core dos cartões)
-registro: .swarm/panel/core-promotion.json5
+registro: .swarm/regeneracao/painel/core-promotion.json5
 ```
 
 ### Fechamento
@@ -153,7 +153,7 @@ cs.py stage done specialize
 | `cs.py team: error: argument team_cmd: invalid choice: 'show'` | não existe `team show` (log da iteração 4) | para ver o roster: a saída de `team derive`/`team roster …`, `cs.py team validate` ou `cs.py team card-status` |
 | `{tmp}/in/core.json5` sem comando que o gere | defeito aberto (iteração 4, P1: falta `team core pack`) | o orquestrador grava `{lines: []}` (ou as linhas atuais) à mão; o registro do core continua pela CLI |
 | pacote de fatos do gate só com `gap.*` (cartão de security com 0 knows) | defeito da iteração 3 | corrigido na iteração 4 (`team facts` inclui `rules.never.*`, ADRs, `ops.*` para gates); se ainda acontecer, reporte |
-| `core from-panel` juntou 3 versões da mesma regra | defeito da iteração 3 | dedup atual (Jaccard ≥0,6 etc.); confira `panel/core-promotion.json5` |
+| `core from-panel` juntou 3 versões da mesma regra | defeito da iteração 3 | dedup atual (Jaccard ≥0,6 etc.); confira `.swarm/regeneracao/painel/core-promotion.json5` |
 | rascunho sobrescrito por redator duplicado | redespacho antes do lote terminar | não redespache; `team card set` recusa o rascunho mais velho |
 | `roster add` não herdou `reads` | observado na iteração 4 (ts-shop) | ajuste `reads` com `team roster set --file` |
 | glob expandido pelo zsh em `roster move` | glob sem aspas | `"src/billing/**"` |

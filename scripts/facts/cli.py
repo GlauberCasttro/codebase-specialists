@@ -45,7 +45,7 @@ def h_interpret(args):
     sup = [s.strip() for s in ",".join(args.supports or []).split(",") if s.strip()]
     f = spotcheck.interpret(args.target, args.id, args.claim, sup, args.evidence or [], corrects=args.corrects,
                             scope=args.scope or [], confidence=args.confidence)
-    sys.stdout.write("gravado: %s (llm_interpretation; supports %s) → .swarm/facts/interpretation.json5\n"
+    sys.stdout.write("gravado: %s (llm_interpretation; supports %s) → .swarm/projeto/fatos/interpretation.json5\n"
                      % (f["id"], ", ".join(f["supports"])))
     return 0
 
@@ -74,7 +74,7 @@ def register(subparsers):
     r.add_argument("--by", default="orquestrador")
     r.set_defaults(func=h_spotcheck)
     pk = ss.add_parser("pack", help="pacote de entrada (JSON5) com N fatos a conferir; --batch K/M divide em lotes")
-    pk.add_argument("--out", required=True, help="arquivo JSON5 (em <alvo>/.swarm/tmp/ ou fora do alvo)")
+    pk.add_argument("--out", required=True, help="arquivo JSON5 (em <alvo>/.swarm/trabalho/temporario ou fora do alvo)")
     pk.add_argument("--n", type=int, default=10, help="fatos no pacote inteiro (default 10; scan.5 confere 5–10)")
     pk.add_argument("--batch", default=None, help="K/M: só o lote K de M (lotes disjuntos; união = pacote)")
     pk.set_defaults(func=h_spotcheck)

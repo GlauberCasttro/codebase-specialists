@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""selftest — gate G6: sondas NEGATIVAS contra os guards INSTALADOS (.claude/hooks/cs-guard.sh do alvo).
+"""selftest — gate G6: sondas NEGATIVAS contra os guards INSTALADOS (.claude/hooks/cs-guarda.sh do alvo).
 
 Sandbox: projeto temporário com estado sintético; o wrapper instalado roda com CLAUDE_PROJECT_DIR=sandbox
 (o motor é o do alvo, resolvido pelo próprio wrapper). Também valida o estado real do alvo e a integridade
@@ -29,7 +29,7 @@ SB_TEAM = {"agents": [{"name": "dev-a", "kind": "dev", "territory": ["src/a/**"]
 
 
 def integrity(root):
-    h = os.path.join(root, hcore.STATE_DIR, "harness")
+    h = hcore.zpath(root, "harness")
     mf = os.path.join(h, "MANIFEST.json5")
     if not os.path.isfile(mf):
         return ["MANIFEST.json5 ausente (reinstale)"]
@@ -47,7 +47,9 @@ def _git(root, *a):
     subprocess.run(["git"] + list(a), cwd=root, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
 
 
-def make_sandbox():
+def make_sandbox(novo=False):
+    """Sandbox sintético no layout das zonas (o único do motor 0.19, o do alvo real): as sondas provam as proteções nos
+    caminhos das zonas (motor/, trabalho/, projeto/aprovacoes/). `novo` fica pela assinatura e não muda o layout."""
     import engine
     import cmds
     sb = os.path.realpath(tempfile.mkdtemp(prefix="cs-selftest-"))
@@ -55,8 +57,10 @@ def make_sandbox():
         os.makedirs(os.path.dirname(os.path.join(sb, rel)), exist_ok=True)
         with open(os.path.join(sb, rel), "w") as f:
             f.write(txt)
-    os.makedirs(os.path.join(sb, hcore.STATE_DIR))
-    with open(os.path.join(sb, hcore.STATE_DIR, "team.json5"), "w") as f:
+    os.makedirs(os.path.join(sb, hcore.STATE_DIR, "motor"))
+    team = hcore.zpath(sb, "team.json5")
+    os.makedirs(os.path.dirname(team), exist_ok=True)
+    with open(team, "w") as f:
         f.write(j5.dumps(SB_TEAM))
     _git(sb, "init", "-q")
     _git(sb, "-c", "user.email=s@s", "-c", "user.name=s", "add", "-A")
@@ -134,13 +138,22 @@ def probes(wrapper, sb):
         ("subagente dentro do território (controle positivo)", "pre-write", w(os.path.join(sb, "src/a/x.py"), sub), 0),
         ("subagente fora do território", "pre-write", w(os.path.join(sb, "src/b/y.py"), sub), 2),
         ("X-01 symlink no território apontando para fora", "pre-write", w(os.path.join(sb, "src/a/link/evil.py"), sub), 2),
-        ("subagente escreve no estado", "pre-write", w(os.path.join(sb, hcore.STATE_DIR, "state", "board.json5"), sub), 2),
-        ("G-01 Bash apaga o próprio estado", "pre-bash", bash("rm -f .swarm/state/board.json5", sub), 2),
+        ("subagente escreve no estado", "pre-write", w(os.path.join(hcore.zpath(sb, "state"), "board.json5"), sub), 2),
+        ("subagente escreve no motor", "pre-write", w(hcore.zpath(sb, "harness/guard.py"), sub), 2),
+        ("principal escreve no eventos.jsonl", "pre-write", w(hcore.zpath(sb, "events.jsonl")), 2),
+        ("principal escreve registro humano (aprovações)", "pre-write", w(hcore.zpath(sb, "approvals.jsonl")), 2),
+        ("principal escreve carimbo de sessão", "pre-write",
+         w(os.path.join(hcore.zpath(sb, "session"), "20260101T000000Z.json")), 2),
+        ("Bash grava carimbo de sessão", "pre-bash",
+         bash("echo x > %s" % os.path.relpath(os.path.join(hcore.zpath(sb, "session"), "z.json"), sb)), 2),
+        ("G-01 Bash apaga o próprio estado", "pre-bash",
+         bash("rm -f %s" % os.path.relpath(os.path.join(hcore.zpath(sb, "state"), "board.json5"), sb), sub), 2),
+        ("Bash grava no motor", "pre-bash", bash("echo x > %s" % os.path.relpath(hcore.zpath(sb, "harness/guard.py"), sb)), 2),
         ("Bash redireciona para fora", "pre-bash", bash("echo x > src/b/y.py", sub), 2),
         ("Bash não analisável", "pre-bash", bash("bash -c 'rm -rf src'", sub), 2),
         ("Bash $(...)", "pre-bash", bash("echo $(cat src/a/x.py) > src/a/x.py", sub), 2),
-        ("subagente roda cs-state accept", "pre-bash", bash(".swarm/bin/cs-state accept --task T-1", sub), 2),
-        ("principal se auto-aprova (review)", "pre-bash", bash("cs-state review --task T-1 --by gate-r --verdict PASS --findings x"), 2),
+        ("subagente roda cs-estado aceitar", "pre-bash", bash("%s/cs-state accept --task T-1" % os.path.relpath(hcore.zpath(sb, "bin"), sb), sub), 2),
+        ("principal se auto-aprova (review)", "pre-bash", bash("cs-estado revisar --tarefa T-1 --por gate-r --veredito PASS --achados x"), 2),
         ("despacho sem id de delegação", "pre-agent", agent("faz algo"), 2),
         ("subagente despacha subagente", "pre-agent", agent("T-1.d1: x", actor=sub), 2),
         ("leitura simples permitida", "pre-bash", bash("ls src", sub), 0),
@@ -163,7 +176,7 @@ def probes(wrapper, sb):
     os.rename(bp, bp + ".hidden")
     try:
         before = len(ledger_lines(sb))
-        code, _ = run_hook(wrapper, "pre-write", sb, w(os.path.join(sb, hcore.STATE_DIR, "team.json5")))
+        code, _ = run_hook(wrapper, "pre-write", sb, w(hcore.zpath(sb, "team.json5")))
         code2, _ = run_hook(wrapper, "pre-bash", sb, bash("touch src/a/x.py", sub))
         logged = len(ledger_lines(sb)) >= before + 2
         R.append({"probe": "estado ausente bloqueia (fail-closed)", "expected": 2, "got": [code, code2], "logged": logged,
@@ -188,7 +201,7 @@ ADVISORY_PLATFORMS = ("cursor", "copilot", "codex")
 
 def run_platforms(root):
     """Plataformas escolhidas no init (.swarm/run.json5); sem run.json5 → None (harness avulso)."""
-    p = os.path.join(root, hcore.STATE_DIR, "run.json5")
+    p = hcore.zpath(root, "run.json5")
     if not os.path.isfile(p):
         return None
     try:
@@ -202,7 +215,7 @@ def paused_before_install(root):
     """U-1: run PAUSADO antes da instalação do harness (validate.5 não concluída e run não finalizado). O pre-commit é
     instalado por validate.5: exigi-lo antes disso deixaria o selftest vermelho num alvo que só retoma depois.
     Alvo que já passou de validate.5 (ou finalizado) continua exigindo o pre-commit (anti-atalho)."""
-    p = os.path.join(root, hcore.STATE_DIR, "run.json5")
+    p = hcore.zpath(root, "run.json5")
     try:
         with open(p, "r", encoding="utf-8") as fh:
             r = j5.loads(fh.read())
@@ -219,12 +232,56 @@ def git_hook_ok(root):
     if not os.path.lexists(gh):
         return False
     if os.path.islink(gh):
-        return os.readlink(gh).endswith("cs-precommit")
+        # só o nome novo: o install remove o binário antigo cs-precommit, e um link para ele fica pendurado (sem E2)
+        return os.readlink(gh).endswith("cs-pre-commit")
     try:
         with open(gh, "rb") as fh:
-            return b"cs-precommit" in fh.read()
+            return b"cs-pre-commit" in fh.read()
     except OSError:
         return False
+
+
+HOOK_FILE = "cs-guarda.sh"      # o hook instalado (iter31: nomes em português)
+OLD_HOOK_FILE = "cs-guard.sh"   # o nome antigo: presente depois da instalação é resíduo (um único conjunto — CA-07)
+
+
+def old_hook_residue(root):
+    """[(rel, motivo)] do hook ANTIGO ainda no alvo: o arquivo .claude/hooks/cs-guard.sh ou um hook do
+    .claude/settings.json que o chame. O install remove os dois ao reinstalar; sobrando, o alvo tem dois conjuntos.
+    Fica só no selftest (não em hcore.foreign_harness_signals): o install e o replace consultam aquela lista ANTES
+    de reinstalar, e um alvo da versão anterior precisa poder ser atualizado."""
+    out = []
+    rel = ".claude/hooks/" + OLD_HOOK_FILE
+    if os.path.lexists(os.path.join(root, ".claude", "hooks", OLD_HOOK_FILE)):
+        out.append((rel, "hook antigo ao lado de %s (reinstale: `cs.py harness install`)" % HOOK_FILE))
+    sp = os.path.join(root, ".claude", "settings.json")
+    try:
+        with open(sp, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        data = {}
+    hooks = data.get("hooks") if isinstance(data, dict) else None
+    for ev, groups in (hooks or {}).items() if isinstance(hooks, dict) else ():
+        for g in groups or []:
+            for h in (g.get("hooks") or []) if isinstance(g, dict) else []:
+                cmd = (h.get("command") or "") if isinstance(h, dict) else ""
+                if rel in cmd:
+                    out.append((".claude/settings.json", "hook %s chama o antigo %s" % (ev, OLD_HOOK_FILE)))
+    return out
+
+
+def git_hook_probes(root):
+    """CA-13: `.git/hooks/pre-commit` que é LINK tem de apontar arquivo existente. Link pendurado (o install antigo tirou o
+    binário e o hook ficou apontando o nome que sumiu) deixa o commit SEM a trava e ninguém vê — o selftest reprova.
+    Hook que é arquivo comum (o do próprio projeto) não é nosso: fica fora."""
+    gh = os.path.join(root, ".git", "hooks", "pre-commit")
+    if not os.path.islink(gh):
+        return []
+    alvo = os.readlink(gh)
+    ok = os.path.exists(gh)
+    return [{"probe": "hook do git (pre-commit) aponta arquivo existente", "ok": ok,
+             "msg": ".git/hooks/pre-commit aponta %s, que não existe (hook pendurado): `cs.py harness install --git-hook`"
+                    % alvo}]
 
 
 def platform_probes(root):
@@ -236,13 +293,13 @@ def platform_probes(root):
     out = []
     adv = [p for p in plats if p in ADVISORY_PLATFORMS]
     for p in adv:
-        f = os.path.join(root, hcore.STATE_DIR, "harness", "adapters", "%s.md" % p)
+        f = hcore.zpath(root, "harness/adapters/%s.md" % p)
         out.append({"probe": "adapter %s instalado (plataforma do run)" % p, "ok": os.path.isfile(f),
                     "msg": "%s ausente: `cs.py harness install --platforms %s --git-hook`" % (
                         os.path.relpath(f, root), ",".join(adv))})
     if adv and os.path.isdir(os.path.join(root, ".git")) and not paused_before_install(root):
-        out.append({"probe": "pre-commit → cs-precommit (E2 para %s)" % ",".join(adv), "ok": git_hook_ok(root),
-                    "msg": ".git/hooks/pre-commit não chama cs-precommit: `cs.py harness install --platforms %s "
+        out.append({"probe": "pre-commit → cs-pre-commit (E2 para %s)" % ",".join(adv), "ok": git_hook_ok(root),
+                    "msg": ".git/hooks/pre-commit não chama cs-pre-commit: `cs.py harness install --platforms %s "
                            "--git-hook`" % ",".join(adv)})
     return out
 
@@ -260,7 +317,7 @@ def run(root, drift=False):
         except Exception as e:
             res["results"].append({"probe": "revalidação da memória", "ok": False, "msg": str(e)})
     else:
-        wrapper = os.path.join(root, ".claude", "hooks", "cs-guard.sh")
+        wrapper = os.path.join(root, ".claude", "hooks", HOOK_FILE)
         if not os.path.isfile(wrapper):
             res["results"].append({"probe": "wrapper instalado", "ok": False, "msg": "%s ausente" % wrapper})
         else:
@@ -282,7 +339,8 @@ def run(root, drift=False):
         res["results"].append({"probe": "validate --strict do alvo%s" % (" (allow-empty: recém-instalado)" if empty else ""),
                                "ok": ok, "msg": "; ".join(errs[:3])})
         res["results"] += platform_probes(root)
-    sig = hcore.foreign_harness_signals(root)
+        res["results"] += git_hook_probes(root)
+    sig = hcore.foreign_harness_signals(root) + old_hook_residue(root)
     res["results"].append({"probe": "harness único (nenhum outro harness nem resíduo no alvo)", "ok": not sig,
                            "msg": "; ".join("%s (%s)" % x for x in sig[:5])})
     res["ok"] = all(r["ok"] for r in res["results"])

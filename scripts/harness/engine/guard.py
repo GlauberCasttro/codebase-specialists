@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""guard — hooks do Claude Code (chamados por .claude/hooks/cs-guard.sh <modo>). FAIL-CLOSED.
+"""guard — hooks do Claude Code (chamados por .claude/hooks/cs-guarda.sh <modo>). FAIL-CLOSED.
 
 Modos:
   pre-write      PreToolUse Write|Edit|MultiEdit|NotebookEdit
@@ -10,7 +10,7 @@ Modos:
   subagent-stop  SubagentStop (sem submission: pede submit 1×, depois protocol_failure)
   stop           Stop (modo autônomo: bloqueia a parada enquanto há trabalho e não há escalada)
   user-prompt    UserPromptSubmit (advisory: lembra de registrar correção; nunca bloqueia)
-  session-start  SessionStart (injeta .claude/orchestrator.md + cs-session load)
+  session-start  SessionStart (injeta .claude/orchestrator.md + cs-sessao carregar)
   check-diff     CLI p/ plataformas sem hook (pre-commit/CI): arquivos alterados × território
 
 Ator: payload com `agent_id` = subagente (`agent_type` = nome); sem `agent_id` = agente principal.
@@ -30,6 +30,7 @@ for _p in (HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), "memory"))
 
 import hcore  # noqa: E402
 import bashscan  # noqa: E402
+import nomes  # noqa: E402
 
 PRE_MODES = ("pre-write", "pre-bash", "pre-agent")
 CORRECTION_RE = re.compile(
@@ -61,14 +62,22 @@ def ledger(root, entry):
 
 
 def harness_paths(root):
-    h = os.path.join(root, hcore.STATE_DIR, "harness")
-    b = os.path.join(root, hcore.STATE_DIR, "bin")
+    h = hcore.zpath(root, "harness")  # motor/harness (zonas: o layout único do motor)
+    b = hcore.zpath(root, "bin")      # motor/comandos
+    # `~antigo`: o mesmo script no caminho ANTIGO (.swarm/harness, .swarm/bin) segue sendo chamada do harness — a recusa
+    # que valia ali continua valendo (fail-closed, como a união das proteções); não é leitura do layout antigo.
+    ha = os.path.join(root, hcore.STATE_DIR, "harness")
+    ba = os.path.join(root, hcore.STATE_DIR, "bin")
     out = {}
     for k, f in (("state", "state.py"), ("validate", "validate.py"), ("mem", "mem.py"), ("guard", "guard.py"),
                  ("session", "session.py"), ("route", "router.py")):
         out[k] = os.path.realpath(os.path.join(h, f))
+        out[k + "~antigo"] = os.path.realpath(os.path.join(ha, f))
     for k, f in (("bin_state", "cs-state"), ("bin_mem", "cs-mem"), ("bin_session", "cs-session"), ("bin_route", "cs-route")):
         out[k] = os.path.realpath(os.path.join(b, f))
+        out[k + "~pt"] = os.path.realpath(os.path.join(b, nomes.binario_pt(f)))  # o mesmo comando pelo nome em português
+        out[k + "~antigo"] = os.path.realpath(os.path.join(ba, f))
+        out[k + "~antigo~pt"] = os.path.realpath(os.path.join(ba, nomes.binario_pt(f)))
     return out
 
 
@@ -86,7 +95,7 @@ def dispatched_for(board, agent_type):
     return out
 
 
-MIN_TASK_HINT = "cs-state new task --type FIX --standalone"
+MIN_TASK_HINT = "cs-estado criar tarefa --tipo FIX --avulsa"
 
 
 def task_hint(board, rel, agent=None):
@@ -94,40 +103,40 @@ def task_hint(board, rel, agent=None):
     flying = [t["id"] for t in (board or {}).get("tasks") or []
               if (t.get("delegations") or [{}])[-1].get("state") in ("BRIEFED", "DISPATCHED")]
     if flying:
-        return "task em andamento: %s (despache pela ferramenta Agent; cs-state board)" % ", ".join(flying[:3])
-    return ("sem task em andamento — crie a mínima: %s --agent %s --title '<o que muda>' --allowed-path %s "
-            "--verify-cmd '<prova>' --proving-test <test-id>; depois cs-state start <id>" % (MIN_TASK_HINT, agent or "<agente>", rel))
+        return "task em andamento: %s (despache pela ferramenta Agent; cs-estado quadro)" % ", ".join(flying[:3])
+    return ("sem task em andamento — crie a mínima: %s --agent %s --titulo '<o que muda>' --caminho-permitido %s "
+            "--verificacao '<prova>' --teste <test-id>; depois cs-estado iniciar <id>" % (MIN_TASK_HINT, agent or "<agente>", rel))
 
 
 # ================================================================ caderno do agente (DEC-1, iter21)
 def notebook_text_problems(root, agent, text):
-    """Problemas do caderno `text` de `agent` contra o que o cs-mem gera: [] = bloco aceito (CRLF/BOM não contam).
-    O bloco só é aceito se for IGUAL ao render atual do cs-mem: bloco desatualizado ou forjado é problema (recusado)
-    MESMO com o selo íntegro, porque o selo não é critério de aceite. Sem o cs-mem: fail-closed."""
+    """Problemas do caderno `text` de `agent` contra o que o cs-memoria gera: [] = bloco aceito (CRLF/BOM não contam).
+    O bloco só é aceito se for IGUAL ao render atual do cs-memoria: bloco desatualizado ou forjado é problema (recusado)
+    MESMO com o selo íntegro, porque o selo não é critério de aceite. Sem o cs-memoria: fail-closed."""
     rel = ".claude/agent-memory/%s/MEMORY.md" % agent
     try:
         import mem
     except ImportError:
-        return ["%s: cs-mem indisponível para conferir o bloco (fail-closed)" % rel]
+        return ["%s: cs-memoria indisponível para conferir o bloco (fail-closed)" % rel]
     txt = (text or "").replace("\r\n", "\n")
     if txt.startswith("\ufeff"):
         txt = txt[1:]
     blk, free = mem.split_notebook(txt)
-    regen = "o bloco só muda por cs-mem correct/add/retract/notebook (cs-mem notebook --agent %s regenera)" % agent
+    regen = "o bloco só muda por cs-memoria registrar-licao/add/retract/notebook (cs-memoria caderno --agent %s regenera)" % agent
     if blk is None:
-        return ["%s: bloco gerado pelo cs-mem ausente ou com marcador apagado — %s" % (rel, regen)]
+        return ["%s: bloco gerado pelo cs-memoria ausente ou com marcador apagado — %s" % (rel, regen)]
     probs = []
     first = txt.splitlines()[0] if txt else ""
     if "cs-mem" not in first or not first.lstrip().startswith("<!--"):
         probs.append("%s: o bloco gerado tem de ficar no topo — %s" % (rel, regen))
     if any(l.lstrip().startswith("<!--") and "cs-mem" in l for l in free.splitlines()):
-        probs.append("%s: marcador cs-mem na área livre (bloco duplicado) — %s" % (rel, regen))
+        probs.append("%s: marcador cs-memoria na área livre (bloco duplicado) — %s" % (rel, regen))
     # O selo é sha256 SEM chave, gravado no próprio arquivo: qualquer um recalcula (forja) ou reapresenta um selo
     # antigo (ressuscita lição retratada). Ele NÃO é critério de aceite: só o bloco igual ao render atual passa.
     if blk != mem.render_notebook(root, agent):
         if mem.block_seal_state(blk) == "ok":
-            probs.append("%s: bloco gerado desatualizado ou forjado (difere do que o cs-mem gera agora) — rode "
-                         "cs-mem notebook --agent %s e não edite o bloco" % (rel, agent))
+            probs.append("%s: bloco gerado desatualizado ou forjado (difere do que o cs-memoria gera agora) — rode "
+                         "cs-memoria caderno --agent %s e não edite o bloco" % (rel, agent))
         else:
             probs.append("%s: bloco gerado adulterado — %s" % (rel, regen))
     return probs
@@ -162,8 +171,8 @@ def decide_notebook(root, actor, rel, tool_name, ti):
     owner = hcore.notebook_owner(rel)
     at = actor.get("agent_type")
     if actor["main"] or not at:
-        return ("%s é o caderno de %s: o bloco é do cs-mem e a área livre é do agente — o agente principal não "
-                "escreve aqui (registre a correção: cs-mem correct --agent %s ...)" % (rel, owner, owner))
+        return ("%s é o caderno de %s: o bloco é do cs-memoria e a área livre é do agente — o agente principal não "
+                "escreve aqui (registre a correção: cs-memoria registrar-licao --agent %s ...)" % (rel, owner, owner))
     if at != owner:
         return "%s é o caderno de %s: %s não escreve no caderno alheio" % (rel, owner, at)
     after = notebook_after_write(root, rel, tool_name, ti or {})
@@ -171,7 +180,23 @@ def decide_notebook(root, actor, rel, tool_name, ti):
         return "%s: escrita do caderno não verificável (old_string ausente/inexistente) — fail-closed" % rel
     probs = notebook_text_problems(root, owner, after)
     if probs:
-        return "%s: escreva só FORA do bloco gerado (abaixo de <!-- cs-mem:fim -->): %s" % (rel, "; ".join(probs))
+        return "%s: escreva só FORA do bloco gerado (abaixo de <!-- cs-memoria:fim -->): %s" % (rel, "; ".join(probs))
+    return None
+
+
+def _hardlink_problem(root, rel):
+    """Motivo (ou None) se `rel` é arquivo comum com nlink > 1: escrever nele altera também os outros nomes do mesmo inode
+    (um elo para o produto ou para área protegida contorna o escopo). Vale para qualquer ator fora da auto-memória."""
+    try:
+        st = os.lstat(os.path.join(root, rel))
+    except FileNotFoundError:
+        return None
+    except OSError:
+        return "%s: lstat falhou — escrita bloqueada (fail-closed)" % rel
+    import stat as _stat
+    if _stat.S_ISREG(st.st_mode) and st.st_nlink > 1:
+        return ("%s é hardlink (nlink=%d): escrever nele altera também o outro nome do mesmo arquivo (produto ou área "
+                "protegida) — escrita bloqueada" % (rel, st.st_nlink))
     return None
 
 
@@ -206,11 +231,17 @@ def decide_write(root, board, cfg, actor, path, base=None, tool_name=None, tool_
             if not hcore.matches_any(rel, protected) else None
         if twin:
             return "%s é hardlink de %s (área protegida): escrita bloqueada" % (rel, twin)
+        nl = _hardlink_problem(root, rel)  # B-103: arquivo com mais de um nome grava o outro nome (produto ou protegido)
+        if nl:
+            return nl
         if hcore.matches_any(rel, protected):
+            if hcore.matches_any(rel, list(hcore.SESSION_PROTECTED)):
+                return ("%s é a sessão do motor (carimbo e resume, área protegida): só o motor grava — use "
+                        "cs-sessao salvar" % rel)
             if hcore.tree_mode(root) and hcore.matches_any(rel, list(hcore.TREE_PROTECTED)):
-                return ("%s é a árvore de estado (backlog/state/archive, eventos): só o motor escreve — use cs-state "
-                        "new|start|move|close|reopen (cs-state board mostra o estado)" % rel)
-            return "%s é área protegida do harness (só cs-state/cs-mem escrevem)" % rel
+                return ("%s é a árvore de estado (backlog/state/archive, eventos): só o motor escreve — use cs-estado "
+                        "criar|iniciar|mover|fechar|reabrir (cs-estado quadro mostra o estado)" % rel)
+            return "%s é área protegida do harness (só cs-estado/cs-memoria escrevem)" % rel
         for p in protected:
             if hcore.literal_prefix(p).startswith(rel.rstrip("/") + "/"):
                 return "%s contém área protegida (%s): escrita/remoção bloqueada" % (rel, p)
@@ -309,7 +340,7 @@ def _opt(argv, name):
 
 
 def dispatch_via_bash_problem(board, rest):
-    """D-1-02: `cs-state dispatch` pelo Bash muda o estado para DISPATCHED sem lançar subagente nenhum (tool_use_id
+    """D-1-02: `cs-estado despachar` pelo Bash muda o estado para DISPATCHED sem lançar subagente nenhum (tool_use_id
     null) e consome tentativa — despacho fantasma. Despachar é SÓ pela ferramenta Agent (o hook pre-agent faz a
     transição e grava o tool_use_id). Bloqueia em qualquer forma, inclusive com --tool-use-id inventado e com --manual
     (--manual é para plataforma SEM hook pre-agent; se este guard está rodando, a plataforma tem a ferramenta Agent)."""
@@ -321,13 +352,20 @@ def dispatch_via_bash_problem(board, rest):
         how = "Agent(subagent_type=%r, model=%r, description='%s: <resumo>')" % (d["agent"], m, d["id"])
     else:
         how = "Agent(subagent_type=<agente>, model=<model>, description='<id da delegação BRIEFED>: <resumo>')"
-    return ("cs-state dispatch pelo Bash não lança subagente nenhum: só mudaria o estado para DISPATCHED (tool_use_id "
+    return ("cs-estado despachar pelo Bash não lança subagente nenhum: só mudaria o estado para DISPATCHED (tool_use_id "
             "null) e gastaria a tentativa (despacho fantasma). Despache pela ferramenta Agent com o id da delegação na "
             "description — o hook pre-agent faz a transição e grava o tool_use_id: %s" % how)
 
 
+def _pt(tool, sub):
+    """Nome em português do subcomando canônico (as recusas citam só o nome novo)."""
+    return nomes.subcomando_pt("cs-" + tool, sub) or sub
+
+
 def harness_call_problem(root, board, team, actor, call):
-    tool, argv = call["tool"], call["argv"]
+    tool = call["tool"]
+    # nome canônico (en) para subcomando e flags: cs-estado aceitar --tarefa T == cs-state accept --task T
+    argv = nomes.argv_en("cs-" + tool, call["argv"]) if tool in ("state", "mem", "session", "route") else call["argv"]
     sub, rest = _subcmd(argv)
     if tool == "validate":
         return None
@@ -336,31 +374,31 @@ def harness_call_problem(root, board, team, actor, call):
     at = actor.get("agent_type")
     if tool == "state":
         if sub == "legacy-ack":
-            return "cs-state legacy-ack é ato do HUMANO (reconhece histórico de hotfix): peça ao usuário que rode no terminal"
+            return "cs-estado reconhecer-legado é ato do HUMANO (reconhece histórico de hotfix): peça ao usuário que rode no terminal"
         if sub == "waive-verify":
-            return ("cs-state waive-verify é ato do HUMANO (exceção de ambiente com portão humano): peça ao usuário que rode "
+            return ("cs-estado dispensar-verificacao é ato do HUMANO (exceção de ambiente com portão humano): peça ao usuário que rode "
                     "no terminal dele; agente nenhum se auto-dispensa do verify")
         if actor["main"]:
             if sub == "dispatch":
                 return dispatch_via_bash_problem(board, rest)
             if sub in ("submit", "review", "abstain"):
-                return "cs-state %s é ato do subagente (o principal não se auto-aprova)" % sub
-            return None if sub in STATE_SUB["main"] or sub is None else "cs-state %s desconhecido" % sub
+                return "cs-estado %s é ato do subagente (o principal não se auto-aprova)" % _pt(tool, sub)
+            return None if sub in STATE_SUB["main"] or sub is None else "cs-estado %s desconhecido" % _pt(tool, sub)
         if sub in STATE_SUB["any"] or sub is None:
             return None
         if sub in ("submit", "abstain"):
             tid = _opt(rest, "--task") or next((x for x in rest if not x.startswith("-")), None)
             t = hcore.find(board, "task", tid or "") or hcore.task_of_deleg(board, tid or "")
             if not t or (t.get("delegations") or [{}])[-1].get("agent") != at:
-                return "%s só pode %s a própria task" % (at, sub)
+                return "%s só pode %s a própria task" % (at, _pt(tool, sub))
             return None
         if sub == "review":
             if _opt(rest, "--by") != at:
-                return "review --by deve ser o próprio agente (%s)" % at
+                return "revisar --por deve ser o próprio agente (%s)" % at
             if at not in hcore.gate_agents(team):
                 return "%s não é gate" % at
             return None
-        return "subagente não roda cs-state %s (orquestração é do agente principal)" % sub
+        return "subagente não roda cs-estado %s (orquestração é do agente principal)" % _pt(tool, sub)
     if tool == "mem":
         if sub in ("search", "check", "stats", None):
             return None
@@ -370,13 +408,13 @@ def harness_call_problem(root, board, team, actor, call):
             if _opt(rest, "--agent") != at:
                 return "subagente só grava lição na própria memória (--agent %s)" % at
             return None
-        return None if actor["main"] else "cs-mem %s é do agente principal" % sub
+        return None if actor["main"] else "cs-memoria %s é do agente principal" % _pt(tool, sub)
     if tool == "session":
-        return None if actor["main"] else "cs-session é do agente principal"
+        return None if actor["main"] else "cs-sessao é do agente principal"
     if tool == "route":
         if sub in ("recommend", "stats", None):
             return None
-        return None if actor["main"] else "cs-route %s é do agente principal" % sub
+        return None if actor["main"] else "cs-rota %s é do agente principal" % _pt(tool, sub)
     return "ferramenta do harness desconhecida"
 
 
@@ -384,9 +422,9 @@ def decide_bash(root, board, cfg, team, actor, command, cwd):
     import auto
     act = auto.human_act_in_command(command)
     if act:
-        return ("cs-auto %s é ato HUMANO (portão humano do mandato M5): peça ao humano que rode no terminal dele — o "
+        return ("cs-autonomo %s é ato HUMANO (portão humano do mandato M5): peça ao humano que rode no terminal dele — o "
                 "modelo (principal ou subagente) nunca aprova, emenda, resolve, para nem aborta o mandato, nem define "
-                "ou confere a senha do humano (cs-auto senha definir / cs-auto conferir)" % act)
+                "ou confere a senha do humano (cs-autonomo senha definir / cs-autonomo conferir)" % (nomes.subcomando_pt("cs-auto", act) or act))
     s = bashscan.scan(command, cwd or root, root, harness_paths(root))
     if s.unanalyzable:
         return "comando não analisável (%s) — divida em comandos simples, sem $(...), heredoc ou -c" % "; ".join(s.unanalyzable[:3])
@@ -409,7 +447,7 @@ def decide_bash(root, board, cfg, team, actor, command, cwd):
                     return "push direto em branch protegida %s" % b
     for call in s.harness_calls:
         if board is None and not (call["tool"] in ("validate",) or (call["tool"] == "state" and _subcmd(call["argv"])[0] in ("init", "status"))):
-            return "estado ausente: só cs-state init/status e validate rodam (fail-closed)"
+            return "estado ausente: só cs-estado inicializar/status e validate rodam (fail-closed)"
         if board is not None:
             pr = harness_call_problem(root, board, team, actor, call)
             if pr:
@@ -417,7 +455,7 @@ def decide_bash(root, board, cfg, team, actor, command, cwd):
     if board is None:
         bad = [p for p in s.programs if p not in bashscan.READONLY and p not in ("python3", "python")]
         if bad or s.writes:
-            return "estado ausente (board.json5): só leitura e cs-state init (fail-closed)"
+            return "estado ausente (board.json5): só leitura e cs-estado inicializar (fail-closed)"
         return None
     for tok, base in s.writes:
         r = decide_write(root, board, cfg, actor, tok, base or root)
@@ -449,7 +487,7 @@ def decide_agent(root, payload, actor):
             return None if model else "despacho sem model (%s): passe model explicitamente" % st
         briefed = ["%s" % d["id"] for t, d in engine.all_delegs(board) if d["agent"] == st and d["state"] == "BRIEFED"]
         return ("despacho de %s sem id de delegação BRIEFED na description. %s" % (
-            st, ("Use description='%s: ...'" % briefed[0]) if briefed else "Crie e prepare: cs-state add task ... --ready"))
+            st, ("Use description='%s: ...'" % briefed[0]) if briefed else "Crie e prepare: cs-estado adicionar tarefa ... --pronto"))
     for did, d in found:
         task = hcore.task_of_deleg(board, did)
         if d["state"] == "BRIEFED" and d["agent"] == st:
@@ -476,7 +514,7 @@ def _decide_consult(root, board, payload, st, model, cids):
             except hcore.Refused as e:
                 return "consulta %s recusada: %s" % (cid, "; ".join(e.problems))
             return None
-    return "nenhuma consulta citada está BRIEFED para %s (%s) — consulta é descartável: cs-state ask %s \"<pergunta>\"" % (
+    return "nenhuma consulta citada está BRIEFED para %s (%s) — consulta é descartável: cs-estado perguntar %s \"<pergunta>\"" % (
         st, ", ".join("%s=%s/%s" % (c, hcore.find(board, "consult", c)["state"], hcore.find(board, "consult", c)["agent"])
                       for c in cids), st)
 
@@ -527,7 +565,7 @@ def mode_subagent_start(root, payload):
             t, d = cands[-1]
             text = brief.package(ctx, t, "review" if d["state"] != "RETURNED" else "verify", at)
             if len(cands) > 1:
-                text += "\n(outras em revisão: %s — cs-state brief <task> --phase review)" % ", ".join(x[0]["id"] for x in cands[:-1])
+                text += "\n(outras em revisão: %s — cs-estado instruir <task> --fase review)" % ", ".join(x[0]["id"] for x in cands[:-1])
         else:
             text = brief.no_task_package(at)
     else:
@@ -641,8 +679,8 @@ def mode_subagent_stop(root, payload):
         cmds.return_(root, "hook", t["id"], "protocol_failure: subagente %s encerrou sem submission" % at)
         ledger(root, {"kind": "protocol_failure", "task": t["id"], "agent_type": at})
         return
-    out_json({"decision": "block", "reason": "Antes de encerrar: cs-state submit --task %s --files-changed ... --check ... --risk ... "
-              "--handoff-notes ...  (ou cs-state abstain --task %s --kind spec_ambiguous|test_suspect --reason ...)" % (t["id"], t["id"])})
+    out_json({"decision": "block", "reason": "Antes de encerrar: cs-estado entregar --tarefa %s --arquivos-alterados ... --check ... --risco ... "
+              "--handoff-notes ...  (ou cs-estado abster --tarefa %s --kind spec_ambiguous|test_suspect --motivo ...)" % (t["id"], t["id"])})
 
 
 def mode_stop(root, payload):
@@ -663,18 +701,18 @@ def mode_user_prompt(root, payload):
     if CORRECTION_RE.search(msg):
         out_json({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext":
                   "[cs-harness advisory] A mensagem parece uma CORREÇÃO da saída de um agente. Registre antes de seguir: "
-                  "cs-mem correct --agent <agente> --wrong '...' --right '...' --why '...' [--paths '<glob>']"}})
+                  "cs-memoria registrar-licao --agent <agente> --errado '...' --certo '...' --porque '...' [--caminhos '<glob>']"}})
 
 
 def mode_session_start(root, payload):
     parts = []
     try:
-        import auto  # M5: PAUSED → resume; injeta objetivo + próximo comando `cs-auto …`
+        import auto  # M5: PAUSED → resume; injeta objetivo + próximo comando `cs-autonomo …`
         txt = auto.session_start(root)
         if txt:
             parts.append(txt)
     except Exception as e:
-        parts.append("(cs-auto indisponível: %s)" % str(e)[:120])
+        parts.append("(cs-autonomo indisponível: %s)" % str(e)[:120])
     orch = os.path.join(root, ".claude", "orchestrator.md")
     if os.path.isfile(orch):
         with open(orch, "r", encoding="utf-8") as f:
@@ -682,9 +720,9 @@ def mode_session_start(root, payload):
     try:
         import session
         text, _ = session.load(root)
-        parts.append("<<DADO sessão (cs-session load)>>\n" + text + "\n<</DADO>>")
+        parts.append("<<DADO sessão (cs-sessao carregar)>>\n" + text + "\n<</DADO>>")
     except Exception as e:
-        parts.append("(cs-session load indisponível: %s)" % str(e)[:120])
+        parts.append("(cs-sessao carregar indisponível: %s)" % str(e)[:120])
     out_json({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": "\n\n".join(parts)[:10000]}})
 
 
@@ -781,7 +819,7 @@ def check_diff(root, staged=False):
     verdicts = []  # (arquivo, motivo | None, liberável pelo atestado), na ordem do diff
     for f in files:
         owner = hcore.notebook_owner(f)
-        if owner:  # DEC-1: caderno passa se o bloco bate com o que o cs-mem gera (CRLF/BOM não contam)
+        if owner:  # DEC-1: caderno passa se o bloco bate com o que o cs-memoria gera (CRLF/BOM não contam)
             txt = _staged_text(root, f) if staged else _read_text(os.path.join(root, f))
             if txt is not None:
                 nb = notebook_text_problems(root, owner, txt)
@@ -789,7 +827,7 @@ def check_diff(root, staged=False):
                     continue
                 verdicts.append((f, "; ".join(nb), False))
                 continue
-        engine_owned = (hcore.STATE_DIR + "/state/", hcore.STATE_DIR + "/memory/")
+        engine_owned = hcore.zboth("state", True) + hcore.zboth("memory", True) + hcore.SESSION_PROTECTED
         if hcore.tree_mode(root):
             engine_owned += tuple(hcore.TREE_PROTECTED)
         if f.startswith(engine_owned):
@@ -799,7 +837,7 @@ def check_diff(root, staged=False):
         flying = [(tid, st) for tid, st, paths in in_flight
                   if not f.startswith(hcore.STATE_DIR + "/") and hcore.matches_any(f, paths)]
         if flying:
-            verdicts.append((f, "task %s em %s: commite só depois do `cs-state accept`" % flying[0], False))
+            verdicts.append((f, "task %s em %s: commite só depois do `cs-estado aceitar`" % flying[0], False))
         elif hcore.matches_any(f, cfg.get("protected") or []):
             verdicts.append((f, "área protegida", True))
         elif not hcore.matches_any(f, allowed):

@@ -11,7 +11,7 @@ Lê o que está NO DISCO e confere, por artefato esperado (recalculado de team.j
 from pathlib import Path
 
 from emit import j5, knowledge, maps, platforms as P, render
-from emit.common import (GEN_TOKEN, FrontmatterError, WRITE_TOOLS, block_inner, find_block,
+from emit.common import (GEN_TOKEN, FrontmatterError, canon, WRITE_TOOLS, block_inner, find_block,
                          parse_frontmatter, parse_toml, read_text)
 from emit.team import KNOWN_CLAUDE_TOOLS, MAX_DESC, NAME_RE, foreign_verdicts, load_team, \
     resolve_invariants, veredito_enum
@@ -39,8 +39,8 @@ CODEX_MAX_BYTES = 32 * 1024
 COPILOT_MAX_CHARS = 30000
 GEN_DIRS = (".claude/agents", ".claude/rules", ".claude/skills", ".cursor/rules", ".cursor/agents",
             ".cursor/skills", ".github/agents", ".github/instructions", ".github/skills", ".codex/agents",
-            ".agents/skills", ".swarm/playbooks",
-            ".swarm/territories", ".swarm/knowledge")
+            ".agents/skills", P.CONTEXTO_DIR, P.FONTE_DIR,
+            canon(".swarm/playbooks"), canon(".swarm/territories"), canon(".swarm/knowledge"))
 
 
 class Report(object):
@@ -102,8 +102,8 @@ def _budget(rep, path, layer, text):
     n = render.count_lines(text)
     if n > limit:
         nxt = {"S0": "S2 (território)", "S1": "S2/S4", "S2": "S4/S5 (memória)", "ORCH": "references/harness.md",
-               "SESSION": "o script cs-session", "CMD": "o kernel/cs-state",
-               "STATE": "o script cs-state"}.get(layer, "a camada seguinte")
+               "SESSION": "o script cs-sessao", "CMD": "o kernel/cs-estado",
+               "STATE": "o script cs-estado"}.get(layer, "a camada seguinte")
         rep.fail(path, "orçamento %s estourado: %d linhas > %d; mova o excedente para %s" % (layer, n, limit, nxt))
 
 
@@ -137,7 +137,7 @@ def check_claude_agent(rep, art, text, team, agent):
     if model not in CLAUDE_MODELS and not str(model).startswith("claude-"):
         rep.fail(art.path, "model inválido: %r" % model)
     if agent and agent["kind"] != "gate" and model != "inherit":
-        rep.fail(art.path, "model deve ser inherit (tier decidido por despacho via cs-route)")
+        rep.fail(art.path, "model deve ser inherit (tier decidido por despacho via cs-rota)")
     if "memory" in fm and fm["memory"] not in ("user", "project", "local"):
         rep.fail(art.path, "memory deve ser user|project|local")
     if agent and agent["kind"] == "gate":
@@ -215,6 +215,25 @@ def check_portable_skill(rep, art, text, team, agent):
 
 def check_plain(rep, art, text, team, agent):
     return _strip_marker(text)
+
+
+def check_fonte(rep, art, text, team, agent):
+    """Agente, skill ou regra de `.swarm/fonte/`: frontmatter com name/description (regra: paths)."""
+    fm, body = _fm(rep, art.path, text)
+    if fm is None:
+        return None
+    if art.kind == "fonte.rule":
+        if not fm.get("paths"):
+            rep.fail(art.path, "paths ausente ou vazio")
+    else:
+        stem = Path(art.path).parent.name if art.kind == "fonte.skill" else Path(art.path).stem
+        if fm.get("name") != stem:
+            rep.fail(art.path, "name %r difere do nome na fonte (%s)" % (fm.get("name"), stem))
+        _desc(rep, art.path, fm, limit=1536)
+    if art.kind == "fonte.skill" and art.layer == "SESSION":
+        _budget(rep, art.path, "SESSION", text)
+        return None
+    return body
 
 
 def check_json5(rep, art, text, team, agent):
@@ -330,7 +349,8 @@ CHECKERS = {
     "cursor.rule.core": check_cursor_rule, "cursor.rule.orchestrator": check_cursor_rule,
     "cursor.rule.territory": check_cursor_rule, "cursor.agent": check_cursor_agent,
     "copilot.instructions.path": check_copilot_path, "copilot.agent": check_copilot_agent,
-    "codex.agent": check_codex_agent,
+    "codex.agent": check_codex_agent, "codex.contexto": check_plain,
+    "fonte.agent": check_fonte, "fonte.skill": check_fonte, "fonte.rule": check_fonte,
     "cursor.skill": check_portable_skill, "copilot.skill": check_portable_skill, "codex.skill": check_portable_skill,
     "shared.playbooks": check_json5, "shared.territory": check_json5,
     "maps.tree": check_json5, "maps.stack": check_json5, "maps.s5-memoria": check_json5,
@@ -408,9 +428,11 @@ def _orphans(rep, root, arts, platforms):
     expected = {a.path for a in arts}
     governed = P.manifest_platforms(platforms)
     prefixes = {"claude-code": (".claude/",), "cursor": (".cursor/",), "copilot": (".github/",),
-                "codex": (".codex/", ".agents/"), P.SHARED: (".swarm/playbooks", ".swarm/territories"),
-                P.MAPS: (".swarm/knowledge",)}
+                "codex": (".codex/", ".agents/", P.CONTEXTO_DIR),
+                P.SHARED: (canon(".swarm/playbooks"), canon(".swarm/territories")),
+                P.MAPS: (canon(".swarm/knowledge"),), P.FONTE: (P.FONTE_DIR,)}
     roots = [d for d in GEN_DIRS if any(d.startswith(p) for g in governed for p in prefixes.get(g, ()))]
+    seen = set()
     for d in roots:
         base = Path(root) / d
         if not base.is_dir():
@@ -419,8 +441,9 @@ def _orphans(rep, root, arts, platforms):
             if not f.is_file() or f.is_symlink():
                 continue
             rel = f.relative_to(root).as_posix()
-            if rel in expected:
+            if rel in expected or rel in seen:
                 continue
+            seen.add(rel)
             try:
                 head = f.read_bytes()[:4096].decode("utf-8", "replace")
             except OSError:

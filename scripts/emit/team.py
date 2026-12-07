@@ -1,11 +1,12 @@
-"""Carrega e valida .swarm/team.json para emissão (subconjunto do schema que o emissor exige).
+"""Carrega e valida .swarm/projeto/time.json5 para emissão (subconjunto do schema que o emissor exige).
 
 A validação completa (existência de paths, disjunção real de territórios, anti-cola) é do
 scripts/probes/check.py; aqui falhamos alto em tudo que tornaria um artefato emitido inválido.
 """
 import re
 from pathlib import Path
-from cslib.paths import STATE_DIR
+from cslib import zonas
+from cslib.paths import STATE_DIR, swarm_path
 
 from emit.common import DEFAULT_VEREDITO, EmitError, WRITE_TOOLS, ALL_PLATFORMS
 
@@ -31,11 +32,10 @@ TEAM_FILES = ("team.json5", "team.json")  # .json só como transição; .json5 �
 
 
 def team_path(root):
-    for name in TEAM_FILES:
-        p = specialists_dir(root) / name
-        if p.is_file():
-            return p
-    return specialists_dir(root) / TEAM_FILES[0]
+    """`.swarm/projeto/time.json5` (mapa de zonas); o `.json` ao lado só como transição."""
+    p = Path(swarm_path(str(root), TEAM_FILES[0]))
+    alt = p.with_suffix(".json")
+    return alt if (not p.is_file() and alt.is_file()) else p
 
 
 def load_team(root):
@@ -179,4 +179,4 @@ def resolve_invariants(team, facts):
             if fid not in facts:
                 missing.append("%s → %s" % (ag["name"], fid))
     if missing:
-        raise EmitError("invariantes sem fato em .swarm/facts/: " + ", ".join(missing))
+        raise EmitError("invariantes sem fato em %s/%s/: %s" % (STATE_DIR, zonas.pasta("facts"), ", ".join(missing)))

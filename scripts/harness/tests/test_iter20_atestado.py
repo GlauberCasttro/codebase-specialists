@@ -15,7 +15,7 @@ import hcore
 import install
 
 GUARD = os.path.join(fixture.ENGINE, "guard.py")
-ENGINE_FILE = ".swarm/harness/guard.py"
+ENGINE_FILE = ".swarm/motor/harness/guard.py"
 
 
 def check_diff(root, staged=True):
@@ -35,7 +35,7 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.root = fixture.make_repo(with_state=False)
         self.addCleanup(fixture.rm, self.root)
-        res = install.install(self.root, allow_outside=True)
+        res = install.install(self.root, makefile=True, allow_outside=True)
         self.assertIsNone(res.get("attest_problem"))
 
     def commit(self):
@@ -57,10 +57,10 @@ class TestInstalacaoLiberada(Base):
         self.assertIn("FORA: %s (área protegida)" % ENGINE_FILE, out)
 
     def test_gitignore_do_motor_ignora_pycache(self):
-        rel = ".swarm/harness/__pycache__/x.cpython-39.pyc"
+        rel = ".swarm/motor/harness/__pycache__/x.cpython-39.pyc"
         p = subprocess.run(["git", "check-ignore", "-v", rel], cwd=self.root, stdout=subprocess.PIPE)
         self.assertEqual(p.returncode, 0)
-        self.assertTrue(p.stdout.decode().startswith(".swarm/harness/.gitignore:"), p.stdout.decode())
+        self.assertTrue(p.stdout.decode().startswith(".swarm/motor/harness/.gitignore:"), p.stdout.decode())
 
 
 class TestForja(Base):
@@ -118,14 +118,14 @@ class TestMescladoNaoAbencoaEdicaoHumana(Base):
 class TestRemocao(Base):
     def test_remocao_a_mao_com_copia_identica_no_backup_barra_citando_o_arquivo(self):
         self.commit()
-        bk = os.path.join(self.root, ".swarm/backups/upgrade-x/harness")
+        bk = os.path.join(self.root, ".swarm/trabalho/copias/upgrade-x/harness")
         os.makedirs(bk)
-        shutil.copy2(os.path.join(self.root, ".swarm/harness/views.py"), os.path.join(bk, "views.py"))
-        os.remove(os.path.join(self.root, ".swarm/harness/views.py"))
+        shutil.copy2(os.path.join(self.root, ".swarm/motor/harness/views.py"), os.path.join(bk, "views.py"))
+        os.remove(os.path.join(self.root, ".swarm/motor/harness/views.py"))
         fixture.git(self.root, "add", "-A")
         code, out = check_diff(self.root)
         self.assertEqual(code, 1, out)
-        self.assertIn("FORA: .swarm/harness/views.py ", out)
+        self.assertIn("FORA: .swarm/motor/harness/views.py ", out)
 
     def test_remocao_atestada_libera(self):
         rel = ".claude/agents/velho.md"

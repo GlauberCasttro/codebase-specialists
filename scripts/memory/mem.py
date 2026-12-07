@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
-"""mem — memória do harness com busca BM25 (stdlib). CLI `cs-mem`.
+"""mem — memória do harness com busca BM25 (stdlib). CLI `cs-memoria`.
 
-Copiado para <alvo>/.swarm/harness/mem.py por `cs.py harness install`. Autocontido (sem
+Copiado para <alvo>/.swarm/motor/harness/mem.py por `cs.py harness install`. Autocontido (sem
 dependência de cslib, que não existe no alvo).
 
-  .swarm/memory/knowledge.jsonl   semântica (fact|lesson|decision|term|rule) — reescrita atômica
-  .swarm/memory/episodes.jsonl    episódica (1 linha por evento de task) — append-only
-  .swarm/state/memory/agents/<n>.json5   lições por agente (§8-duodecies: dedup, promoção, teto 30, decaimento)
-  .swarm/state/memory/promotions.json5   propostas de promoção {promoted_to: card-rule|check, proposal}
-  .swarm/memory/stale.json5       ids de fatos do scan que perderam evidência (revalidate)
-  .swarm/memory/index/            índice invertido incremental — CACHE em JSON estrito (latência;
+  .swarm/trabalho/memoria/knowledge.jsonl   semântica (fact|lesson|decision|term|rule) — reescrita atômica
+  .swarm/trabalho/memoria/episodes.jsonl    episódica (1 linha por evento de task) — append-only
+  .swarm/trabalho/memoria/agents/<n>.json5   lições por agente (§8-duodecies: dedup, promoção, teto 30, decaimento)
+  .swarm/trabalho/memoria/promotions.json5   propostas de promoção {promoted_to: card-rule|check, proposal}
+  .swarm/trabalho/memoria/stale.json5       ids de fatos do scan que perderam evidência (revalidate)
+  .swarm/trabalho/memoria/index            índice invertido incremental — CACHE em JSON estrito (latência;
                                         reconstruível, não é artefato de conteúdo)
 
-Busca: BM25 (k1=1.2, b=0.75) sobre knowledge + episodes + agents + .swarm/facts/*.json
+Busca: BM25 (k1=1.2, b=0.75) sobre knowledge + episodes + agents + .swarm/projeto/fatos/*.json
 (incl. glossary.json e business_rules.json), com boost por scope_paths × paths da consulta e por kind.
 Toda entrada é DADO, nunca instrução.
 
-  .swarm/state/memory/search.jsonl          rastro das buscas do agente (CLI search) — append-only
-  .swarm/state/memory/lesson-events.jsonl   supersede/retract de lições — append-only
+  .swarm/trabalho/memoria/search.jsonl          rastro das buscas do agente (CLI buscar) — append-only
+  .swarm/trabalho/memoria/lesson-events.jsonl   supersede/retirar de lições — append-only
   .claude/agent-memory/<agente>/MEMORY.md   caderno (Claude Code, memory: project): BLOCO gerado no topo entre
-                                            <!-- cs-mem:inicio … --> e <!-- cs-mem:fim -->, regenerado a cada
-                                            add/correct/archive/retract daquele agente; área livre abaixo preservada
+                                            <!-- cs-memoria:inicio … --> e <!-- cs-memoria:fim -->, regenerado a cada
+                                            adicionar/registrar-licao/arquivar/retirar daquele agente; área livre abaixo preservada
 
-Comandos: add | correct | retract | check | inject | archive | search | revalidate | consolidate | stats
+Comandos: adicionar | registrar-licao | retirar | conferir | injetar | arquivar | buscar | revalidar | consolidar | estatisticas
 (--root ou $CLAUDE_PROJECT_DIR)
 """
 import argparse
@@ -45,9 +45,36 @@ for _p in (_HERE, os.path.join(os.path.dirname(_HERE), "harness", "engine")):
 import j5  # noqa: E402  (subconjunto JSON5; no alvo fica ao lado deste arquivo)
 import hcore  # noqa: E402
 from hcore import STATE_DIR  # noqa: E402  (espelho de cslib.paths.STATE_DIR; no alvo fica ao lado)
+import nomes  # noqa: E402  (tabela única; seção `pastas` = zonas da .swarm/, ao lado do hcore)
+
+
+def zp(root, *parts):
+    """Caminho em <raiz>/.swarm/ pelo mapa de zonas (nomes.json5 `pastas`); sem entrada, o próprio caminho."""
+    rel = "/".join(p for p in parts if p)
+    return os.path.join(root, STATE_DIR, *((nomes.pasta_pt(rel) or rel).split("/")))
+
+
+def zrel(*parts):
+    """Como `zp`, mas relativo à raiz do alvo, com `/` (ex.: `.swarm/trabalho/memoria/agents/`)."""
+    rel = "/".join(p for p in parts if p)
+    return STATE_DIR + "/" + (nomes.pasta_pt(rel) or rel)
+
+
+def fact_files(root):
+    """[(nome, caminho)] de todas as camadas de fatos: a pasta de fatos + as que o mapa leva a outra zona
+    (inventário e grafo, em regeneracao/). Ordenado por nome."""
+    d = zp(root, "facts")
+    got = {n: os.path.join(d, n) for n in (os.listdir(d) if os.path.isdir(d) else [])}
+    for k in (nomes.tabela().get("pastas") or {}):
+        pai, _, n = k.rpartition("/")
+        if pai == "facts" and "/" not in n:
+            p = zp(root, k)
+            if os.path.dirname(p) != d and os.path.isfile(p):
+                got[n] = p
+    return sorted(got.items())
 
 NOT_KNOWLEDGE = ("gaps",)  # facts/gaps.json5 (contrato `gap`): lacuna não vira conhecimento
-INDEX_VERSION = 2
+INDEX_VERSION = 3  # 3: caminhos de origem nas zonas (trabalho/memoria, projeto/fatos); índice antigo é refeito
 K1, B = 1.2, 0.75
 KINDS = ("fact", "lesson", "decision", "term", "rule")
 STATUSES = ("active", "stale", "retired")
@@ -163,25 +190,25 @@ def file_lock(lock_path):
 def resolve_root(arg=None):
     root = arg or os.environ.get("CLAUDE_PROJECT_DIR") or os.environ.get("CS_ROOT")
     if not root:
-        raise SystemExit("cs-mem: raiz indefinida — passe --root ou defina CLAUDE_PROJECT_DIR")
+        raise SystemExit("cs-memoria: raiz indefinida — passe --root ou defina CLAUDE_PROJECT_DIR")
     root = os.path.realpath(root)
     if not os.path.isdir(root):
-        raise SystemExit("cs-mem: raiz inexistente: %s" % root)
+        raise SystemExit("cs-memoria: raiz inexistente: %s" % root)
     return root
 
 
 def mem_paths(root):
-    m = os.path.join(root, STATE_DIR, "memory")
+    m = zp(root, "memory")
     return {
         "dir": m, "knowledge": os.path.join(m, "knowledge.jsonl"), "episodes": os.path.join(m, "episodes.jsonl"),
-        "agents": os.path.join(root, STATE_DIR, "state", "memory", "agents"),
+        "agents": zp(root, "state", "memory", "agents"),
         "old_agents": os.path.join(m, "agents"), "stale": os.path.join(m, "stale.json5"),
-        "promotions": os.path.join(root, STATE_DIR, "state", "memory", "promotions.json5"),
+        "promotions": zp(root, "state", "memory", "promotions.json5"),
         "index": os.path.join(m, "index"), "lock": os.path.join(m, ".lock"),
-        "facts": os.path.join(root, STATE_DIR, "facts"),
-        "board": os.path.join(root, STATE_DIR, "state", "board.json5"),
-        "events": os.path.join(root, STATE_DIR, "state", "events.jsonl"),
-        "team": os.path.join(root, STATE_DIR, "team.json5"),
+        "facts": zp(root, "facts"),
+        "board": zp(root, "state", "board.json5"),
+        "events": zp(root, "state", "events.jsonl"),
+        "team": zp(root, "team.json5"),
     }
 
 
@@ -369,7 +396,7 @@ def _docs_from_source(root, mp, rel, stale_ids):
                              "scope": e.get("scope_paths") or [], "tags": ["task:%s" % e.get("task")],
                              "evidence": [{"event_seq": e.get("seq"), "task": e.get("task")}], "status": "active",
                              "src": rel})
-    elif rel.startswith(".swarm/state/memory/agents/") and rel.endswith(".json5"):
+    elif rel.startswith(zrel("state/memory/agents") + "/") and rel.endswith(".json5"):
         name = os.path.basename(rel)[:-6]
         for l in (_read_json(full, {}) or {}).get("lessons") or []:
             if not isinstance(l, dict) or not l.get("rule"):
@@ -407,15 +434,14 @@ def _sources(root, mp):
         for n in sorted(os.listdir(mp["agents"])):
             if n.endswith(".json5"):
                 rels.append(os.path.relpath(os.path.join(mp["agents"], n), root))
-    s5 = os.path.join(root, STATE_DIR, "knowledge", "s5-memoria.json5")
+    s5 = zp(root, "knowledge", "s5-memoria.json5")
     if os.path.isfile(s5):  # camadas.s5_memoria dos cartões (emitido por cs.py emit)
         rels.append(os.path.relpath(s5, root))
-    if os.path.isdir(mp["facts"]):
-        for n in sorted(os.listdir(mp["facts"])):
-            if n.rsplit(".", 1)[0] in NOT_KNOWLEDGE:
-                continue  # lacuna declarada (gap.*) é citável em cartão, mas NUNCA conhecimento
-            if n.endswith(".json") or n.endswith(".json5"):
-                rels.append(os.path.relpath(os.path.join(mp["facts"], n), root))
+    for n, p in fact_files(root):
+        if n.rsplit(".", 1)[0] in NOT_KNOWLEDGE:
+            continue  # lacuna declarada (gap.*) é citável em cartão, mas NUNCA conhecimento
+        if n.endswith(".json") or n.endswith(".json5"):
+            rels.append(os.path.relpath(p, root))
     return [r.replace(os.sep, "/") for r in rels]
 
 
@@ -428,7 +454,7 @@ def _stat_sig(path):
 
 
 class Index(object):
-    """Índice invertido em .swarm/memory/index/:
+    """Índice invertido em .swarm/trabalho/memoria/index:
        manifest.json  {v, sources:{rel:[size,mtime_ns]}, stale_sig, N, avgdl}
        docs.jsonl     1 doc por linha (com tf) — usado para rebuild incremental e para ler o top-k
        meta.json      arrays paralelos: id, kind, status, dl, scope, tags, off (offset em docs.jsonl)
@@ -459,9 +485,12 @@ class Index(object):
             stale_ids = set((_read_json(self.mp["stale"], {}) or {}).get("ids") or [])
             keep = {}
             if os.path.isfile(self._p("docs.jsonl")) and man.get("v") == INDEX_VERSION:
+                # fonte de fato = pasta de fatos OU camada de fatos que o mapa leva a outra zona (regeneracao/)
+                fact_pre = zrel("facts") + "/"
+                fact_rels = {os.path.relpath(p, self.root).replace(os.sep, "/") for _n, p in fact_files(self.root)}
                 for d in read_jsonl(self._p("docs.jsonl")):
                     src = d.get("src")
-                    fact_src = src and src.startswith(".swarm/facts/")
+                    fact_src = src and (src.startswith(fact_pre) or src in fact_rels)
                     if src in sigs and old_sigs.get(src) == sigs[src] and not (stale_changed and fact_src):
                         keep.setdefault(src, []).append(d)
             docs = []
@@ -801,18 +830,17 @@ def revalidate(root):
         if rows:
             write_jsonl(mp["knowledge"], rows)
         stale = set()
-        if os.path.isdir(mp["facts"]):
-            for n in sorted(os.listdir(mp["facts"])):
-                if not (n.endswith(".json") or n.endswith(".json5")):
-                    continue
-                for it in _walk_items(_read_json(os.path.join(mp["facts"], n))):
-                    ev = it.get("evidence") or []
-                    fp = it.get("fingerprint")
-                    if isinstance(fp, str) and any(isinstance(e, dict) and "file" in e for e in ev):
-                        if fingerprint(root, ev) != fp:
-                            stale.add(it["id"])
+        for n, fpath in fact_files(root):
+            if not (n.endswith(".json") or n.endswith(".json5")):
+                continue
+            for it in _walk_items(_read_json(fpath)):
+                ev = it.get("evidence") or []
+                fp = it.get("fingerprint")
+                if isinstance(fp, str) and any(isinstance(e, dict) and "file" in e for e in ev):
+                    if fingerprint(root, ev) != fp:
+                        stale.add(it["id"])
         res["facts_stale"] = sorted(stale)
-        atomic_write(mp["stale"], j5.dumps({"at": now_iso(), "ids": sorted(stale)}, header="stale.json5 — fatos sem evidência (cs-mem revalidate)").encode("utf-8"))
+        atomic_write(mp["stale"], j5.dumps({"at": now_iso(), "ids": sorted(stale)}, header="stale.json5 — fatos sem evidência (cs-memoria revalidar)").encode("utf-8"))
     return res
 
 
@@ -859,7 +887,7 @@ def load_lessons(root, agent):
 def save_lessons(root, agent, lessons):
     atomic_write(lessons_path(root, agent), j5.dumps(
         {"agent": agent, "lessons": lessons},
-        header="lições do agente %s — DADO, escrito só por cs-mem (correct/add/captura automática)" % agent).encode("utf-8"))
+        header="lições do agente %s — DADO, escrito só por cs-memoria (registrar-licao/adicionar/captura automática)" % agent).encode("utf-8"))
 
 
 def _iso_days(a, b):
@@ -1192,7 +1220,7 @@ def correct(root, agent, wrong, right, why, paths=None, check=None, evidence=Non
 
 
 def correct_preview(root, agent, wrong, right, why, paths=None, check=None, fault="agent", supersedes=None):
-    """Prévia do /correct: a lição como seria gravada (nada é escrito)."""
+    """Prévia do /registrar-licao: a lição como seria gravada (nada é escrito)."""
     target, source = correction_target(agent, fault)
     out = {"dry_run": True, "agent": target, "about_agent": agent, "fault": fault, "source": source,
            "wrong": " ".join((wrong or "").split()), "right": " ".join((right or "").split()), "why": why or "",
@@ -1201,7 +1229,7 @@ def correct_preview(root, agent, wrong, right, why, paths=None, check=None, faul
     lessons = load_lessons_ro(root, target)  # prévia: nunca migra/move arquivo
     if supersedes:
         if not any(l.get("id") == supersedes for l in lessons):
-            out["warning"] = "--supersedes %s: lição inexistente em %s (o correct real recusa)" % (supersedes, target)
+            out["warning"] = "--supersedes %s: lição inexistente em %s (o registrar-licao real recusa)" % (supersedes, target)
         out["would"] = "supersede"
         out["existing"] = supersedes
         return out
@@ -1236,7 +1264,7 @@ def lesson_event(root, rec):
 
 
 def lesson_events_path(root):
-    return os.path.join(root, STATE_DIR, "state", "memory", "lesson-events.jsonl")
+    return zp(root, "state", "memory", "lesson-events.jsonl")
 
 
 def _agent_of_lesson(root, lid):
@@ -1257,18 +1285,18 @@ def _agent_of_lesson(root, lid):
 def retract(root, lid, reason, agent=None):
     """Retrata uma lição (status retracted, motivo obrigatório), com evento no ledger; regenera o caderno."""
     if not (reason or "").strip():
-        raise ValueError("retract %s: falta o motivo — use --reason \"<motivo>\" (fica registrado no evento)" % lid)
+        raise ValueError("retirar %s: falta o motivo — use --motivo \"<motivo>\" (fica registrado no evento)" % lid)
     mp = mem_paths(root)
     with file_lock(mp["lock"]):
         agent = agent or _agent_of_lesson(root, lid)
         if not agent:
-            raise ValueError("retract: lição inexistente: %s" % lid)
+            raise ValueError("retirar: lição inexistente: %s" % lid)
         lessons = load_lessons(root, agent)
         l = next((x for x in lessons if x.get("id") == lid), None)
         if l is None:
-            raise ValueError("retract: lição %s inexistente em %s" % (lid, agent))
+            raise ValueError("retirar: lição %s inexistente em %s" % (lid, agent))
         if l.get("status") in INACTIVE_FOREVER:
-            raise ValueError("retract: lição %s já está %s" % (lid, l.get("status")))
+            raise ValueError("retirar: lição %s já está %s" % (lid, l.get("status")))
         _load_promotions(root)  # ilegível recusa ANTES de gravar as lições (o descarte vem depois do save)
         now = now_iso()
         prev = l.get("status")
@@ -1477,14 +1505,14 @@ def board_candidates(root):
     out = []
     for d, n in ((".engine", "projection"), ("state", "board")):
         for ext in (".json5", ".json"):
-            out.append(os.path.join(sp, d, n + ext))
-    if not os.path.isfile(os.path.join(sp, "events.jsonl")):  # modo antigo: board antes da projeção
+            out.append(os.path.join(sp, d, n + ext) if d == ".engine" else zp(root, d, n + ext))
+    if not os.path.isfile(zp(root, "events.jsonl")):  # modo antigo: board antes da projeção
         out = out[2:] + out[:2]
     return out
 
 
 def load_board_any(root):
-    """Projeção do motor (o antigo board): .swarm/.engine/projection.json5|.json ou .swarm/state/board.json5|.json."""
+    """Projeção do motor (o antigo board): .swarm/.engine/projection.json5|.json ou .swarm/trabalho/estado/board.json5|.json."""
     for p in board_candidates(root):
         if os.path.isfile(p):
             b = _read_json(p, None)
@@ -1511,7 +1539,7 @@ def _git_changed(root, paths):
 
 
 def delegation_files(root, agent):
-    """Arquivos da delegação ATIVA do agente (para `cs-mem check` sem --files): files_changed da última submissão;
+    """Arquivos da delegação ATIVA do agente (para `cs-memoria conferir` sem --files): files_changed da última submissão;
     senão o diff (git diff + untracked) dentro dos allowed_paths da task em voo; senão os próprios allowed_paths.
     Retorna (arquivos, de_onde) ou (None, motivo) sem delegação ativa."""
     board = load_board_any(root)
@@ -1571,7 +1599,7 @@ def infer_active_agent(root):
 
 
 def search_trail_path(root):
-    return os.path.join(root, STATE_DIR, "state", "memory", "search.jsonl")
+    return zp(root, "state", "memory", "search.jsonl")
 
 
 def record_search(root, query, results, agent=None, kinds=None, paths=None, inferred=False):
@@ -1595,9 +1623,11 @@ def read_search_trail(root, agent=None):
 
 
 # ---------------------------------------------------------------- caderno .claude/agent-memory/<agente>/MEMORY.md
-NOTEBOOK_START = "<!-- cs-mem:inicio (gerado pelo cs-mem; não edite este bloco) -->"
-NOTEBOOK_END = "<!-- cs-mem:fim -->"
-NOTEBOOK_SECTIONS = ("## Correções recebidas", "## Armadilhas do território", "## Quando pesquisar no cs-mem")
+NOTEBOOK_START = "<!-- cs-memoria:inicio (gerado pelo cs-memoria; não edite este bloco) -->"
+NOTEBOOK_END = "<!-- cs-memoria:fim -->"
+NOTEBOOK_SECTIONS = ("## Correções recebidas", "## Armadilhas do território", "## Quando pesquisar no cs-memoria")
+# cadernos gravados antes da iter31 (0.19.0) trazem o nome antigo: continuam sendo lidos (e regenerados com o novo)
+NOTEBOOK_SECTIONS_ANTIGAS = NOTEBOOK_SECTIONS[:2] + ("## Quando pesquisar no cs-mem",)
 NOTEBOOK_MAX_LINES = 190     # o Claude Code injeta as 200 primeiras linhas / 25 KB do MEMORY.md
 NOTEBOOK_MAX_BYTES = 24 * 1024
 NOTEBOOK_ITEM_CHARS = 600
@@ -1618,7 +1648,7 @@ def notebook_path(root, agent):
 def _team_agent(root, agent):
     team = _read_json(mem_paths(root)["team"], None)
     if team is None:
-        team = _read_json(os.path.join(root, STATE_DIR, "team.json"), {}) or {}
+        team = _read_json(zp(root, "team.json"), {}) or {}
     for a in (team or {}).get("agents") or []:
         if isinstance(a, dict) and a.get("name") == agent:
             return a
@@ -1627,7 +1657,7 @@ def _team_agent(root, agent):
 
 def notebook_enabled(root, agent):
     """Só onde a plataforma Claude Code existe: cartão .claude/agents/<agente>.md com `memory: project`; sem cartão,
-    o run (.swarm/run.json5) declara claude-code e o agente é do time."""
+    o run (.swarm/projeto/execucao.json5) declara claude-code e o agente é do time."""
     try:
         lessons_path(root, agent)
     except ValueError:
@@ -1643,9 +1673,9 @@ def notebook_enabled(root, agent):
         return bool(m and re.search(r"^memory:\s*[\"']?project[\"']?\s*$", m.group(1), re.M))
     if _team_agent(root, agent) is None:
         return False
-    run = _read_json(os.path.join(root, STATE_DIR, "run.json5"), None)
+    run = _read_json(zp(root, "run.json5"), None)
     if run is None:
-        run = _read_json(os.path.join(root, STATE_DIR, "run.json"), {}) or {}
+        run = _read_json(zp(root, "run.json"), {}) or {}
     return "claude-code" in (run.get("platforms") or []) if isinstance(run, dict) else False
 
 
@@ -1716,8 +1746,8 @@ def render_notebook(root, agent):
     a = _team_agent(root, agent) or {}
     territory = [p for p in (a.get("territory") or []) if isinstance(p, str)]
     head = [NOTEBOOK_START,
-            "# Memória de %s (cs-mem)" % agent,
-            "Gerado de `.swarm/state/memory/agents/%s.json5`. Correção nova: `cs-mem correct` (escrever aqui não "
+            "# Memória de %s (cs-memoria)" % agent,
+            "Gerado de `.swarm/trabalho/memoria/agents/%s.json5`. Correção nova: `cs-memoria registrar-licao` (escrever aqui não "
             "registra lição). Suas notas: abaixo do marcador de fim." % agent,
             ""]
     traps = _traps(a) or ["—"]
@@ -1725,21 +1755,21 @@ def render_notebook(root, agent):
     q = []
     if territory:
         tq = " ".join('"%s"' % p for p in territory[:3])
-        q.append("- Antes da primeira edição em %s: `.swarm/bin/cs-mem search \"<tema da task>\" --agent %s --paths %s`."
+        q.append("- Antes da primeira edição em %s: `.swarm/motor/comandos/cs-memoria buscar \"<tema da task>\" --agent %s --caminhos %s`."
                  % (", ".join("`%s`" % p for p in territory[:3]), agent, tq))
     else:
-        q.append("- Antes de opinar sobre área que você não conhece: `.swarm/bin/cs-mem search \"<tema>\" --agent %s`."
+        q.append("- Antes de opinar sobre área que você não conhece: `.swarm/motor/comandos/cs-memoria buscar \"<tema>\" --agent %s`."
                  % agent)
     terms = [t for t, _ in _territory_terms(root, territory)[:NOTEBOOK_MAX_TERMS]]
     if terms:
-        q.append("- Quando a task tocar um destes termos do território (%s): `.swarm/bin/cs-mem search \"<termo>\" "
+        q.append("- Quando a task tocar um destes termos do território (%s): `.swarm/motor/comandos/cs-memoria buscar \"<termo>\" "
                  "--agent %s --kind term --kind rule%s`." % (", ".join(terms), agent,
-                                                              (" --paths \"%s\"" % glob) if glob else ""))
+                                                              (" --caminhos \"%s\"" % glob) if glob else ""))
     if lessons:
-        q.append("- Antes de submeter: `.swarm/bin/cs-mem check --agent %s` (lições × arquivos da sua delegação)."
+        q.append("- Antes de submeter: `.swarm/motor/comandos/cs-memoria conferir --agent %s` (lições × arquivos da sua delegação)."
                  % agent)
     else:
-        q.append("- Antes de submeter: `.swarm/bin/cs-mem check --agent %s`." % agent)
+        q.append("- Antes de submeter: `.swarm/motor/comandos/cs-memoria conferir --agent %s`." % agent)
     q.append("- Na submissão (handoff notes), declare: `consultei: \"<consulta>\" -> <ID> (<efeito>)` com o ID "
              "impresso pela busca, ou `consultei: nada — <motivo>`.")
     tail = ["", NOTEBOOK_END]
@@ -1748,7 +1778,7 @@ def render_notebook(root, agent):
         body = [NOTEBOOK_SECTIONS[0]] + (corr or ["—"])
         if dropped:
             body.append("- (+%d correções mais antigas fora do bloco pelo limite de 200 linhas/25 KB: "
-                        "`.swarm/bin/cs-mem inject --agent %s`)" % (dropped, agent))
+                        "`.swarm/motor/comandos/cs-memoria injetar --agent %s`)" % (dropped, agent))
         body += ["", NOTEBOOK_SECTIONS[1]] + traps + ["", NOTEBOOK_SECTIONS[2]] + q
         return seal_block("\n".join(head + body + tail) + "\n")
 
@@ -1762,13 +1792,17 @@ def render_notebook(root, agent):
 
 
 # Selo do bloco: sha256 do bloco SEM a linha do selo (LF). Vai numa linha própria logo abaixo do marcador de início e
-# não contém "cs-mem" (leitores que delimitam o bloco pelos 2 primeiros comentários com "cs-mem" continuam corretos).
+# não contém "cs-memoria" (leitores que delimitam o bloco pelos 2 primeiros comentários com "cs-memoria" continuam corretos).
 # Bloco ≠ render atual mas = selo ⇒ desatualizado (cartão/glossário/lições mudaram sem regenerar); ≠ selo ⇒ adulterado.
 NOTEBOOK_SEAL = "<!-- selo sha256:%s (não edite: o bloco é conferido por este selo) -->"
 _SEAL_RE = re.compile(r"^\s*<!-- selo sha256:([0-9a-f]{64})\b[^\n]*-->\s*$")
-_START_TAG = "<!-- cs-mem:inicio"
-_END_TAG = "<!-- cs-mem:fim"
-_ANY_TAG = "<!-- cs-mem:"
+_START_TAG = "<!-- cs-memoria:inicio"
+_END_TAG = "<!-- cs-memoria:fim"
+_ANY_TAG = "<!-- cs-memoria:"
+# marcadores do nome antigo (`cs-mem`): reconhecidos na leitura, nunca gerados
+_START_TAGS = (_START_TAG, "<!-- cs-mem:inicio")
+_END_TAGS = (_END_TAG, "<!-- cs-mem:fim")
+_ANY_TAGS = (_ANY_TAG, "<!-- cs-mem:")
 
 
 def _unsealed(block):
@@ -1792,11 +1826,11 @@ def block_seal_state(block):
 
 
 def _is_start(line):
-    return line.lstrip().startswith(_START_TAG)
+    return line.lstrip().startswith(_START_TAGS)
 
 
 def _is_end(line):
-    return line.lstrip().startswith(_END_TAG)
+    return line.lstrip().startswith(_END_TAGS)
 
 
 def _orphan_end(lines, s):
@@ -1806,7 +1840,7 @@ def _orphan_end(lines, s):
     for i in range(s + 1, len(lines)):
         if _is_start(lines[i]):
             break
-        if lines[i].rstrip("\r\n") in NOTEBOOK_SECTIONS:
+        if lines[i].rstrip("\r\n") in NOTEBOOK_SECTIONS_ANTIGAS + NOTEBOOK_SECTIONS[2:]:
             last_h = i
     if last_h is None:
         return s + 1 if s + 1 < len(lines) and _SEAL_RE.match(lines[s + 1]) else s
@@ -1817,7 +1851,7 @@ def _orphan_end(lines, s):
 
 
 def strip_generated(text):
-    """Remove da ÁREA LIVRE todo resto do bloco gerado: blocos cs-mem inteiros (duplicados), bloco órfão (fim
+    """Remove da ÁREA LIVRE todo resto do bloco gerado: blocos cs-memoria inteiros (duplicados), bloco órfão (fim
     apagado), marcadores soltos e selos. O resto é preservado byte a byte."""
     lines = text.splitlines(True)
     out, i = [], 0
@@ -1830,7 +1864,7 @@ def strip_generated(text):
             else:
                 i = _orphan_end(lines, i) + 1
             continue
-        if ln.lstrip().startswith(_ANY_TAG) or _SEAL_RE.match(ln):
+        if ln.lstrip().startswith(_ANY_TAGS) or _SEAL_RE.match(ln):
             i += 1
             continue
         out.append(ln)
@@ -1840,7 +1874,7 @@ def strip_generated(text):
 
 def split_notebook(text):
     """(bloco, área_livre) do texto do caderno. bloco = do marcador de início ao de fim (inclusive, com '\n') ou
-    None sem par de marcadores; área livre = o resto, que o cs-mem preserva byte a byte (texto que estava ACIMA do
+    None sem par de marcadores; área livre = o resto, que o cs-memoria preserva byte a byte (texto que estava ACIMA do
     bloco desce para baixo dele). Marcadores reconhecidos com espaço à esquerda; início sem fim ⇒ o bloco órfão
     inteiro sai da área livre (não sobra bloco velho)."""
     if text.startswith("﻿"):
@@ -1890,22 +1924,22 @@ def check_notebook_detail(root, agent):
     """Problemas do caderno por categoria: [{kind, msg}] com kind em NOTEBOOK_PROBLEM_KINDS; [] = íntegro ou
     inexistente. stale = selo íntegro mas o render atual mudou (cartão/glossário/lições sem regenerar: AVISO);
     tampered = conteúdo ≠ selo (editado à mão); missing = sem par de marcadores; misplaced = bloco fora do topo;
-    duplicate = marcador cs-mem na área livre. CRLF e BOM não são problema."""
+    duplicate = marcador cs-memoria na área livre. CRLF e BOM não são problema."""
     p = notebook_path(root, agent)
     if not os.path.isfile(p):
         return []
     rel = notebook_rel(agent)
-    regen = "rode `cs-mem notebook --agent %s` para regenerar" % agent
+    regen = "rode `cs-memoria caderno --agent %s` para regenerar" % agent
     txt, _, _ = _read_notebook(p)
     blk, free = split_notebook(txt)
     if blk is None:
         why = "marcador de fim apagado" if any(_is_start(l) for l in txt.splitlines()) else "sem os marcadores"
-        return [{"kind": "missing", "msg": "%s: sem o bloco gerado pelo cs-mem (%s) — %s" % (rel, why, regen)}]
+        return [{"kind": "missing", "msg": "%s: sem o bloco gerado pelo cs-memoria (%s) — %s" % (rel, why, regen)}]
     out = []
     if not _is_start(txt.splitlines()[0] if txt else ""):
         out.append({"kind": "misplaced", "msg": "%s: o bloco gerado tem de ficar no topo — %s" % (rel, regen)})
-    if any(l.lstrip().startswith(_ANY_TAG) or _SEAL_RE.match(l) for l in free.splitlines()):
-        out.append({"kind": "duplicate", "msg": "%s: marcador cs-mem na área livre (bloco duplicado ou resto de bloco "
+    if any(l.lstrip().startswith(_ANY_TAGS) or _SEAL_RE.match(l) for l in free.splitlines()):
+        out.append({"kind": "duplicate", "msg": "%s: marcador cs-memoria na área livre (bloco duplicado ou resto de bloco "
                                                 "velho) — %s" % (rel, regen)})
     if blk != render_notebook(root, agent):
         if block_seal_state(blk) == "ok":
@@ -1913,12 +1947,12 @@ def check_notebook_detail(root, agent):
                                                 "última geração; não é edição manual) — %s" % (rel, regen)})
         else:
             out.append({"kind": "tampered", "msg": "%s: bloco gerado adulterado (difere do selo; o bloco só muda por "
-                                                   "cs-mem correct/add/retract/notebook) — %s" % (rel, regen)})
+                                                   "cs-memoria registrar-licao/adicionar/retirar/caderno) — %s" % (rel, regen)})
     return out
 
 
 def check_notebook(root, agent):
-    """Problemas do caderno contra o que o cs-mem gera (para guard/pre-commit): [] = íntegro ou inexistente.
+    """Problemas do caderno contra o que o cs-memoria gera (para guard/pre-commit): [] = íntegro ou inexistente.
     Lista de mensagens (str); as categorias estão em check_notebook_detail."""
     return [d["msg"] for d in check_notebook_detail(root, agent)]
 
@@ -1978,7 +2012,7 @@ def _refresh_notebook(root, agent):
     try:
         return write_notebook(root, agent)
     except (OSError, ValueError) as e:  # a lição já foi gravada; o caderno falhar não pode perdê-la
-        sys.stderr.write("cs-mem: caderno de %s não regenerado: %s\n" % (agent, e))
+        sys.stderr.write("cs-memoria: caderno de %s não regenerado: %s\n" % (agent, e))
         return None
 
 
@@ -2000,77 +2034,115 @@ def _csv(vals):
     return out
 
 
+# Nomes em português (iter31, D-65/D-67): a ajuda e as mensagens só mostram o português; o inglês continua aceito por
+# baixo (sem aviso), traduzido ANTES do argparse. Tabela mínima local: a fonte única de nomes do motor (nomes.json5)
+# a substituirá quando o motor a trouxer para o alvo.
+SUBCOMANDOS_PT = {"add": "adicionar", "correct": "registrar-licao", "retract": "retirar", "inject": "injetar",
+                  "archive": "arquivar", "check": "conferir", "search": "buscar", "revalidate": "revalidar",
+                  "consolidate": "consolidar", "stats": "estatisticas", "notebook": "caderno"}
+SUBCOMANDOS_EN = {v: k for k, v in SUBCOMANDOS_PT.items()}
+# Espelho da tabela única (scripts/harness/engine/nomes.json5, seção `flags`) para as flags que este parser conhece;
+# test_iter31_memoria.TestNomesIgualATabelaUnica falha se as duas divergirem.
+FLAGS_PT = {"--wrong": "--errado", "--right": "--certo", "--why": "--porque", "--reason": "--motivo",
+            "--text": "--texto", "--scope": "--escopo", "--paths": "--caminhos", "--task": "--tarefa",
+            "--fact": "--fato", "--evidence": "--evidencia", "--title": "--titulo"}
+
+
+def normalizar_argv(argv):
+    """Traduz subcomando e flags em inglês para o português (o argparse só conhece o português). O 1º token que não é
+    opção nem o valor de --root é o subcomando; flags só casam pelo nome inteiro (com ou sem `=valor`)."""
+    argv = list(argv)
+    out, i, sub_done = [], 0, False
+    while i < len(argv):
+        tok = argv[i]
+        if tok == "--root" and i + 1 < len(argv):
+            out += [tok, argv[i + 1]]
+            i += 2
+            continue
+        name, eq, val = tok.partition("=")
+        if not sub_done and not tok.startswith("-"):
+            sub_done = True
+            out.append(SUBCOMANDOS_PT.get(tok, tok))
+        elif sub_done and tok.startswith("--") and name in FLAGS_PT:
+            out.append(FLAGS_PT[name] + eq + val)
+        else:
+            out.append(tok)
+        i += 1
+    return out
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="cs-mem", description="memória do harness (BM25, stdlib)")
+    ap = argparse.ArgumentParser(prog="cs-memoria", description="memória do harness (BM25, stdlib)")
     ap.add_argument("--root", default=None)
     sub = ap.add_subparsers(dest="cmd")
-    a = sub.add_parser("add", help="entrada semântica (--text) ou lição de agente (--agent --rule)")
+    a = sub.add_parser("adicionar", help="entrada semântica (--texto) ou lição de agente (--agent --rule)")
     a.add_argument("--kind", choices=KINDS, default="lesson")
-    a.add_argument("--text")
+    a.add_argument("--texto", dest="text")
     a.add_argument("--rule")
-    a.add_argument("--why", default="")
+    a.add_argument("--porque", dest="why", default="")
     a.add_argument("--check", default=None, help="comando que prova a lição (executado no verify)")
-    a.add_argument("--scope", action="append", default=[])
-    a.add_argument("--paths", action="append", default=[])
+    a.add_argument("--escopo", dest="scope", action="append", default=[])
+    a.add_argument("--caminhos", dest="paths", action="append", default=[])
     a.add_argument("--tag", action="append", default=[])
     a.add_argument("--evidence-file", action="append", default=[])
-    a.add_argument("--task", default=None)
-    a.add_argument("--fact", default=None)
+    a.add_argument("--tarefa", dest="task", default=None)
+    a.add_argument("--fato", dest="fact", default=None)
     a.add_argument("--commit", default=None)
     a.add_argument("--founder", default=None)
     a.add_argument("--agent", default=None)
     a.add_argument("--source", default="human", choices=LESSON_SOURCES)
     a.add_argument("--promote", action="store_true")
-    c = sub.add_parser("correct", help="correção humana → lição de quem errou (--fault agent|brief)")
+    c = sub.add_parser("registrar-licao", help="correção humana → lição de quem errou (--fault agent|brief)")
     c.add_argument("--agent", required=True, help="o agente que executou a task")
-    c.add_argument("--wrong", required=True)
-    c.add_argument("--right", required=True)
-    c.add_argument("--why", required=True)
-    c.add_argument("--paths", action="append", default=[])
+    c.add_argument("--errado", dest="wrong", required=True)
+    c.add_argument("--certo", dest="right", required=True)
+    c.add_argument("--porque", dest="why", required=True)
+    c.add_argument("--caminhos", dest="paths", action="append", default=[])
     c.add_argument("--check", default=None)
-    c.add_argument("--evidence", action="append", default=[], help="arquivo:linha (fingerprint p/ obsolescência)")
+    c.add_argument("--evidencia", dest="evidence", action="append", default=[], help="arquivo:linha (fingerprint p/ obsolescência)")
     c.add_argument("--fault", choices=FAULTS, default="agent",
                    help="quem errou: agent (a task mandou X e o agente fez Y ⇒ lição e caderno do agente; padrão) | "
                         "brief (a task mandou X e o agente fez X ⇒ lição do lead, source=brief)")
     c.add_argument("--supersedes", default=None, metavar="ID",
                    help="refina a lição ID (ela vira superseded e nunca mais é injetada)")
     c.add_argument("--dry-run", action="store_true", help="prévia: mostra a lição formulada e NÃO grava nada")
-    rt = sub.add_parser("retract", help="retrata uma lição (exige --reason; nunca mais injetada)")
+    rt = sub.add_parser("retirar", help="retrata uma lição (exige --motivo; nunca mais injetada)")
     rt.add_argument("id")
-    rt.add_argument("--reason", default=None)
+    rt.add_argument("--motivo", dest="reason", default=None)
     rt.add_argument("--agent", default=None)
-    ij = sub.add_parser("inject", help="lições do agente para o escopo (≤5, ≤1.500 chars; sem archived/stale)")
+    ij = sub.add_parser("injetar", help="lições do agente para o escopo (≤5, ≤1.500 chars; sem archived/stale)")
     ij.add_argument("--agent", required=True)
-    ij.add_argument("--paths", action="append", default=[])
-    ij.add_argument("--title", default="")
+    ij.add_argument("--caminhos", dest="paths", action="append", default=[])
+    ij.add_argument("--titulo", dest="title", default="")
     ij.add_argument("--json", action="store_true")
-    sub.add_parser("archive", help="aplica decaimento e teto (idempotente)")
-    k = sub.add_parser("check", help="lições × arquivos alterados → checklist ≤5; executa checks")
+    sub.add_parser("arquivar", help="aplica decaimento e teto (idempotente)")
+    k = sub.add_parser("conferir", help="lições × arquivos alterados → checklist ≤5; executa checks")
     k.add_argument("--agent", required=True)
     k.add_argument("--files", action="append", default=[])
     k.add_argument("--no-run", action="store_true")
-    s = sub.add_parser("search")
+    s = sub.add_parser("buscar")
     s.add_argument("query")
     s.add_argument("-k", type=int, default=8)
-    s.add_argument("--paths", action="append", default=[])
+    s.add_argument("--caminhos", dest="paths", action="append", default=[])
     s.add_argument("--kind", action="append", default=[])
     s.add_argument("--agent", default=None)
     s.add_argument("--include-stale", action="store_true")
     s.add_argument("--json", action="store_true")
-    sub.add_parser("revalidate")
-    co = sub.add_parser("consolidate")
-    co.add_argument("--task", action="append", default=[])
+    sub.add_parser("revalidar")
+    co = sub.add_parser("consolidar")
+    co.add_argument("--tarefa", dest="task", action="append", default=[])
     co.add_argument("--agent", default=None)
-    sub.add_parser("stats")
-    nb = sub.add_parser("notebook", help="regenera o bloco do caderno (.claude/agent-memory/<agente>/MEMORY.md) ou, "
+    sub.add_parser("estatisticas")
+    nb = sub.add_parser("caderno", help="regenera o bloco do caderno (.claude/agent-memory/<agente>/MEMORY.md) ou, "
                                          "com --check, confere (desatualizado = aviso; adulterado/ausente = exit 1)")
     nb.add_argument("--agent", default=None, help="só este agente (padrão: todo agente do time com lição ou caderno)")
     nb.add_argument("--check", action="store_true", help="só confere; não grava")
     nb.add_argument("--json", action="store_true")
-    args = ap.parse_args(argv)
+    args = ap.parse_args(normalizar_argv(sys.argv[1:] if argv is None else argv))
     if not args.cmd:
         ap.print_help(sys.stderr)
         return 2
+    args.cmd = SUBCOMANDOS_EN.get(args.cmd, args.cmd)  # o corpo segue pelo nome canônico
     root = resolve_root(args.root)
     try:
         if args.cmd == "add":
@@ -2081,7 +2153,7 @@ def main(argv=None):
                 print(json.dumps({"ok": True, "id": l["id"], "created": created, "count": l["count"], "status": l["status"]}))
                 return 0
             if not args.text:
-                raise ValueError("--text (entrada semântica) ou --agent + --rule (lição)")
+                raise ValueError("--texto (entrada semântica) ou --agent + --rule (lição)")
             src = {kk: v for kk, v in (("task_id", args.task), ("fact_id", args.fact), ("commit", args.commit),
                                        ("founder", args.founder)) if v}
             ev = [{"file": f} for f in args.evidence_file]
@@ -2094,7 +2166,7 @@ def main(argv=None):
             if args.dry_run:
                 pv = correct_preview(root, args.agent, args.wrong, args.right, args.why, _csv(args.paths), args.check,
                                      args.fault, args.supersedes)
-                print("PRÉVIA do /correct (nada foi gravado):")
+                print("PRÉVIA do registrar-licao (nada foi gravado):")
                 print("  agente que executou: %s · fault: %s ⇒ lição de %s (source %s)"
                       % (args.agent, pv["fault"], pv["agent"], pv["source"]))
                 print("  errado: %s" % pv["wrong"])
@@ -2124,7 +2196,7 @@ def main(argv=None):
             print(json.dumps(out))
         elif args.cmd == "retract":
             if not (args.reason or "").strip():
-                sys.stderr.write("cs-mem retract: falta o motivo — use `cs-mem retract %s --reason \"<motivo>\"` "
+                sys.stderr.write("cs-memoria retirar: falta o motivo — use `cs-memoria retirar %s --motivo \"<motivo>\"` "
                                  "(o motivo fica registrado no evento)\n" % args.id)
                 return 1
             ag, l = retract(root, args.id, args.reason, args.agent)
@@ -2174,7 +2246,7 @@ def main(argv=None):
                 record_search(root, args.query, res, agent=rec_agent, kinds=args.kind, paths=_csv(args.paths),
                               inferred=inferred)
             except OSError as e:  # o rastro é auditoria: falhar não pode esconder o resultado da busca
-                sys.stderr.write("cs-mem: aviso: rastro da busca não gravado (%s): %s\n" % (search_trail_path(root), e))
+                sys.stderr.write("cs-memoria: aviso: rastro da busca não gravado (%s): %s\n" % (search_trail_path(root), e))
             if args.json:
                 print(json.dumps({"results": res, "ms": round((time.time() - t0) * 1000, 1)}, ensure_ascii=False, indent=1))
             else:
@@ -2225,7 +2297,7 @@ def main(argv=None):
             st["lessons"] = lesson_stats(root)
             print(json.dumps(st, indent=1, ensure_ascii=False))
     except ValueError as e:
-        sys.stderr.write("cs-mem: %s\n" % e)
+        sys.stderr.write("cs-memoria: %s\n" % e)
         return 1
     return 0
 

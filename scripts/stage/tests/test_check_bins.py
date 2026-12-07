@@ -32,6 +32,23 @@ class HarnessBinChecks(unittest.TestCase):
         for b in ("cs-state", "cs-session", "cs-route", "cs-mem"):
             self.assertTrue(os.path.isfile(engine.check_argv(b + " x", self.root)[1]), b)
 
+    def test_nomes_em_portugues_resolvem_para_o_mesmo_motor(self):
+        for novo, antigo in (("cs-estado", "cs-state"), ("cs-sessao", "cs-session"), ("cs-rota", "cs-route"),
+                             ("cs-memoria", "cs-mem")):
+            a, b = engine.check_argv(novo + " x", self.root), engine.check_argv(antigo + " x", self.root)
+            self.assertEqual(a, b, novo)
+            self.assertTrue(os.path.isfile(a[1]), novo)
+
+    def test_check_com_nome_novo_executa_e_reprova_como_o_antigo(self):
+        ok, code, detail, _ = engine.run_check(self.root, "cs-sessao save --check")
+        self.assertFalse(ok)
+        self.assertEqual(code, 1, detail)
+
+    def test_controle_bin_desconhecido_segue_indisponivel_fail_closed(self):
+        self.assertIsNone(engine.check_argv("cs-inexistente x", self.root))
+        ok, code, _, _ = engine.run_check(self.root, "cs-inexistente x")
+        self.assertEqual((ok, code), (False, 127))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -24,6 +24,7 @@ import math
 import os
 import re
 
+from cslib import zonas
 from team._shared_tmp.common import (find_doc, CsError, VEREDITO_ENUM, compress, expand, glob_match, read_json,
                                      slug, sp_path, write_json)
 from team._shared_tmp.factsio import Facts, fact_files
@@ -382,7 +383,7 @@ class Deriver(object):
         return False
 
     def _name_units(self, units):
-        names, used = {}, {"ops", "qa", "dba", "po", "architect", "reviewer", "security"}
+        names, used = {}, {"ops", "qa", "dba", "po", "architect", "reviewer", "revisor", "security"}
         ui_units = [u for u in sorted(units) if self._is_ui(units[u])]
         for u in sorted(units):
             parts = self.parts.get(u) or {u: 1}
@@ -449,7 +450,7 @@ class Deriver(object):
             elif u in self.core_units:
                 why = "núcleo de domínio (%s): bounded context com dono dev" % u
             add(n, "dev", terr.get(n, []), reads, why)
-        add("reviewer", "gate", [], ["**"], "gate de qualidade (sempre): julga tudo; qualquer FAIL vence")
+        add("revisor", "gate", [], ["**"], "gate de qualidade (sempre): julga tudo; qualquer FAIL vence")
         add("security", "gate", [], ["**"], "gate de segurança (sempre): julga só regras de segurança")
         add("qa", "dev", terr.get("qa", []), ["**"],
             "testes de topo (sempre; território vazio se não há diretório de testes de topo)" if not signal["qa"]
@@ -553,7 +554,7 @@ def derive(target, force=False):
     if os.path.isfile(find_doc(tpath)) and not force:
         old = read_json(tpath, "team.json5")
         if any((a or {}).get("card") for a in old.get("agents") or []):
-            raise CsError("team.json5 já tem cartões preenchidos; derive não sobrescreve",
+            raise CsError("%s já tem cartões preenchidos; derive não sobrescreve" % zonas.rotulo("team.json5"),
                           "use --force para recomeçar o roster (cartões serão perdidos)")
     run = {}
     rp = sp_path(target, "run.json5")

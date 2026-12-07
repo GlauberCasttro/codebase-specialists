@@ -11,15 +11,25 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import synth  # noqa: E402
 
 from cslib import json5io  # noqa: E402
+from cslib import paths  # noqa: E402
 from cslib.paths import STATE_DIR  # noqa: E402
 
 
 def facts_dir(root):
-    return os.path.join(root, STATE_DIR, "facts")
+    return os.path.join(root, STATE_DIR, "projeto", "fatos")
 
 
 def load(root, name):
-    return json5io.load(os.path.join(facts_dir(root), name + ".json5"))
+    return json5io.load(paths.fact_file(root, name))
+
+
+def facts_tree(root):
+    """bytes de TODAS as camadas (pasta de fatos + inventário e grafo em regeneracao/)."""
+    out = {}
+    for fn, p in paths.fact_layer_files(root):
+        with open(p, "rb") as fh:
+            out[fn] = fh.read()
+    return out
 
 
 def read_tree(d):
@@ -61,7 +71,7 @@ class ScanNoExec(unittest.TestCase):
         self.assertEqual(cats["tests/fixtures/fake_product/app.py"], "fixture")
         self.assertIn("fixture", inv["ignored"])
         for name in ("graph", "glossary", "stack", "conventions"):
-            with open(os.path.join(facts_dir(self.root), name + ".json5")) as fh:
+            with open(paths.fact_file(self.root, name)) as fh:
                 text = fh.read()
             self.assertNotIn("FixtureOnly", text, name)
             self.assertNotIn("leftpad", text, name)
@@ -166,9 +176,9 @@ class Determinism(unittest.TestCase):
         root = synth.make_repo()
         try:
             self.assertEqual(synth.cs(root, "scan", "--no-exec").returncode, 0)
-            a = read_tree(facts_dir(root))
+            a = facts_tree(root)
             self.assertEqual(synth.cs(root, "scan", "--no-exec").returncode, 0)
-            b = read_tree(facts_dir(root))
+            b = facts_tree(root)
             self.assertEqual(sorted(a), sorted(b))
             for k in a:
                 self.assertEqual(a[k], b[k], k)

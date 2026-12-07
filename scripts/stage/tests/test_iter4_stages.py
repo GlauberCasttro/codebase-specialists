@@ -1,5 +1,5 @@
 """Iteração 4 — stages.json5 coerente com a CLI (rodada 3: validate.3 mandava `--out <dir fora do alvo>` enquanto o
-SKILL mandava `.swarm/tmp/exam`; nenhum texto dizia a regra de GO nem a saída `--allow-non-specialist` do
+SKILL mandava `.swarm/trabalho/temporario/exam`; nenhum texto dizia a regra de GO nem a saída `--allow-non-specialist` do
 --fast) e o pacote de `stage load validate` continua ≤ handoff_max_tokens com os textos novos."""
 import os
 import sys
@@ -18,7 +18,7 @@ class StagesText(unittest.TestCase):
 
     def test_exam_pack_inside_specialists_tmp_with_history(self):
         do = self.subs["validate.3"]["do"]
-        self.assertIn(".swarm/tmp/exam/<agente>", do)
+        self.assertIn(".swarm/trabalho/temporario/exam/<agente>", do)
         self.assertNotIn("fora do alvo>", do)
         self.assertIn("git -C <out>/repo log", do)
 
@@ -41,7 +41,7 @@ class StagesText(unittest.TestCase):
         root = tempfile.mkdtemp(prefix="cs-it4-")
         try:
             from cslib import json5io
-            os.makedirs(os.path.join(root, ".swarm", "stages"))
+            os.makedirs(os.path.join(root, ".swarm", "regeneracao", "etapas"))
             json5io.dump({"produced": ["x"], "numbers": {"agents": 11}, "pending": []},
                          engine.handoff_path(root, "round-table-deep-specialize"), "teste", target=root)
             pkg, text = engine.load_package(root, self.cfg, run, "validate")

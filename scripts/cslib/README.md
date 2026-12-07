@@ -20,7 +20,9 @@ em `.json5`.
 
 ## `cslib.paths` — raiz, `.swarm/`, classificação, globs
 - `resolve_target(arg=None)` → realpath; ordem `arg` > `$CLAUDE_PROJECT_DIR` > cwd (nunca o dir do script).
-- `specialists_dir(t)`, `facts_dir(t)`, `state_dir(t)`, `evidence_dir(t)`.
+- `specialists_dir(t)`, `facts_dir(t)`, `state_dir(t)`, `evidence_dir(t)`, `swarm_path(t, *partes)`, `fact_file(t, camada)`,
+  `fact_layer_files(t)` — resolvem pelo mapa de zonas (`cslib.zonas`, leitor fino da seção `pastas` de
+  `harness/engine/nomes.json5`): fatos em `projeto/fatos/`, inventário e grafo em `regeneracao/`.
 - `ensure_inside_specialists(target, path)` → guard de escrita (realpath do pai, recusa symlink); `CsError` se fora.
 - `is_within(root, path)`, `rel_to_target(target, path)` (realpath; erro se escapar).
 - `classify(rel, head=None)` → `product|fixture|vendor|generated|reserved|example` (prioridade:
@@ -49,7 +51,7 @@ em `.json5`.
   sha256 do JSON canônico da evidência).
 - Itens de evidência: `ev_file(rel, line=None)`, `ev_cmd(cmd, exit, out_bytes, blob=None)` (guarda
   `out_sha256` dos BYTES), `ev_commit(sha, files=None)`.
-- `store_blob(target, bytes)` → copia para `.swarm/evidence/<sha256>.txt` e devolve o path relativo.
+- `store_blob(target, bytes)` → copia para `.swarm/regeneracao/evidencias/<sha256>.txt` e devolve o path relativo.
 - `validate_fact(f)` → lista de erros (vazia = ok); `sha256_bytes`, `sha256_file`, `slug(text, maxlen=80)`.
 - Enums: `CONFIDENCE = (high, medium, low)`, `ORIGINS = (mechanical, llm_interpretation)`;
   `llm_interpretation` exige `supports`.
@@ -77,6 +79,6 @@ em `.json5`.
 - `strip_accents(text)`, `canonical_term(ident)` (`"OrderItem"` → `"order item"`), `STOPWORDS`.
 
 ## `cslib.log` — ledger
-- `ledger(target, event, actor="cs.py", **fields)` → linha em `.swarm/state/ledger.jsonl`
+- `ledger(target, event, actor="cs.py", **fields)` → linha em `.swarm/regeneracao/ledger.jsonl`
   (`ts` UTC ISO). `read_ledger(target)`. Log do cs.py, NÃO encadeado — o ledger encadeado dos guards é
-  `.swarm/state/harness-ledger.jsonl` (motor do harness). O ledger não entra em comparações de determinismo.
+  `.swarm/trabalho/estado/harness-ledger.jsonl` (motor do harness). O ledger não entra em comparações de determinismo.

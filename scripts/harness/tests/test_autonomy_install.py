@@ -59,7 +59,7 @@ class TestAutonomy(unittest.TestCase):
         code, out, _ = hook(self.root, "stop", {"hook_event_name": "Stop"})
         d = json.loads(out)
         self.assertEqual(d["decision"], "block")
-        self.assertIn("continue: cs-state next", d["reason"])
+        self.assertIn("continue: cs-estado proximo", d["reason"])
         # anti-loop: sem progresso por N bloqueios → escala e deixa parar
         for _ in range(4):
             code, out, _ = hook(self.root, "stop", {"hook_event_name": "Stop"})
@@ -138,7 +138,7 @@ class TestInstall(unittest.TestCase):
     def setUp(self):
         self.root = fixture.make_repo(with_state=False)
         with open(os.path.join(self.root, "Makefile"), "w") as f:
-            f.write("build:\n\techo build-original\n\nnext:\n\techo mine\n")
+            f.write("build:\n\techo build-original\n\nproximo-passo:\n\techo mine\n")
         os.makedirs(os.path.join(self.root, ".claude"), exist_ok=True)
         with open(os.path.join(self.root, ".claude", "settings.json"), "w") as f:
             json.dump({"permissions": {"allow": ["Bash(ls)"]}, "hooks": {"PreToolUse": [
@@ -149,28 +149,28 @@ class TestInstall(unittest.TestCase):
 
     def test_install_merge_makefile_selftest(self):
         import install
-        res = install.install(self.root, platforms=["cursor"], allow_outside=True)
+        res = install.install(self.root, platforms=["cursor"], makefile=True, allow_outside=True)
         s = json.load(open(os.path.join(self.root, ".claude", "settings.json")))
         self.assertEqual(s["permissions"]["allow"], ["Bash(ls)"])
         cmds_ = [h["command"] for g in s["hooks"]["PreToolUse"] for h in g["hooks"]]
         self.assertIn("mine.sh", cmds_)
         self.assertTrue(any("pre-agent" in c for c in cmds_))
         self.assertEqual(s["env"]["CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"], "1")
-        bak_dir = os.path.join(self.root, ".swarm", "backups", "settings")
+        bak_dir = os.path.join(self.root, ".swarm", "trabalho", "copias", "settings")
         self.assertTrue(any(n.startswith("settings.json.bak-") for n in os.listdir(bak_dir)))
         self.assertFalse(any(n.startswith("settings.json.bak-") for n in os.listdir(os.path.join(self.root, ".claude"))))
-        res2 = install.install(self.root, platforms=["cursor"], allow_outside=True)
+        res2 = install.install(self.root, platforms=["cursor"], makefile=True, allow_outside=True)
         self.assertEqual(res2["changes"], [])
         s2 = json.load(open(os.path.join(self.root, ".claude", "settings.json")))
         self.assertEqual(s, s2)
         out = subprocess.run(["make", "build"], cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout.decode()
         self.assertIn("build-original", out)
-        out = subprocess.run(["make", "next"], cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout.decode()
+        out = subprocess.run(["make", "proximo-passo"], cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout.decode()
         self.assertIn("mine", out)
-        p = subprocess.run(["make", "cs-next"], cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        p = subprocess.run(["make", "cs-proximo-passo"], cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("sessão", p.stdout.decode())
-        self.assertTrue(os.path.isfile(os.path.join(self.root, ".swarm/harness/adapters/cursor.md")))
+        self.assertTrue(os.path.isfile(os.path.join(self.root, ".swarm/motor/harness/adaptadores/cursor.md")))
         import selftest
         r = selftest.run(self.root)
         self.assertTrue(r["ok"], [x for x in r["results"] if not x["ok"]])
@@ -178,10 +178,10 @@ class TestInstall(unittest.TestCase):
     def test_no_makefile_creates_minimal(self):
         os.remove(os.path.join(self.root, "Makefile"))
         import install
-        install.install(self.root, settings=False, allow_outside=True)
-        p = subprocess.run(["make", "help"], cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        install.install(self.root, settings=False, makefile=True, allow_outside=True)
+        p = subprocess.run(["make", "ajuda"], cwd=self.root, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn("make next", p.stdout.decode())
+        self.assertIn("make proximo-passo", p.stdout.decode())
 
 
 if __name__ == "__main__":

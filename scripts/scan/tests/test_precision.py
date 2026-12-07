@@ -13,12 +13,12 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import synth  # noqa: E402
 
-from cslib import json5io  # noqa: E402
+from cslib import json5io, paths  # noqa: E402
 from cslib.paths import STATE_DIR  # noqa: E402
 
 
 def load(root, name):
-    return json5io.load(os.path.join(root, STATE_DIR, "facts", name + ".json5"))
+    return json5io.load(paths.fact_file(root, name))
 
 
 def build(files):

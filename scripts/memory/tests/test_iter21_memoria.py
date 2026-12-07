@@ -20,12 +20,12 @@ import j5  # noqa: E402
 MEM = os.path.join(os.path.dirname(HERE), "mem.py")
 AG = "dev-billing"
 OTHER = "dev-users"
-START = "<!-- cs-mem:inicio (gerado pelo cs-mem; não edite este bloco) -->"
-END = "<!-- cs-mem:fim -->"
+START = "<!-- cs-memoria:inicio (gerado pelo cs-memoria; não edite este bloco) -->"
+END = "<!-- cs-memoria:fim -->"
 
 
 def enable_claude(root):
-    with open(os.path.join(root, ".swarm", "run.json5"), "w") as f:
+    with open(os.path.join(root, ".swarm", "projeto", "execucao.json5"), "w") as f:
         f.write(j5.dumps({"platforms": ["claude-code"]}))
 
 
@@ -46,8 +46,8 @@ def readb(p):
 def block(root, agent=AG):
     txt = read(nb_path(root, agent))
     lines = txt.split("\n")
-    s = next(i for i, l in enumerate(lines) if l.startswith("<!-- cs-mem:inicio"))
-    e = next(i for i, l in enumerate(lines) if l.startswith("<!-- cs-mem:fim"))
+    s = next(i for i, l in enumerate(lines) if l.startswith("<!-- cs-memoria:inicio"))
+    e = next(i for i, l in enumerate(lines) if l.startswith("<!-- cs-memoria:fim"))
     return s, e, "\n".join(lines[s:e + 1]), "\n".join(lines[e + 1:])
 
 
@@ -79,13 +79,13 @@ class TestCaderno(Base):
         self.assertLessEqual(s, 2)
         self.assertIn(END, blk)
         i1, i2, i3 = (blk.find("## Correções recebidas"), blk.find("## Armadilhas do território"),
-                      blk.find("## Quando pesquisar no cs-mem"))
+                      blk.find("## Quando pesquisar no cs-memoria"))
         self.assertTrue(0 < i1 < i2 < i3, blk)
         self.assertIn("marcador-c1", blk[i1:i2])
         self.assertIn(l["id"], blk[i1:i2], "correção com id")
         self.assertIn("arredondar centavos antes de somar quebra totais", blk[i2:i3], "armadilha do cartão")
         q = blk[i3:]
-        self.assertIn("cs-mem search", q)
+        self.assertIn("cs-memoria buscar", q)
         self.assertIn("src/billing/**", q)
         self.assertIn("invoice total", q, "termo do glossário do território")
         self.assertIn('consultei: "', q)
@@ -169,14 +169,14 @@ class TestCaderno(Base):
         self.assertIn("marcador-c12", blk)
 
     def test_sem_claude_code_nao_cria_caderno(self):
-        os.remove(os.path.join(self.root, ".swarm", "run.json5"))
-        with open(os.path.join(self.root, ".swarm", "run.json5"), "w") as f:
+        os.remove(os.path.join(self.root, ".swarm", "projeto", "execucao.json5"))
+        with open(os.path.join(self.root, ".swarm", "projeto", "execucao.json5"), "w") as f:
             f.write(j5.dumps({"platforms": ["cursor", "copilot", "codex"]}))
         correct(self.root, "somar centavos inteiros marcador-c13")
         self.assertFalse(os.path.exists(os.path.join(self.root, ".claude", "agent-memory")))
 
     def test_cartao_sem_memory_project_nao_cria_e_com_cria(self):
-        os.remove(os.path.join(self.root, ".swarm", "run.json5"))
+        os.remove(os.path.join(self.root, ".swarm", "projeto", "execucao.json5"))
         os.makedirs(os.path.join(self.root, ".claude", "agents"))
         with open(os.path.join(self.root, ".claude", "agents", OTHER + ".md"), "w") as f:
             f.write("---\nname: dev-users\nmodel: inherit\n---\n# x\n")
@@ -234,7 +234,7 @@ class TestCheck(Base):
         correct(self.root, "somar centavos inteiros marcador-k4")
         rt = os.path.join(self.root, ".swarm", ".engine")
         os.makedirs(rt)
-        with open(os.path.join(self.root, ".swarm", "events.jsonl"), "w") as f:
+        with open(os.path.join(self.root, ".swarm", "trabalho", "eventos.jsonl"), "w") as f:
             f.write("")
         with open(os.path.join(rt, "projection.json"), "w") as f:
             json.dump({"tarefas": [{"id": "T-9", "agente": AG, "caminhos_permitidos": ["src/billing/x.py"],
@@ -259,7 +259,7 @@ class TestCheck(Base):
 # ------------------------------------------------------------------------------------------- D-0-07 rastro
 class TestRastro(Base):
     def trail(self):
-        p = os.path.join(self.root, ".swarm", "state", "memory", "search.jsonl")
+        p = os.path.join(self.root, ".swarm", "trabalho", "memoria", "search.jsonl")
         return p, [json.loads(l) for l in read(p).splitlines()] if os.path.isfile(p) else []
 
     def test_search_registra_json_texto_zero_hits_append_only(self):
@@ -323,7 +323,7 @@ class TestSupersede(Base):
         return json.loads(out.strip().splitlines()[-1])["id"]
 
     def events(self):
-        p = os.path.join(self.root, ".swarm", "state", "memory", "lesson-events.jsonl")
+        p = os.path.join(self.root, ".swarm", "trabalho", "memoria", "lesson-events.jsonl")
         return [json.loads(l) for l in read(p).splitlines()] if os.path.isfile(p) else []
 
     def assert_not_injected(self, oid, mark):
@@ -357,7 +357,7 @@ class TestSupersede(Base):
         oid = self.corr(self.OLD)
         code, out, err = cli(self.root, "retract", oid)
         self.assertNotEqual(code, 0)
-        self.assertIn("--reason", out + err)
+        self.assertIn("--motivo", out + err)
         self.assertIn("motivo", out + err)
         self.assertEqual({l["id"]: l["status"] for l in mem.load_lessons(self.root, AG)}[oid], "active")
         code, out, err = cli(self.root, "retract", oid, "--reason", "regra errada motivo-s3")

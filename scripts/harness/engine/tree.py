@@ -1,10 +1,10 @@
 """tree — estado do harness como ÁRVORE DE PASTAS: épico → sprint → feature → (story) → task.
 
 Layout (relativo a <STATE_DIR>/): backlog/ (esperando) · state/ (executando) · archive/ (fechado, mesma árvore) ·
-events.jsonl (cadeia append-only na RAIZ) · INDEX.md (gerado) · state/sessoes/ (carimbos de cs-session).
+events.jsonl (cadeia append-only na RAIZ) · INDEX.md (gerado) · state/sessoes/ (carimbos de cs-sessao).
 O motor continua o ÚNICO escritor: todo item nasce/move/fecha por evento encadeado (ops tput/tdel/tmeta aplicadas à
 projeção <STATE_DIR>/.engine/projection.json, que é o antigo board) e as pastas são MATERIALIZADAS a partir da
-projeção depois do commit. Edição à mão, órfão e fechado fora de archive/ são acusados por `cs-state validate`.
+projeção depois do commit. Edição à mão, órfão e fechado fora de archive/ são acusados por `cs-estado validar`.
 M2 (dispatch/submit/verify/review/accept/escalate) roda sobre a task M2 criada no `start` com o id da árvore.
 """
 import copy
@@ -18,6 +18,7 @@ import unicodedata
 
 import hcore
 import j5
+import nomes
 import engine
 from hcore import Refused, StateError
 
@@ -34,9 +35,15 @@ SESSOES = "state/sessoes"
 
 
 # ================================================================ util
-def sd_rel(path):
-    """caminho relativo ao alvo (o que `criado ... em <path>` imprime)."""
-    return "%s/%s" % (hcore.STATE_DIR, path)
+def sd_rel(path, root=None):
+    """caminho relativo ao alvo (o que `criado ... em <path>` imprime): FÍSICO no layout do alvo quando `root` é dado
+    (o dado guarda o caminho lógico — `state/...` —, o disco e as mensagens usam a zona do alvo)."""
+    return "%s/%s" % (hcore.STATE_DIR, hcore.zrel(root, path) if root else path)
+
+
+def _flag_pt(flag):
+    """Nome em português da flag canônica (as mensagens citam só o nome novo)."""
+    return nomes.flag_pt(flag) or flag
 
 
 def zone_of(path):
@@ -75,15 +82,15 @@ def is_item_file(relpath):
 
 
 def disk_items(root):
-    """{relpath (rel a <STATE_DIR>): abspath} dos arquivos de item nas três zonas."""
+    """{relpath LÓGICO (rel a <STATE_DIR>, zona primeiro): abspath} dos arquivos de item nas três zonas."""
     out = {}
-    base = tree_root(root)
     for z in ZONES:
-        for dp, dns, fs in os.walk(os.path.join(base, z)):
+        zb = hcore.zpath(root, z)
+        for dp, dns, fs in os.walk(zb):
             dns.sort()
             for f in sorted(fs):
                 p = os.path.join(dp, f)
-                r = os.path.relpath(p, base).replace(os.sep, "/")
+                r = z + "/" + os.path.relpath(p, zb).replace(os.sep, "/")
                 if is_item_file(r):
                     out[r] = p
     return out
@@ -140,7 +147,7 @@ class T(object):
     def need(self, ident, kinds=None, what=None):
         it = self.get(ident)
         if it is None:
-            raise Refused("%s %s inexistente (cs-state find %s)" % (what or "item", ident, ident))
+            raise Refused("%s %s inexistente (cs-estado buscar %s)" % (what or "item", ident, ident))
         if kinds and it["kind"] not in kinds:
             raise Refused("%s é %s; esperado %s" % (ident, it["kind"], "|".join(kinds)))
         return it
@@ -246,7 +253,7 @@ def new_item(kind, ident, title, path, actor, **kw):
 
 
 # ================================================================ plano (saída de --dry-run e de `new`)
-def make_plan(before, after, events):
+def make_plan(before, after, events, root=None):
     ids, criar, mover = [], [], []
     seen = set()
     for ev in events:
@@ -260,15 +267,15 @@ def make_plan(before, after, events):
                 continue
             if iid in before:
                 if before[iid]["path"] != it["path"]:
-                    mover.append({"id": iid, "de": sd_rel(before[iid]["path"]), "para": sd_rel(it["path"])})
+                    mover.append({"id": iid, "de": sd_rel(before[iid]["path"], root), "para": sd_rel(it["path"], root)})
                 continue
             old = [a for a in it.get("aliases") or [] if a in before and a not in after]
             if old:
-                mover.append({"id": iid, "de": sd_rel(before[old[-1]]["path"]), "para": sd_rel(it["path"]),
+                mover.append({"id": iid, "de": sd_rel(before[old[-1]]["path"], root), "para": sd_rel(it["path"], root),
                               "id_anterior": old[-1]})
                 continue
             ids.append(iid)
-            criar.append(sd_rel(it["path"]))
+            criar.append(sd_rel(it["path"], root))
     return {"ids": ids, "criar": criar, "mover": mover,
             "eventos": ["%s %s" % (ev.type, ev.entity or "") for ev in events]}
 
@@ -279,6 +286,7 @@ def path_ident(text):
     t = (text or "").strip().replace("\\", "/")
     if t.startswith(hcore.STATE_DIR + "/"):
         t = t[len(hcore.STATE_DIR) + 1:]
+    t = hcore.zlogic(t)  # `trabalho/estado/x` (layout novo) cita o mesmo item que `state/x` (o dado guarda o lógico)
     if "/" not in t or not (t.endswith(".json") or t.endswith(".json5")):
         return ""
     return hcore.json_twin(t)
@@ -286,9 +294,9 @@ def path_ident(text):
 
 def need_tree(root):
     if not hcore.tree_mode(root):
-        if os.path.isfile(os.path.join(root, hcore.STATE_DIR, "state", "board.json5")):
-            raise StateError("estado em board plano (legado): rode cs-state migrate state-tree")
-        raise StateError("estado em árvore ausente: rode cs-state init")
+        if os.path.isfile(os.path.join(hcore.zpath(root, "state"), "board.json5")):
+            raise StateError("estado em board plano (legado): rode cs-estado migrar state-tree")
+        raise StateError("estado em árvore ausente: rode cs-estado inicializar")
 
 
 def run_build(root, actor, build, dry_run=False):
@@ -311,19 +319,19 @@ def run_build(root, actor, build, dry_run=False):
         for ev in evs:
             hcore.apply_ops(trial, ev.ops)
         after = trial.get("tree") or {}
-        plan = make_plan(holder["before"], after, evs)
+        plan = make_plan(holder["before"], after, evs, root)
         # o item que seria gravado (forma do arquivo, sem `_generated_by` nem `status`); nada é escrito
         plan["itens"] = [hcore.order_item(hcore.item_to_en(after[i])) for i in plan["ids"] if i in after]
         return plan, holder.get("tv")
     ctx, written = engine.commit(root, actor, wrapped)
-    return make_plan(holder["before"], ctx.board.get("tree") or {}, holder.get("evs") or []), holder.get("tv")
+    return make_plan(holder["before"], ctx.board.get("tree") or {}, holder.get("evs") or [], root), holder.get("tv")
 
 
 # ================================================================ init
 def init(root):
     """Cria o estado em árvore. False se já existe (idempotente)."""
     sp = tree_root(root)
-    legacy = os.path.join(sp, "state", "board.json5")
+    legacy = os.path.join(hcore.zpath(root, "state"), "board.json5")
     if hcore.tree_mode(root):
         return False
     if os.path.isfile(legacy):
@@ -338,7 +346,7 @@ def init(root):
     p = hcore.tree_paths(root)
     os.makedirs(p["state_dir"], exist_ok=True)
     for z in ZONES:
-        os.makedirs(os.path.join(sp, z), exist_ok=True)
+        os.makedirs(hcore.zpath(root, z), exist_ok=True)
     with hcore.file_lock(p["lock"]):
         board = hcore.new_board()
         board["tree"], board["tree_meta"] = {}, {}
@@ -359,7 +367,7 @@ def materialize(root, before, board, before_status=None):
     removed_dirs = set()
     for iid, it in before.items():
         if iid not in after or after[iid]["path"] != it["path"]:
-            p = os.path.join(base, it["path"])
+            p = hcore.zpath(root, it["path"])
             for q in (p, p + "5"):  # `.json5` = arquivo do formato anterior ainda não regravado
                 if os.path.isfile(q):
                     os.remove(q)
@@ -368,23 +376,23 @@ def materialize(root, before, board, before_status=None):
                  and (before_status is None or before_status.get(iid) == codes.get(iid))]
     # alvo não migrado (D-37): se UM item intocado não tem `status`, regrava todos — o motor nunca deixa o alvo
     # pela metade. Indício barato: lê só o primeiro arquivo intocado; a varredura completa só no alvo não migrado.
-    complete = bool(unchanged) and _lacks_status(os.path.join(base, after[unchanged[0]]["path"]))
+    complete = bool(unchanged) and _lacks_status(hcore.zpath(root, after[unchanged[0]]["path"]))
     for iid, it in after.items():
         if iid in before and before[iid] == it and (before_status is None or before_status.get(iid) == codes.get(iid)):
-            p = os.path.join(base, it["path"])
+            p = hcore.zpath(root, it["path"])
             if not (complete and os.path.isfile(p) and _lacks_status(p, codes.get(iid))):
                 continue  # nem o item nem o status derivado (M2 muda o board, não o item) mudaram
-        p = os.path.join(base, it["path"])
+        p = hcore.zpath(root, it["path"])
         os.makedirs(os.path.dirname(p), exist_ok=True)
         hcore.write_item_json(p, it, HEADER, codes.get(iid))
-    stops = {os.path.join(base, z) for z in ZONES}
+    stops = {hcore.zpath(root, z) for z in ZONES}
     for d in sorted(removed_dirs, key=len, reverse=True):
         cur = d
         while cur not in stops and cur.startswith(base + os.sep) and os.path.isdir(cur) and not os.listdir(cur):
             os.rmdir(cur)
             cur = os.path.dirname(cur)
     for z in ZONES:
-        os.makedirs(os.path.join(base, z), exist_ok=True)
+        os.makedirs(hcore.zpath(root, z), exist_ok=True)
     write_index(root, board)
 
 
@@ -405,13 +413,13 @@ def write_index(root, board):
     for z, title in (("state", "Em execução (state/)"), ("backlog", "Backlog (backlog/)")):
         L.append("## " + title)
         rows = sorted([it for it in items.values() if zone_of(it["path"]) == z], key=lambda x: x["path"])
-        L += ["- %s %s — %s — %s" % (it["id"], it["kind"], it.get("title") or it.get("goal") or "", sd_rel(it["path"]))
+        L += ["- %s %s — %s — %s" % (it["id"], it["kind"], it.get("title") or it.get("goal") or "", sd_rel(it["path"], root))
               for it in rows] or ["- nenhum"]
         L.append("")
     L.append("## Fechados recentes (archive/)")
     closed = sorted([it for it in items.values() if zone_of(it["path"]) == "archive"],
                     key=lambda x: (x.get("closed") or {}).get("at") or "", reverse=True)[:15]
-    L += ["- %s %s — %s — %s" % (it["id"], it["kind"], it.get("title") or it.get("goal") or "", sd_rel(it["path"]))
+    L += ["- %s %s — %s — %s" % (it["id"], it["kind"], it.get("title") or it.get("goal") or "", sd_rel(it["path"], root))
           for it in closed] or ["- nenhum"]
     hcore.atomic_write_bytes(hcore.tree_paths(root)["index"], ("\n".join(L) + "\n").encode("utf-8"))
 
@@ -420,7 +428,7 @@ def write_index(root, board):
 def _parent_folder(tv, pid, kinds):
     p = tv.need(pid, kinds)
     if zone_of(p["path"]) == "archive":
-        raise Refused("%s está fechado (archive/): reabra antes (cs-state reopen %s --reason ...)" % (p["id"], p["id"]))
+        raise Refused("%s está fechado (archive/): reabra antes (cs-estado reabrir %s --motivo ...)" % (p["id"], p["id"]))
     return p
 
 
@@ -444,8 +452,8 @@ def _one_open_sprint(tv, epico_id, skip=None):
     abertas = _open_sprints_of(tv, epico_id, skip)
     if abertas:
         a = abertas[0]
-        raise Refused("o épico %s já tem a sprint aberta %s (UMA sprint aberta por épico): feche (cs-state close %s "
-                      "--summary ...) ou descarte (cs-state drop %s --reason ...) antes" % (epico_id, a["id"], a["id"], a["id"]))
+        raise Refused("o épico %s já tem a sprint aberta %s (UMA sprint aberta por épico): feche (cs-estado fechar %s "
+                      "--resumo ...) ou descarte (cs-estado descartar %s --motivo ...) antes" % (epico_id, a["id"], a["id"], a["id"]))
 
 
 def new_sprint(tv, goal, epic=None):
@@ -483,7 +491,7 @@ def _criterios(items):
         if len(parts) == 1:
             parts = ["AC-%d" % (i + 1), parts[0], ""]
         if len(parts) != 3 or not parts[1]:
-            raise Refused("--criterion deve ser 'AC-n|Dado … Quando … Então …|<test-id>'")
+            raise Refused("--criterio deve ser 'AC-n|Dado … Quando … Então …|<test-id>'")
         out.append({"id": parts[0], "gherkin": parts[1], "test": parts[2] or None})
     return out
 
@@ -492,12 +500,12 @@ def task_fields(spec):
     """Campos tipados da task (spec: dict do CLI)."""
     tipo = (spec.get("type") or "US").upper()
     if tipo not in TIPOS:
-        raise Refused("--type deve ser %s" % "|".join(TIPOS))
+        raise Refused("--tipo deve ser %s" % "|".join(TIPOS))
     f = {"type": tipo, "agent": spec.get("agent"), "allowed_paths": [hcore.norm_rel(p) for p in spec.get("allowed_paths") or []],
          "verify_cmd": (spec.get("verify_cmd") or "").strip() or None}
     if tipo == "CHORE":
         if any(spec.get(k) for k in ("as_a", "i_want", "so_that")):
-            raise Refused("CHORE é manutenção técnica sem valor de usuário: sem --as-a/--i-want/--so-that (use --reason)")
+            raise Refused("CHORE é manutenção técnica sem valor de usuário: sem --como/--quero/--para (use --motivo)")
         f["reason"] = (spec.get("reason") or "").strip() or None
     else:
         for k in ("as_a", "i_want", "so_that"):
@@ -543,8 +551,8 @@ def _parent_args(spec):
     if spec.get("backlog"):
         got.append(("backlog", True))
     if len(got) != 1:
-        raise Refused("task tem exatamente UM pai: --feature F | --sprint S | --story US-nnn | --standalone | --backlog "
-                      "(veio: %s)" % (", ".join("--" + {"avulsa": "standalone"}.get(k, k) for k, _ in got) or "nenhum"))
+        raise Refused("task tem exatamente UM pai: --feature F | --sprint S | --historia US-nnn | --avulsa | --backlog "
+                      "(veio: %s)" % (", ".join(_flag_pt("--" + {"avulsa": "standalone"}.get(k, k)) for k, _ in got) or "nenhum"))
     return got[0]
 
 
@@ -565,19 +573,19 @@ def new_task(tv, spec):
     pk, pv = _parent_args(spec)
     title = spec.get("title") or ""
     if not title.strip():
-        raise Refused("--title obrigatório")
+        raise Refused("--titulo obrigatório")
     it = add_task_item(tv, spec, title, pk, pv if pk not in ("avulsa", "backlog") else None)
     P = task_dor(tv, it, run=False, territorio=False)  # DoR ESTÁTICO na criação; a parte dinâmica fica no start
     if P:
         raise Refused(["task não criada — DoR estático incompleto:"] + P,
-                      hint="complete os campos no cs-state new task (nada foi criado)")
+                      hint="complete os campos no cs-estado criar tarefa (nada foi criado)")
     return [tv.event("new", it["id"], {"kind": "task", "tipo": it["type"]})]
 
 
 def territory_paths(tv, agent):
     terr = tv.ctx.territory(agent)
     if not terr:
-        raise Refused("agente %s sem território em team.json5 (passe --allowed-path)" % agent)
+        raise Refused("agente %s sem território em team.json5 (passe --caminho-permitido)" % agent)
     return terr
 
 
@@ -599,7 +607,7 @@ def new_story(tv, spec):
         P = dor_us(task_fields(dict(spec, type=tipo, agent=agents[0])))
         if P:
             raise Refused(["story não criada — DoR da história incompleto:"] + P,
-                          hint="complete os campos no cs-state new story (nada foi criado)")
+                          hint="complete os campos no cs-estado criar historia (nada foi criado)")
     if len(agents) == 1:
         s = dict(spec)
         s["agent"] = agents[0]
@@ -627,8 +635,8 @@ def dor_us(it):
     """Parte US do DoR (critério de aceite + história); usada pelo task_dor e pelo `new story`."""
     P = []
     if not it.get("acceptance_criteria"):
-        P.append("US sem critério de aceite: --criterion 'AC-n|Dado … Quando … Então …|<test-id>'")
-    for k, flag in (("as_a", "--as-a"), ("i_want", "--i-want"), ("so_that", "--so-that")):
+        P.append("US sem critério de aceite: --criterio 'AC-n|Dado … Quando … Então …|<test-id>'")
+    for k, flag in (("as_a", "--como"), ("i_want", "--quero"), ("so_that", "--para")):
         if not it.get(k):
             P.append("US sem %s (história: como/quero/para)" % flag)
     return P
@@ -646,11 +654,11 @@ def task_dor(tv, it, run=True, territorio=True):
     elif tipo == "BUG":
         r = it.get("failing_test")
         if not r:
-            P.append("BUG sem --failing-test <test-id> (reproducao): o teste de reprodução precisa FALHAR hoje")
+            P.append("BUG sem --reproducao <test-id> (reproducao): o teste de reprodução precisa FALHAR hoje")
         elif run:
             res = run_test(tv.root, tv.ctx.cfg, r)
             if res.get("unresolved"):
-                P.append("--failing-test %s: %s" % (r, res["unresolved"]))
+                P.append("--reproducao %s: %s" % (r, res["unresolved"]))
             elif engine.not_executed_problem(res["resolved_cmd"], res):
                 P.append("o teste de reprodução %s não executou: %s" % (r, engine.not_executed_problem(res["resolved_cmd"], res)))
             elif res["exit_code"] == 0:
@@ -658,35 +666,35 @@ def task_dor(tv, it, run=True, territorio=True):
     elif tipo == "FIX":
         fx = it.get("fixes")
         if not fx:
-            P.append("FIX sem --fixes <id do BUG> (o que esta correção conserta)")
+            P.append("FIX sem --corrige <id do BUG> (o que esta correção conserta)")
         elif it.get("mandato") and str(fx) == "%s:regressao" % it["mandato"]:
             pass  # M5: nó FIX de replano de regressão — o motor preenche `fixes` com a regressão do mandato (decisão 17)
         else:
             bug = tv.get(fx)
             if bug is None or bug.get("kind") != "task" or bug.get("type") != "BUG":
-                P.append("fixes %s não é um BUG da árvore (cs-state find %s)" % (fx, fx))
+                P.append("fixes %s não é um BUG da árvore (cs-estado buscar %s)" % (fx, fx))
         pt = it.get("proving_test")
         if not pt:
-            P.append("FIX sem --proving-test <test-id> (o teste que prova a correção)")
+            P.append("FIX sem --teste <test-id> (o teste que prova a correção)")
         elif run:
             res = run_test(tv.root, tv.ctx.cfg, pt)
             if res.get("unresolved"):
-                P.append("--proving-test %s: %s" % (pt, res["unresolved"]))
+                P.append("--teste %s: %s" % (pt, res["unresolved"]))
             elif engine.not_executed_problem(res["resolved_cmd"], res):
                 P.append("o teste que prova o FIX %s não executou: %s" % (pt, engine.not_executed_problem(res["resolved_cmd"], res)))
     elif tipo == "CHORE":
         if not it.get("reason"):
-            P.append("CHORE sem motivo: --reason '<por que a manutenção técnica é necessária>'")
+            P.append("CHORE sem motivo: --motivo '<por que a manutenção técnica é necessária>'")
         if not it.get("verify_cmd"):
-            P.append("CHORE sem verify-cmd: --verify-cmd '<prova executável da manutenção>'")
+            P.append("CHORE sem verify-cmd: --verificacao '<prova executável da manutenção>'")
     if tipo != "CHORE" and not it.get("verify_cmd"):
-        P.append("task sem --verify-cmd (prova executável)")
+        P.append("task sem --verificacao (prova executável)")
     if not it.get("allowed_paths"):
-        P.append("task sem --allowed-path (território da escrita)")
+        P.append("task sem --caminho-permitido (território da escrita)")
     for p in it.get("allowed_paths") or []:
         if hcore.is_reserved(p):
             P.append("allowed_path %s está em área reservada do harness (.claude/, .swarm/, .git/, ...): o subagente "
-                     "não escreve ali — use um caminho do produto (cs-state amend %s --field allowed_paths ...)"
+                     "não escreve ali — use um caminho do produto (cs-estado emendar %s --campo allowed_paths ...)"
                      % (p, it["id"]))
     terr = tv.ctx.territory(it["agent"]) if territorio and it.get("agent") and tv.ctx.team else []
     for p in it.get("allowed_paths") or []:
@@ -725,7 +733,7 @@ AMEND_MIRROR = {"acceptance_criteria": "acceptance_criteria", "allowed_paths": "
 
 
 def mirror_amend(board, ev, m2_id, actor, field, new_t, reason):
-    """`cs-state amend` na task M2 iniciada: o MESMO evento regrava o arquivo da task (op tput, motor = escritor
+    """`cs-estado emendar` na task M2 iniciada: o MESMO evento regrava o arquivo da task (op tput, motor = escritor
     único) com o campo espelhável emendado e registra no histórico do item before/after/reason. Campo não
     espelhável ou task sem item: o evento fica como está. Devolve o evento."""
     top = field.split(".")[0]
@@ -751,11 +759,11 @@ def mirror_amend(board, ev, m2_id, actor, field, new_t, reason):
 
 def amend(tv, ident, field, after, reason):
     """Emenda de task da árvore AINDA NÃO INICIADA (sem M2 em curso): allowed_paths, critérios e os campos do DoR.
-    Iniciada → a emenda vale na task M2 (cs-state amend <id> ... sobre a M2)."""
+    Iniciada → a emenda vale na task M2 (cs-estado emendar <id> ... sobre a M2)."""
     field = {"failing_test": "reproducao"}.get(field, field)    # nome do campo no histórico (estável); a chave do item é DOR_KEY
     it = tv.need(ident, ("task",))
     if zone_of(it["path"]) == "archive":
-        raise Refused("%s está fechada: cs-state reopen %s --reason ..." % (it["id"], it["id"]))
+        raise Refused("%s está fechada: cs-estado reabrir %s --motivo ..." % (it["id"], it["id"]))
     st, _ = tv.m2_status(it)
     if st is not None and not (st in M2_DONE and it.get("reopened")):
         raise Refused("%s já iniciada (M2 %s): a emenda vale na task M2" % (it["id"], st))
@@ -764,7 +772,7 @@ def amend(tv, ident, field, after, reason):
                       % (field, ", ".join(TREE_AMENDABLE)))
     if field in DOR_FIELDS:
         if not isinstance(after, str) or not after.strip():
-            raise Refused("--after de %s: texto não vazio" % field)
+            raise Refused("--depois de %s: texto não vazio" % field)
         if field in ("como", "quero", "para") and it.get("type") == "CHORE":
             raise Refused("CHORE é manutenção técnica sem valor de usuário: sem %s (use motivo)" % field)
         new_v = after.strip()
@@ -781,11 +789,11 @@ def amend(tv, ident, field, after, reason):
         if not isinstance(after, list) or not after or not all(
                 isinstance(a, dict) and isinstance(a.get("id"), str) and a["id"].strip()
                 and isinstance(a.get("criterion"), str) and a["criterion"].strip() for a in after):
-            raise Refused("--after de acceptance_criteria: lista JSON [{id, criterion, verified_by}] "
+            raise Refused("--depois de acceptance_criteria: lista JSON [{id, criterion, verified_by}] "
                           "(ex.: '[{\"id\":\"AC-1\",\"criterion\":\"Dado ... Quando ... Então ...\","
                           "\"verified_by\":\"test:tests.t\"}]')")
         if len(set(a["id"] for a in after)) != len(after):
-            raise Refused("--after de acceptance_criteria: ids repetidos")
+            raise Refused("--depois de acceptance_criteria: ids repetidos")
         before = ac_view(it.get("acceptance_criteria"))
         it = tv.items[it["id"]]
         new_crit = criterios_of_ac(after)
@@ -798,7 +806,7 @@ def amend(tv, ident, field, after, reason):
         return [tv.event("amend", it["id"], {"field": field, "before": before, "after": shown, "reason": reason})]
     vals = after if isinstance(after, list) else [after]
     if not vals or not all(isinstance(v, str) and v.strip() for v in vals):
-        raise Refused("--after de allowed_paths: lista JSON de caminhos (ex.: '[\"src/x.py\"]')")
+        raise Refused("--depois de allowed_paths: lista JSON de caminhos (ex.: '[\"src/x.py\"]')")
     new = [hcore.norm_rel(v) for v in vals]
     before = list(it.get("allowed_paths") or [])
     if new == before:
@@ -813,7 +821,7 @@ def amend(tv, ident, field, after, reason):
 def feature_dor(tv, it, run=True):
     P = []
     if not it.get("acceptance_cmd"):
-        P.append("feature sem --accept-cmd <cmd> (teste de aceite)")
+        P.append("feature sem --aceite <cmd> (teste de aceite)")
     elif run:
         res = run_shell(tv.root, it["acceptance_cmd"])
         if res["exit_code"] == 0:
@@ -928,32 +936,32 @@ def planned_step(tv, it):
         return ""
     spr, fsp = st["sprint"], fea.get("sprint")
     if fsp and fsp != spr:  # a feature já está noutra sprint: não redireciona, aponta o conflito e as duas saídas
-        return ("conflito: a feature %s está na %s e a story %s foi planejada na %s: replaneje a story (`cs-state plan %s --sprint %s`) "
-                "ou mova a feature (`cs-state move %s --to %s`)" % (fea["id"], fsp, st["id"], spr, st["id"], fsp,
+        return ("conflito: a feature %s está na %s e a story %s foi planejada na %s: replaneje a story (`cs-estado planejar %s --sprint %s`) "
+                "ou mova a feature (`cs-estado mover %s --to %s`)" % (fea["id"], fsp, st["id"], spr, st["id"], fsp,
                                                                       fea["id"], spr))
     sp = tv.items.get(spr)
     passos = []
     if sp and zone_of(sp["path"]) == "backlog":
-        passos.append("`cs-state start %s`" % spr)
+        passos.append("`cs-estado iniciar %s`" % spr)
     if fsp != spr:
-        passos.append("`cs-state move %s --to %s`" % (fea["id"], spr))
-    passos.append("`cs-state start %s`" % fea["id"])
+        passos.append("`cs-estado mover %s --to %s`" % (fea["id"], spr))
+    passos.append("`cs-estado iniciar %s`" % fea["id"])
     return "falta " + " e ".join(passos)
 
 
 def start_task(tv, it):
     z = zone_of(it["path"])
     if z == "archive":
-        raise Refused("%s está fechada: cs-state reopen %s --reason ..." % (it["id"], it["id"]))
+        raise Refused("%s está fechada: cs-estado reabrir %s --motivo ..." % (it["id"], it["id"]))
     if z == "backlog":
         hint = planned_step(tv, it)
         if hint:
             raise Refused("%s está no backlog: a story dela já está planejada; %s" % (it["id"], hint))
-        raise Refused("%s está no backlog: planeje antes (cs-state plan %s --sprint SPR-nnn | cs-state move %s --standalone)"
+        raise Refused("%s está no backlog: planeje antes (cs-estado planejar %s --sprint SPR-nnn | cs-estado mover %s --avulsa)"
                       % (it["id"], it["id"], it["id"]))
     st, _ = tv.m2_status(it)
     if st is not None and not (st in M2_DONE and it.get("reopened")):
-        raise Refused("%s já iniciada (M2 %s): siga o pipeline (cs-state board)" % (it["id"], st))
+        raise Refused("%s já iniciada (M2 %s): siga o pipeline (cs-estado quadro)" % (it["id"], st))
     if not it.get("mandato") and tv.ctx.board.get("mandatos"):
         import auto  # M5: task fora do mandato cujo allowed_path colide com o DAG ativo não inicia
         clash = auto.dag_collision(tv, it)
@@ -962,7 +970,7 @@ def start_task(tv, it):
     P = task_dor(tv, it, run=True)
     if P:
         raise Refused(["DoR de %s (%s) não atendido:" % (it["id"], it.get("type"))] + P,
-                      hint="corrija criando a task de novo com os campos (cs-state new task ... --dry-run mostra antes)")
+                      hint="corrija criando a task de novo com os campos (cs-estado criar tarefa ... --dry-run mostra antes)")
     import router
     wave = _wave(tv, it)
     t, d = _m2_task(tv, it, wave)
@@ -990,21 +998,21 @@ def start(tv, ident):
     if k == "task":
         return start_task(tv, it)
     if k == "story":
-        raise Refused("story composta não inicia sozinha: inicie cada task (cs-state start %s/01 ...)" % it["id"])
+        raise Refused("story composta não inicia sozinha: inicie cada task (cs-estado iniciar %s/01 ...)" % it["id"])
     if zone_of(it["path"]) != "backlog":
         raise Refused("%s não está no backlog (%s): nada a iniciar" % (it["id"], zone_of(it["path"])))
     if k == "epic":
         if not it.get("objective"):
-            raise Refused("DoR do épico: --objective ausente")
+            raise Refused("DoR do épico: --objetivo ausente")
         tv.move_subtree(it, "state/epicos/" + posixpath.basename(tv.folder(it)))
     elif k == "sprint":
         if not it.get("goal"):
-            raise Refused("DoR da sprint: --goal ausente")
+            raise Refused("DoR da sprint: --meta ausente")
         dest = "state/sprints/" + it["id"]
         if it.get("epic"):
             ep = tv.need(it["epic"], ("epic",))
             if zone_of(ep["path"]) != "state":
-                raise Refused("sprint %s pertence ao épico %s, que não está em execução: cs-state start %s" % (
+                raise Refused("sprint %s pertence ao épico %s, que não está em execução: cs-estado iniciar %s" % (
                     it["id"], ep["id"], ep["id"]))
             dest = "%s/sprints/%s" % (tv.folder(ep), it["id"])
             _one_open_sprint(tv, ep["id"], skip=it["id"])
@@ -1013,14 +1021,14 @@ def start(tv, ident):
         act = [f for f in tv.by_kind("feature", "state") if f["id"] != it["id"]]
         if act:
             a = act[0]
-            raise Refused("feature %s já está ativa em state/ (UMA feature por vez): feche (cs-state close %s --summary ...) "
-                          "ou estacione (cs-state park %s --reason ...) antes de iniciar %s" % (a["id"], a["id"], a["id"], it["id"]))
+            raise Refused("feature %s já está ativa em state/ (UMA feature por vez): feche (cs-estado fechar %s --resumo ...) "
+                          "ou estacione (cs-estado pausar %s --motivo ...) antes de iniciar %s" % (a["id"], a["id"], a["id"], it["id"]))
         if not it.get("sprint"):
             raise Refused("feature %s sem sprint: toda feature executa dentro de uma sprint "
-                          "(cs-state move %s --to SPR-nnn)" % (it["id"], it["id"]))
+                          "(cs-estado mover %s --to SPR-nnn)" % (it["id"], it["id"]))
         sp = tv.need(it["sprint"], ("sprint",))
         if zone_of(sp["path"]) != "state":
-            raise Refused("sprint %s da feature %s não está em execução: cs-state start %s" % (sp["id"], it["id"], sp["id"]))
+            raise Refused("sprint %s da feature %s não está em execução: cs-estado iniciar %s" % (sp["id"], it["id"], sp["id"]))
         P = feature_dor(tv, it, run=True)
         if P:
             raise Refused(["DoR da feature %s não atendido:" % it["id"]] + P)
@@ -1113,7 +1121,7 @@ def close(tv, ident, summary, devolver=False, reason=None):
     if z == "archive":
         raise Refused("%s já está fechado (archive/)" % it["id"])
     if devolver and not (reason or "").strip():
-        raise Refused("--return exige --reason (o motivo vai para o item devolvido)")
+        raise Refused("--devolver exige --motivo (o motivo vai para o item devolvido)")
     if k == "task":
         st, ds = tv.m2_status(it)
         if st != "ACCEPTED" and st != "DROPPED":
@@ -1147,7 +1155,7 @@ def close(tv, ident, summary, devolver=False, reason=None):
         pend = [x["id"] for x in _open_tasks_under(tv, it)]
         if pend:
             raise Refused(["story %s tem tasks pendentes:" % it["id"]] + pend,
-                          hint="feche cada task (cs-state close <task> --summary ...) antes da story")
+                          hint="feche cada task (cs-estado fechar <task> --resumo ...) antes da story")
         _to_archive(tv, it, _closed(tv, summary, metrics={"tasks": len(tv.same_rest(it, "task"))}))
         return [tv.event("close", it["id"], {"kind": "story"})]
     if k == "feature":
@@ -1156,7 +1164,7 @@ def close(tv, ident, summary, devolver=False, reason=None):
                                                                  if x["kind"] == "story" and not x.get("closed")]
         if pend and (not devolver or busy):
             raise Refused(["feature %s tem itens abertos:" % it["id"]] + (busy or pend),
-                          hint="feche-os ou use --return --reason (só para o que não está em andamento)")
+                          hint="feche-os ou use --devolver --motivo (só para o que não está em andamento)")
         devolvido = []
         if devolver:
             for x in _open_tasks_under(tv, it):
@@ -1185,7 +1193,7 @@ def close(tv, ident, summary, devolver=False, reason=None):
         pend = [x["id"] for x in feats + bfeats + tasks + stories]
         if pend and (not devolver or busy):
             raise Refused(["sprint %s tem itens abertos:" % it["id"]] + (busy or pend),
-                          hint="feche-os, ou cs-state close %s --summary ... --return --reason ... (devolve ao backlog o "
+                          hint="feche-os, ou cs-estado fechar %s --resumo ... --devolver --motivo ... (devolve ao backlog o "
                                "que não está em andamento)" % it["id"])
         devolvido = []
         for f in feats:
@@ -1221,7 +1229,7 @@ def close(tv, ident, summary, devolver=False, reason=None):
         sps += [x["id"] for x in tv.by_kind("sprint", "backlog") if x.get("epic") == it["id"]]
         if sps:
             raise Refused(["épico %s tem sprints abertas:" % it["id"]] + sps,
-                          hint="feche as sprints (cs-state close SPR-nnn --summary ...) antes do épico")
+                          hint="feche as sprints (cs-estado fechar SPR-nnn --resumo ...) antes do épico")
         _to_archive(tv, it, _closed(tv, summary, metrics={"sprints": len(tv.same_rest(it, "sprint"))}))
         return [tv.event("close", it["id"], {"kind": "epico"})]
     raise Refused("close não se aplica a %s" % k)
@@ -1252,7 +1260,7 @@ def ready_to_close(tv, it):
 
 
 def _planned_stories(tv, sp):
-    """Stories (fora da pasta da sprint) planejadas nela por `cs-state plan <story> --sprint` e ainda abertas."""
+    """Stories (fora da pasta da sprint) planejadas nela por `cs-estado planejar <story> --sprint` e ainda abertas."""
     return [x for x in tv.by_kind("story") if x.get("sprint") == sp["id"] and zone_of(x["path"]) != "archive"
             and not x.get("closed")]
 
@@ -1289,7 +1297,7 @@ def feature_drop(tv, ident, reason):
     busy = _busy_under(tv, it)
     if busy:
         raise Refused(["D-0-12: feature %s tem story/task em andamento — não descarta:" % it["id"]] + busy,
-                      hint="feche, escale ou drope (cs-state drop) cada task antes de descartar a feature")
+                      hint="feche, escale ou drope (cs-estado descartar) cada task antes de descartar a feature")
     devolvido = [x["id"] for x in _open_tasks_under(tv, it)]
     _to_archive(tv, it, _closed(tv, "descartada: " + reason, returned=devolvido, metrics={"descartada": True}))
     it = tv.items[it["id"]]
@@ -1301,9 +1309,9 @@ def feature_drop(tv, ident, reason):
 
 def drop(tv, ident, reason):
     """Descarta task ou sprint NUNCA iniciada (archive/ como DROPPED, motivo no histórico). Task iniciada segue o
-    fluxo da M2 (cs-state drop sobre a delegação); feature segue `cs-state feature drop`."""
+    fluxo da M2 (cs-estado descartar sobre a delegação); feature segue `cs-estado feature descartar`."""
     if not (reason or "").strip():
-        raise Refused("drop exige --reason (o motivo do descarte vai para o histórico do item)")
+        raise Refused("drop exige --motivo (o motivo do descarte vai para o histórico do item)")
     it = tv.need(ident, ("task", "sprint"))
     if zone_of(it["path"]) == "archive":
         raise Refused("%s já está fechado (archive/)" % it["id"])
@@ -1314,7 +1322,7 @@ def drop(tv, ident, reason):
         _to_archive(tv, it, _closed(tv, "descartada: " + reason, metrics={"descartada": True}))
     else:
         if zone_of(it["path"]) != "backlog":
-            raise Refused("%s já foi iniciada: feche com cs-state close %s --summary ..." % (it["id"], it["id"]))
+            raise Refused("%s já foi iniciada: feche com cs-estado fechar %s --resumo ..." % (it["id"], it["id"]))
         pend = [x["id"] for x in tv.descendants(it) if x["kind"] in ("task", "story", "feature") and not x.get("closed")]
         pend += [x["id"] for x in tv.by_kind("feature", "backlog") if x.get("sprint") == it["id"]]
         pend += [x["id"] for x in _planned_stories(tv, it)]
@@ -1382,12 +1390,12 @@ def move(tv, ident, to=None, avulsa=False):
         raise Refused("épico é a raiz da árvore: não vai dentro de sprint, feature ou story")
     if avulsa:
         if k != "task":
-            raise Refused("--standalone só vale para task")
+            raise Refused("--avulsa só vale para task")
         _not_started(tv, it)
         nx = _rehome_task(tv, it, "avulsa", None, "move")
         return [tv.event("move", ident, {"para": nx["id"], "de": it["id"]})]
     if not to:
-        raise Refused("informe --to <pai> ou --standalone")
+        raise Refused("informe --to <pai> ou --avulsa")
     tgt = tv.need(to)
     if zone_of(tgt["path"]) == "archive":
         raise Refused("%s está fechado" % tgt["id"])
@@ -1397,7 +1405,7 @@ def move(tv, ident, to=None, avulsa=False):
         _one_open_sprint(tv, tgt["id"], skip=it["id"])
         if zone_of(it["path"]) == "state":
             if zone_of(tgt["path"]) != "state":
-                raise Refused("épico %s não está em execução: cs-state start %s" % (tgt["id"], tgt["id"]))
+                raise Refused("épico %s não está em execução: cs-estado iniciar %s" % (tgt["id"], tgt["id"]))
             tv.move_subtree(it, "%s/sprints/%s" % (tv.folder(tgt), it["id"]))
         it = tv.items[it["id"]]
         it["epic"] = tgt["id"]
@@ -1468,13 +1476,13 @@ def _plan_story(tv, st, sprint):
 def promote(tv, ident):
     it = tv.need(ident, ("task",))
     if it.get("type") not in STORY_TIPOS:
-        raise Refused("promote vale para US|BUG|FIX (CHORE não vira story)")
+        raise Refused("promover vale para US|BUG|FIX (CHORE não vira story)")
     _not_started(tv, it)
     if zone_of(it["path"]) == "archive":
         raise Refused("%s está fechada" % it["id"])
     par = tv.container_of(it)
     if par is None or par["kind"] not in ("feature", "sprint"):
-        raise Refused("promote exige task dentro de feature ou sprint (avulsa/backlog: cs-state move primeiro)")
+        raise Refused("promover exige task dentro de feature ou sprint (avulsa/backlog: cs-estado mover primeiro)")
     tipo = it["type"]
     n = tv.counter("seq." + tipo)
     stid = "%s-%03d" % (tipo, n)
@@ -1546,7 +1554,7 @@ def status_ok(code):
 
 
 def node(tv, it):
-    n = {"id": it["id"], "kind": it["kind"], "title": it.get("title"), "path": sd_rel(it["path"]),
+    n = {"id": it["id"], "kind": it["kind"], "title": it.get("title"), "path": sd_rel(it["path"], tv.root),
          "zona": zone_of(it["path"]), "status": status_of(tv, it)}
     for k, out in (("type", "tipo"), ("agent", "agent"), ("wave", "wave"), ("sprint", "sprint"), ("epic", "epico"),
                    ("legacy_id", "legacy_id")):     # saída `cs-state tree --json`: nomes de hoje
@@ -1573,21 +1581,21 @@ def find(tv, text):
 
 
 def show_md(tv, ident):
-    """`cs-state show <id|alias>`: Markdown do item (SÓ LEITURA). Id inexistente → Refused citando o id."""
+    """`cs-estado mostrar <id|alias>`: Markdown do item (SÓ LEITURA). Id inexistente → Refused citando o id."""
     it = tv.need(ident)
     z = zone_of(it["path"])
     L = ["# %s — %s" % (it["id"], it.get("title") or ""), ""]
     L.append("- tipo: %s%s" % (it["kind"], (" (%s)" % it["type"]) if it.get("type") else ""))
     L.append("- estado: %s (zona %s)" % (status_of(tv, it), z))
     if z == "archive":
-        L.append("- arquivo: archive/ (fechado; cs-state reopen %s --reason ... para reabrir)" % it["id"])
+        L.append("- arquivo: archive/ (fechado; cs-estado reabrir %s --motivo ... para reabrir)" % it["id"])
     if it.get("aliases"):
         L.append("- ids anteriores: %s" % ", ".join(it["aliases"]))
     if it.get("agent"):
         L.append("- agente: %s" % it["agent"])
     if it.get("parent"):
         L.append("- pai: %s" % it["parent"])
-    L.append("- arquivo da task: %s" % sd_rel(it["path"]))
+    L.append("- arquivo da task: %s" % sd_rel(it["path"], tv.root))
     if it.get("allowed_paths"):
         L.append("- escopo (allowed_paths): %s" % ", ".join(it["allowed_paths"]))
     if it.get("verify_cmd"):
@@ -1729,7 +1737,7 @@ def validate(root):
             return ["replay seq %s (%s): %s" % (ev.get("seq"), ev.get("type"), e)]
     items = replay.get("tree") or {}
     if hcore.canonical(items) != hcore.canonical(board.get("tree") or {}):
-        E.append("projeção × events.jsonl divergem na árvore (escrita fora do cs-state)")
+        E.append("projeção × events.jsonl divergem na árvore (escrita fora do cs-estado)")
     if hcore.canonical(replay.get("tree_meta") or {}) != hcore.canonical(board.get("tree_meta") or {}):
         E.append("projeção × events.jsonl divergem nos contadores da árvore")
     disk = disk_items(root)
@@ -1741,7 +1749,7 @@ def validate(root):
     # D-37: alvo migrado (ao menos um .json com `status`) exige o campo em todo .json; nenhum ⇒ upgrade pendente
     migrated = False
     for _it in items.values():
-        _ap = os.path.join(tree_root(root), _it["path"])
+        _ap = hcore.zpath(root, _it["path"])
         if _ap.endswith(".json") and os.path.isfile(_ap):
             try:
                 if "status" in dict(hcore.read_any(_ap)):
@@ -1752,11 +1760,11 @@ def validate(root):
     known = {}
     for iid, it in sorted(items.items()):
         known[it["path"]] = iid
-        ap = os.path.join(tree_root(root), it["path"])
+        ap = hcore.zpath(root, it["path"])
         if not os.path.isfile(ap) and os.path.isfile(ap + "5"):
             ap = ap + "5"  # formato anterior (.json5, chaves pt) ainda não regravado: lido como o novo
         if not os.path.isfile(ap):
-            E.append("item %s sem arquivo: %s (removido à mão?)" % (iid, sd_rel(it["path"])))
+            E.append("item %s sem arquivo: %s (removido à mão?)" % (iid, sd_rel(it["path"], root)))
             continue
         got_status = None
         try:
@@ -1774,34 +1782,34 @@ def validate(root):
         except (OSError, ValueError, AttributeError, TypeError):
             data, want = None, hcore.canonical(it)
         if data != want:
-            E.append("edição à mão em %s (%s): o arquivo difere do que o motor gravou — desfaça e use cs-state" % (
-                sd_rel(it["path"]), iid))
+            E.append("edição à mão em %s (%s): o arquivo difere do que o motor gravou — desfaça e use cs-estado" % (
+                sd_rel(it["path"], root), iid))
         if got_status is None and migrated and ap.endswith(".json") and iid in codes:
             E.append("status ausente em %s (%s) — %s esperado (alvo já migrado; edição à mão?)" % (
-                sd_rel(it["path"]), iid, codes.get(iid)))
+                sd_rel(it["path"], root), iid, codes.get(iid)))
         if got_status is not None and iid in codes:
             if not status_ok(got_status):
                 E.append("status fora do vocabulário em %s (%s): %r — %s esperado" % (
-                    sd_rel(it["path"]), iid, got_status, codes.get(iid)))
+                    sd_rel(it["path"], root), iid, got_status, codes.get(iid)))
             elif got_status != codes.get(iid):
                 E.append("status divergente em %s (%s): %r no arquivo — %s esperado (derivado; edição à mão?)" % (
-                    sd_rel(it["path"]), iid, got_status, codes.get(iid)))
+                    sd_rel(it["path"], root), iid, got_status, codes.get(iid)))
         z = zone_of(it["path"])
         if z != "archive" and it.get("closed"):
-            E.append("item fechado fora de archive/: %s (%s)" % (iid, sd_rel(it["path"])))
+            E.append("item fechado fora de archive/: %s (%s)" % (iid, sd_rel(it["path"], root)))
         if z == "archive" and not it.get("closed"):
-            E.append("item aberto dentro de archive/: %s (%s)" % (iid, sd_rel(it["path"])))
+            E.append("item aberto dentro de archive/: %s (%s)" % (iid, sd_rel(it["path"], root)))
         if it["kind"] == "feature" and z == "state" and not re.search(r"(^|/)sprints/SPR-\d{3}/features/[^/]+/feature\.json5?$",
                                                                       it["path"]):
-            E.append("feature %s em state/ fora de uma sprint: %s" % (iid, sd_rel(it["path"])))
+            E.append("feature %s em state/ fora de uma sprint: %s" % (iid, sd_rel(it["path"], root)))
     for rp, ap in sorted(disk.items()):
         if rp in known:
             continue
-        if rp.endswith(".json5") and rp[:-1] in known and not os.path.isfile(os.path.join(tree_root(root), rp[:-1])):
+        if rp.endswith(".json5") and rp[:-1] in known and not os.path.isfile(hcore.zpath(root, rp[:-1])):
             continue  # formato anterior ainda não regravado (o item existe e só tem este arquivo)
-        msg = "arquivo órfão (sem evento na cadeia): %s" % sd_rel(rp)
+        msg = "arquivo órfão (sem evento na cadeia): %s" % sd_rel(rp, root)
         if rp.endswith(".json5") and rp[:-1] in known:
-            msg = "arquivo órfão (.json5 do formato anterior ao lado do .json do mesmo item): %s" % sd_rel(rp)
+            msg = "arquivo órfão (.json5 do formato anterior ao lado do .json do mesmo item): %s" % sd_rel(rp, root)
         try:
             d = hcore.read_any(ap)
         except (OSError, ValueError):
@@ -1813,14 +1821,14 @@ def validate(root):
     if len(act) > 1:
         E.append("mais de uma feature ativa em state/: %s" % ", ".join(sorted(act)))
     for leg in ("state/board.json5", "board.json5"):
-        if os.path.isfile(os.path.join(tree_root(root), leg)):
-            E.append("%s existe no modo árvore (board plano legado): rode cs-state migrate state-tree" % sd_rel(leg))
+        if os.path.isfile(hcore.zpath(root, leg)):
+            E.append("%s existe no modo árvore (board plano legado): rode cs-estado migrar state-tree" % sd_rel(leg, root))
     return E
 
 
 # ================================================================ migrate state-tree (board plano → árvore)
 def _legacy_paths(root):
-    sd = os.path.join(root, hcore.STATE_DIR, "state")
+    sd = hcore.zpath(root, "state")
     return {"board": os.path.join(sd, "board.json5"), "events": os.path.join(sd, "events.jsonl"), "dir": sd}
 
 
@@ -1930,10 +1938,10 @@ def migrate(root, actor="lead"):
     if hcore.tree_mode(root):
         if has_legacy:
             raise StateError("estado incoerente: %s e %s coexistem (migração interrompida?): restaure do backup" % (
-                sd_rel("events.jsonl"), sd_rel("state/board.json5")))
+                sd_rel("events.jsonl", root), sd_rel("state/board.json5", root)))
         return "nada a migrar: estado já em árvore (idempotente)"
     if not has_legacy:
-        raise StateError("sem estado para migrar (%s ausente): rode cs-state init" % sd_rel("state/board.json5"))
+        raise StateError("sem estado para migrar (%s ausente): rode cs-estado inicializar" % sd_rel("state/board.json5", root))
     import validate as V
     ok, errs, _ = V.run(root, strict=False)
     if not ok:
@@ -1945,7 +1953,7 @@ def migrate(root, actor="lead"):
     ops = [["tput", iid, None, it] for iid, it in sorted(items.items(), key=lambda kv: kv[1]["path"])]
     ops += [["tmeta", k, None, v] for k, v in sorted(meta.items())]
     stamp = time.strftime("%Y%m%dT%H%M%S")
-    bdir = os.path.join(root, hcore.STATE_DIR, "backups", "state-tree-%s" % stamp)
+    bdir = os.path.join(hcore.zpath(root, "backups"), "state-tree-%s" % stamp)
     os.makedirs(tp["state_dir"], exist_ok=True)
     with hcore.file_lock(tp["lock"]):
         os.makedirs(bdir, exist_ok=True)
@@ -1965,7 +1973,7 @@ def migrate(root, actor="lead"):
         nb["event_count"], nb["last_event_hash"] = seq + 1, h
         hcore.write_tree_board(tp["board"], nb)
         for z in ZONES:
-            os.makedirs(os.path.join(tree_root(root), z), exist_ok=True)
+            os.makedirs(hcore.zpath(root, z), exist_ok=True)
         materialize(root, {}, nb)
         os.replace(tmp, tp["events"])
         os.remove(lp["board"])
@@ -1987,20 +1995,20 @@ RUNTIME_STATE = ("projection", "autonomy", "selftest", "autonomy-report")  # est
 
 def format_plan(root, board):
     """[(antigo, novo)] relativos a <STATE_DIR>/: todo `.json5` de ESTADO (itens da árvore, carimbos de sessão, projeção e
-    visões do motor). Fora: config/team (JSON5 por decisão), memória do cs-mem, visões do mandato (M5) e logs."""
+    visões do motor). Fora: config/team (JSON5 por decisão), memória do cs-memoria, visões do mandato (M5) e logs."""
     base = tree_root(root)
     out = []
     for iid, it in sorted((board.get("tree") or {}).items(), key=lambda kv: kv[1]["path"]):
-        if os.path.isfile(os.path.join(base, it["path"] + "5")):
+        if os.path.isfile(hcore.zpath(root, it["path"] + "5")):
             out.append((it["path"] + "5", it["path"]))
-    sess = os.path.join(root, hcore.STATE_DIR, "state", "sessoes")
+    sess = hcore.zpath(root, SESSOES)
     if os.path.isdir(sess):
         for f in sorted(os.listdir(sess)):
             if f.endswith(".json5"):
                 out.append((SESSOES + "/" + f, SESSOES + "/" + f[:-1]))
     rt = hcore.TREE_RUNTIME
     for name in RUNTIME_STATE:
-        if os.path.isfile(os.path.join(base, rt, name + ".json5")):
+        if os.path.isfile(hcore.zpath(root, rt + "/" + name + ".json5")):
             out.append(("%s/%s.json5" % (rt, name), "%s/%s.json" % (rt, name)))
     return out
 
@@ -2033,19 +2041,19 @@ def migrate_format(root, actor="lead", dry_run=False):
         for old, new in plan:
             if old.startswith(hcore.TREE_RUNTIME + "/"):
                 continue
-            ap = os.path.join(base, old)
+            ap = hcore.zpath(root, old)
             if old.startswith(SESSOES + "/"):
                 rec = hcore.session_in(hcore.read_any(ap))
-                hcore.write_json(os.path.join(base, new), hcore.session_to_en(rec),
+                hcore.write_json(hcore.zpath(root, new), hcore.session_to_en(rec),
                                  "carimbo de sessão (cs-session save) — 8 blocks; não editar")
             else:
                 it = items.get(next((i for i, x in items.items() if x["path"] == new), None))
-                hcore.write_item_json(os.path.join(base, new), it, HEADER, codes.get(it["id"]),
+                hcore.write_item_json(hcore.zpath(root, new), it, HEADER, codes.get(it["id"]),
                                       hcore.disk_kind(ap))
         for old, new in plan:
             if old.startswith(hcore.TREE_RUNTIME + "/") and not old.endswith("projection.json5"):
-                d = hcore.read_state(os.path.join(base, old))
-                hcore.write_json(os.path.join(base, new), d, "estado do motor — escrito SÓ por cs-state/cs-auto")
+                d = hcore.read_state(hcore.zpath(root, old))
+                hcore.write_json(hcore.zpath(root, new), d, "estado do motor — escrito SÓ por cs-state/cs-auto")
         return [engine.Event("arvore.format", None, ops, {"de": "json5", "para": "json", "paths": paths})]
     engine.commit(root, actor, build, post=False)
     return ["migrado: %s em 1 evento encadeado (arvore.format)" % head]
@@ -2062,7 +2070,7 @@ def migrate_item_status(root, dry_run=False):
         base = tree_root(root)
         todo, skipped = [], []
         for iid, it in sorted((board.get("tree") or {}).items(), key=lambda kv: kv[1]["path"]):
-            p = os.path.join(base, it["path"])
+            p = hcore.zpath(root, it["path"])
             if not os.path.isfile(p):
                 skipped.append(iid)
                 continue
@@ -2083,7 +2091,7 @@ def migrate_item_status(root, dry_run=False):
 
 
 def planned_lines(tv):
-    """`cs-state next`: stories planejadas em sprint (vínculo por referência) que ainda não têm passo próprio."""
+    """`cs-estado proximo`: stories planejadas em sprint (vínculo por referência) que ainda não têm passo próprio."""
     out = []
     for sp in tv.by_kind("sprint"):
         if zone_of(sp["path"]) == "archive":
@@ -2094,6 +2102,6 @@ def planned_lines(tv):
                 out.append("planejada na %s: %s (%s) — a feature está no backlog: %s" % (
                     sp["id"], st["id"], st.get("title") or "", hint))
                 continue
-            out.append("planejada na %s: %s (%s) — inicie cada task da story (cs-state show %s)"
+            out.append("planejada na %s: %s (%s) — inicie cada task da story (cs-estado mostrar %s)"
                        % (sp["id"], st["id"], st.get("title") or "", st["id"]))
     return out

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cs-state — único dono das transições (épico, feature, sprint, story, sessão M1, delegação M2, task M3, consulta M4).
+"""cs-estado — único dono das transições (épico, feature, sprint, story, sessão M1, delegação M2, task M3, consulta M4).
 
 Raiz: --root > $CLAUDE_PROJECT_DIR > $CS_ROOT (nunca o diretório do script). Saída curta; recusa com
 mensagem acionável (exit 1); estado ausente/incoerente → exit 2.
@@ -16,6 +16,7 @@ for _p in (HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), "memory"))
         sys.path.insert(0, _p)
 
 import hcore  # noqa: E402
+import nomes  # noqa: E402
 import j5  # noqa: E402
 import engine  # noqa: E402
 import cmds  # noqa: E402
@@ -39,13 +40,13 @@ def _criteria(items):
         if len(parts) == 2:
             parts = ["AC-%d" % (i + 1)] + parts
         if len(parts) != 3:
-            raise hcore.Refused("--criterion deve ser 'AC-n|Dado ... Quando ... Então ...|<test id>'")
+            raise hcore.Refused("--criterio deve ser 'AC-n|Dado ... Quando ... Então ...|<test id>'")
         out.append({"id": parts[0], "gherkin": parts[1], "test": parts[2]})
     return out
 
 
 def build_parser():
-    ap = argparse.ArgumentParser(prog="cs-state", description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="cs-estado", description=__doc__.splitlines()[0])
     ap.add_argument("--root")
     ap.add_argument("--actor", default=os.environ.get("CS_ACTOR", "lead"))
     sub = ap.add_subparsers(dest="cmd")
@@ -215,7 +216,7 @@ def build_parser():
     p.add_argument("--usd", type=float)
     p.add_argument("--reason")
     p.add_argument("--decision", help="resume: a decisão do humano que destrava o mandato ESCALATED")
-    return hcore.en_metavars(ap)
+    return hcore.en_metavars(hcore.localizar(ap, "cs-state"))
 
 
 def _tree_parsers(sub):
@@ -333,7 +334,7 @@ def _tree_amend(root, actor, a):
     plan, _ = tree.run_build(root, actor, lambda t: tree.amend(t, it["id"], a.field, _value(a.after), a.reason))
     if not plan.get("eventos"):
         return ["nada emendado em %s: %s já tem esse valor (nenhum evento, nenhuma história)" % (it["id"], a.field)]
-    return ["emendado %s (%s, item da árvore ainda não iniciado): cs-state check %s" % (it["id"], a.field, it["id"])]
+    return ["emendado %s (%s, item da árvore ainda não iniciado): cs-estado conferir %s" % (it["id"], a.field, it["id"])]
 
 
 def _tree_drop(root, actor, a):
@@ -349,21 +350,20 @@ def _tree_drop(root, actor, a):
     if it["kind"] == "task" and tv.m2(it) is not None:
         return None
     if not (a.reason or "").strip():
-        raise hcore.Refused("drop %s exige --reason '<motivo do descarte>'" % it["id"])
+        raise hcore.Refused("descartar %s exige --motivo '<motivo do descarte>'" % it["id"])
     tree.run_build(root, actor, lambda t: tree.drop(t, it["id"], a.reason))
     return ["descartado %s (%s) → archive/ como DROPPED: %s" % (it["id"], it["kind"], a.reason)]
 
 
 def _version_lines(root):
-    """`cs-state version`: `version` do MANIFEST.json5 do harness; sem o campo, `skill_version` do run.json5."""
+    """`cs-estado versao`: `version` do MANIFEST.json5 do harness; sem o campo, `skill_version` do run.json5."""
     def _read(path):
         try:
             d = hcore.read_any(path)
         except (OSError, ValueError):
             return {}
         return d if isinstance(d, dict) else {}
-    sp = os.path.join(root, hcore.STATE_DIR)
-    manifest = _read(os.path.join(sp, "harness", "MANIFEST.json5")).get("version")
+    manifest = _read(hcore.zpath(root, "harness/MANIFEST.json5")).get("version")
     run = _read(hcore.state_paths(root)["run"]).get("skill_version")
     v = manifest or run
     if not v:
@@ -395,7 +395,7 @@ def run_tree(root, actor, a):
         if a.what == "item-status":
             return tree.migrate_item_status(root, dry)
         if dry:
-            raise hcore.Refused("--dry-run só vale em migrate state-format e item-status")
+            raise hcore.Refused("--dry-run só vale em migrar state-format e item-status")
         return [tree.migrate(root, actor)]
     if c == "find":
         tv = tree.load_view(root)
@@ -404,7 +404,7 @@ def run_tree(root, actor, a):
             return ["nada encontrado para %r" % a.text]
         return ["%s [%s] %s%s — %s" % (it["id"], tree.status_of(tv, it), it.get("title") or "",
                                        (" (ids anteriores: %s)" % ", ".join(it["aliases"])) if it.get("aliases") else "",
-                                       tree.sd_rel(it["path"]))
+                                       tree.sd_rel(it["path"], root))
                 for it in hits]
     if c == "show":
         return [tree.show_md(tree.load_view(root), a.id)]
@@ -418,7 +418,7 @@ def run_tree(root, actor, a):
         it, probs = tree.check(root, a.id)
         if probs:
             raise hcore.Refused(["%s não está pronto (DoR):" % it["id"]] + probs)
-        return ["pronto: %s (%s) — DoR ok; `cs-state start %s` passa pela mesma regra" % (it["id"], it["kind"], it["id"])]
+        return ["pronto: %s (%s) — DoR ok; `cs-estado iniciar %s` passa pela mesma regra" % (it["id"], it["kind"], it["id"])]
     if c == "new":
         w = a.what
         if w == "epic":
@@ -451,7 +451,7 @@ def run_tree(root, actor, a):
             b = lambda tv: tree.plan(tv, a.id, a.sprint)  # noqa: E731
         elif c == "move":
             if bool(a.to) == bool(a.avulsa):
-                raise hcore.Refused("move <id> --to <pai> | --standalone (exatamente um)")
+                raise hcore.Refused("move <id> --to <pai> | --avulsa (exatamente um)")
             b = lambda tv: tree.move(tv, a.id, a.to, a.avulsa)  # noqa: E731
         elif c == "park":
             b = lambda tv: tree.park(tv, a.id, a.reason)  # noqa: E731
@@ -463,21 +463,22 @@ def run_tree(root, actor, a):
             b = lambda tv: tree.reopen(tv, a.id, a.reason)  # noqa: E731
         else:
             if not a.reason:
-                raise hcore.Refused("feature drop exige --reason")
+                raise hcore.Refused("feature descartar exige --motivo")
             b = lambda tv: tree.feature_drop(tv, a.id, a.reason)  # noqa: E731
         plan, tv = tree.run_build(root, actor, b, dry)
         if dry:
             return [json.dumps(plan, ensure_ascii=False)]
         out = ["%s %s ok" % ("feature drop" if c == "feature" else c, a.id)] + _plan_out(plan, "movido")
-        if c == "close" and any("archive/" in (m.get("para") or "") for m in plan["mover"]):
-            out.append("orientação: o fechamento moveu arquivos para %s/archive/ — antes do commit rode `git add %s` "
+        if c == "close" and any(hcore.zlogic((m.get("para") or "")[len(hcore.STATE_DIR) + 1:]).startswith("archive/")
+                                for m in plan["mover"]):
+            out.append("orientação: o fechamento moveu arquivos para %s/%s/ — antes do commit rode `git add %s` "
                        "(a pasta inteira, não só os arquivos que você editou) para o commit levar o que foi movido"
-                       % (hcore.STATE_DIR, hcore.STATE_DIR))
+                       % (hcore.STATE_DIR, hcore.zrel(root, "archive"), hcore.STATE_DIR))
         if c == "start" and tv is not None:
             it = tv.get(a.id)
             if it and it.get("kind") == "task" and it.get("m2"):
                 out.append("task %s BRIEFED (wave %s, model %s) — despache: Agent(subagent_type=%r, model=%r, "
-                           "description='%s.d1: ...') ou, sem hook, cs-state dispatch %s --manual --model %s" % (
+                           "description='%s.d1: ...') ou, sem hook, cs-estado despachar %s --manual --modelo %s" % (
                                it["id"], it.get("wave"), (it.get("route") or {}).get("model"), it.get("agent"),
                                (it.get("route") or {}).get("model"), it["m2"], it["id"], (it.get("route") or {}).get("model")))
         return out
@@ -487,7 +488,7 @@ def run_tree(root, actor, a):
 def _tid(a):
     tid = a.task or a.task_pos or getattr(a, "task_id", None)
     if not tid:
-        raise hcore.Refused("informe a task (--task <id> ou posicional)")
+        raise hcore.Refused("informe a task (--tarefa <id> ou posicional)")
     return tid
 
 
@@ -505,47 +506,47 @@ TREE_CMDS = ("new", "start", "plan", "move", "park", "promote", "close", "reopen
 # entre crases, com as flags obrigatórias; placeholders entre <>. Story simples é a própria task (FEA-nnn/nn,
 # SPR-nnn/nn, BKL/nn); story composta (US-nnn) tem uma task por agente (US-nnn/01, /02 …).
 _TASK_M2 = "a revisão é da task, na M2 (depois de submit e verify):"
-_REVIEW = "`cs-state review <id da task> --by <agente gate> --verdict <PASS|FAIL|NEEDS_SPECIALIST> --findings '<achados>'`"
-_REJECT = "`cs-state reject <id da task> --reason '<motivo>'`"
-_RETRY = "`cs-state retry <id da task> --findings '<achados>'`"
-_CLOSE_RETURN = "`cs-state close %s --summary '<resumo>' --return --reason '<motivo>'`"
+_REVIEW = "`cs-estado revisar <id da task> --por <agente gate> --veredito <PASS|FAIL|NEEDS_SPECIALIST> --achados '<achados>'`"
+_REJECT = "`cs-estado rejeitar <id da task> --motivo '<motivo>'`"
+_RETRY = "`cs-estado repetir <id da task> --achados '<achados>'`"
+_CLOSE_RETURN = "`cs-estado fechar %s --resumo '<resumo>' --devolver --motivo '<motivo>'`"
 LEGACY_LEVEL_TO_TREE = {
-    ("epic", "activate"): ["iniciar o épico: `cs-state start <EPC-nnn>`"],
-    ("epic", "done"): ["encerrar o épico (as sprints dele fechadas antes): `cs-state close <EPC-nnn> --summary '<resumo>'`"],
+    ("epic", "activate"): ["iniciar o épico: `cs-estado iniciar <EPC-nnn>`"],
+    ("epic", "done"): ["encerrar o épico (as sprints dele fechadas antes): `cs-estado fechar <EPC-nnn> --resumo '<resumo>'`"],
     ("epic", "drop"): [
         "a árvore não tem descarte de épico (o `drop` vale só para task e sprint); o caminho que existe:",
-        "sprint do épico nunca iniciada: `cs-state drop <SPR-nnn> --reason '<motivo>'`",
+        "sprint do épico nunca iniciada: `cs-estado descartar <SPR-nnn> --motivo '<motivo>'`",
         "sprint do épico já iniciada: " + _CLOSE_RETURN % "<SPR-nnn>",
-        "depois, encerrar o épico registrando o motivo: `cs-state close <EPC-nnn> --summary 'descartado: <motivo>'`"],
-    ("feature", "ready"): ["o DoR da feature é conferido no início: `cs-state check <FEA-nnn>` (só leitura); "
-                           "depois `cs-state start <FEA-nnn>`"],
-    ("feature", "start"): ["iniciar a feature: `cs-state start <FEA-nnn>`"],
-    ("feature", "done"): ["encerrar a feature (aceite verde, itens fechados): `cs-state close <FEA-nnn> --summary '<resumo>'`"],
-    ("story", "ready"): ["o DoR é de cada task, conferido no início: `cs-state check <id da task>` (só leitura); "
-                         "depois `cs-state start <id da task>`"],
-    ("story", "start"): ["iniciar cada task da story (story composta não inicia sozinha): `cs-state start <id da task>`"],
+        "depois, encerrar o épico registrando o motivo: `cs-estado fechar <EPC-nnn> --resumo 'descartado: <motivo>'`"],
+    ("feature", "ready"): ["o DoR da feature é conferido no início: `cs-estado conferir <FEA-nnn>` (só leitura); "
+                           "depois `cs-estado iniciar <FEA-nnn>`"],
+    ("feature", "start"): ["iniciar a feature: `cs-estado iniciar <FEA-nnn>`"],
+    ("feature", "done"): ["encerrar a feature (aceite verde, itens fechados): `cs-estado fechar <FEA-nnn> --resumo '<resumo>'`"],
+    ("story", "ready"): ["o DoR é de cada task, conferido no início: `cs-estado conferir <id da task>` (só leitura); "
+                         "depois `cs-estado iniciar <id da task>`"],
+    ("story", "start"): ["iniciar cada task da story (story composta não inicia sozinha): `cs-estado iniciar <id da task>`"],
     ("story", "review"): [_TASK_M2 + " " + _REVIEW,
-                          "aceite: `cs-state accept <id da task>`; depois `cs-state close <id da task> --summary '<resumo>'`"],
-    ("story", "done"): ["encerrar cada task aceita: `cs-state close <id da task> --summary '<resumo>'`",
-                        "story composta, depois das tasks: `cs-state close <id da story> --summary '<resumo>'`"],
+                          "aceite: `cs-estado aceitar <id da task>`; depois `cs-estado fechar <id da task> --resumo '<resumo>'`"],
+    ("story", "done"): ["encerrar cada task aceita: `cs-estado fechar <id da task> --resumo '<resumo>'`",
+                        "story composta, depois das tasks: `cs-estado fechar <id da story> --resumo '<resumo>'`"],
     ("story", "reject"): ["a rejeição é da entrega da task, na M2 (depois do submit): " + _REJECT,
                           "refazer: " + _RETRY + "; ou descartar a task rejeitada: "
-                          "`cs-state drop <id da task> --reason '<motivo>'`"],
+                          "`cs-estado descartar <id da task> --motivo '<motivo>'`"],
     ("story", "requeue"): [
         "a árvore não tem requeue por story: devolve ao backlog o que NÃO está em andamento, pelo contêiner —",
-        "a story para uma feature do backlog: `cs-state move <id da story> --to <FEA-nnn do backlog>`",
-        "a feature ativa inteira, com as stories: `cs-state park <FEA-nnn> --reason '<motivo>'`",
+        "a story para uma feature do backlog: `cs-estado mover <id da story> --to <FEA-nnn do backlog>`",
+        "a feature ativa inteira, com as stories: `cs-estado pausar <FEA-nnn> --motivo '<motivo>'`",
         "ao fechar a feature (as tasks abertas voltam como BKL/nn): " + _CLOSE_RETURN % "<FEA-nnn>",
         "task já iniciada não volta ao backlog: depois do submit, " + _REJECT + " e " + _RETRY + "; antes do submit, "
-        "`cs-state escalate <id da task> --reason '<motivo>'` e depois `cs-state retry <id da task> --decision '<decisão>'` "
-        "ou `cs-state drop <id da task> --reason '<motivo>'` (despachada sem entrega: `cs-state return --task <id da task> "
-        "--reason '<motivo>'` e depois retry)"],
-    ("sprint", "start"): ["iniciar a sprint: `cs-state start <SPR-nnn>`"],
+        "`cs-estado escalar <id da task> --motivo '<motivo>'` e depois `cs-estado repetir <id da task> --decisao '<decisão>'` "
+        "ou `cs-estado descartar <id da task> --motivo '<motivo>'` (despachada sem entrega: `cs-estado devolver --tarefa <id da task> "
+        "--motivo '<motivo>'` e depois retry)"],
+    ("sprint", "start"): ["iniciar a sprint: `cs-estado iniciar <SPR-nnn>`"],
     ("sprint", "review"): [
         "a árvore não tem revisão de sprint; " + _TASK_M2 + " " + _REVIEW,
-        "a sprint fecha direto: `cs-state close <SPR-nnn> --summary '<resumo>'`",
+        "a sprint fecha direto: `cs-estado fechar <SPR-nnn> --resumo '<resumo>'`",
         "itens abertos que não estão em andamento voltam ao backlog: " + _CLOSE_RETURN % "<SPR-nnn>"],
-    ("sprint", "close"): ["encerrar a sprint: `cs-state close <SPR-nnn> --summary '<resumo>'`",
+    ("sprint", "close"): ["encerrar a sprint: `cs-estado fechar <SPR-nnn> --resumo '<resumo>'`",
                           "itens abertos que não estão em andamento voltam ao backlog: " + _CLOSE_RETURN % "<SPR-nnn>"],
 }
 
@@ -564,8 +565,8 @@ def run(a):
             return r
     if tree_mode and c == "sprint" and a.transition == "plan":
         raise hcore.Refused(["`sprint plan` é do estado plano (legado); este alvo está em árvore:",
-                             "criar a sprint: cs-state new sprint --goal '<meta>' [--epic EPC-nnn]",
-                             "planejar: cs-state plan <story|task> --sprint SPR-nnn (uma chamada por item)"])
+                             "criar a sprint: cs-estado criar sprint --meta '<meta>' [--epico EPC-nnn]",
+                             "planejar: cs-estado planejar <story|task> --sprint SPR-nnn (uma chamada por item)"])
     if tree_mode and (c, getattr(a, "transition", None)) in LEGACY_LEVEL_TO_TREE:
         raise hcore.Refused(["`%s %s` é do estado plano (legado); este alvo está em árvore:" % (c, a.transition)]
                             + LEGACY_LEVEL_TO_TREE[(c, a.transition)])
@@ -581,7 +582,7 @@ def run(a):
         import tree
         r = tree.init(root)
         if r is None:
-            out.append("estado já existe em board plano legado (idempotente) — migre com: cs-state migrate state-tree")
+            out.append("estado já existe em board plano legado (idempotente) — migre com: cs-estado migrar state-tree")
         else:
             out.append("estado criado (árvore: backlog/ state/ archive/)" if r else "estado já existe (idempotente)")
     elif c == "add":
@@ -600,7 +601,7 @@ def run(a):
                 src = hcore.find(b, "story", a.fixes) or hcore.find(b, "story", (hcore.find(b, "task", a.fixes.split(":", 1)[-1]) or {}).get("story", ""))
                 feature = (src or {}).get("feature")
             if not feature:
-                raise hcore.Refused("--feature obrigatório (ou --fixes BUG-n de onde herdar a feature)")
+                raise hcore.Refused("--feature obrigatório (ou --corrige BUG-n de onde herdar a feature)")
             sev = SEVERITY_ALIAS.get((a.severity or "").lower(), a.severity)
             _, ev = cmds.add_story(root, actor, a.type, feature, a.title, as_a=a.as_a, i_want=a.i_want, so_that=a.so_that,
                                    criteria=_criteria(a.criterion), repro=a.repro, failing_test=a.failing_test, severity=sev,
@@ -640,7 +641,7 @@ def run(a):
                 out.append("task avulsa %s (story implícita %s) BRIEFED %s — model=%s" % (
                     tid, ctx.find("task", tid)["story"], d["id"], (d.get("route") or {}).get("model")))
                 if s and s["state"] == "PLANNING":
-                    out.append("próximo: cs-state session execute ; depois " + views.next_for(ctx, "deleg", d))
+                    out.append("próximo: cs-estado sessao executar ; depois " + views.next_for(ctx, "deleg", d))
                 else:
                     out.append("próximo: " + views.next_for(ctx, "deleg", d))
                 return out
@@ -660,7 +661,7 @@ def run(a):
                 sid = planned[-1]["id"]
             else:
                 if not a.goal:
-                    raise hcore.Refused("sem sprint PLANNED: passe --goal (e --budget) para criar")
+                    raise hcore.Refused("sem sprint PLANNED: passe --meta (e --orcamento) para criar")
                 import autonomy
                 _, ev = cmds.add_sprint(root, actor, a.goal, autonomy.parse_budget(a.budget or ""))
                 sid = ev[0]["entity"]
@@ -676,9 +677,9 @@ def run(a):
     elif c == "session":
         if a.transition == "start":
             if not a.request:
-                raise hcore.Refused("--request obrigatório (pedido do usuário, literal)")
+                raise hcore.Refused("--pedido obrigatório (pedido do usuário, literal)")
             _, ev = cmds.session_start(root, actor, a.request, a.mode)
-            out.append("sessão %s em TRIAGE → cs-state session triage --class ... --why ..." % ev[0]["entity"])
+            out.append("sessão %s em TRIAGE → cs-estado sessao triar --classe ... --porque ..." % ev[0]["entity"])
         elif a.transition == "status":
             ctx = engine.Ctx(root, hcore.load_board(root))
             s = cmds.active_session(ctx)
@@ -711,7 +712,7 @@ def run(a):
         if a.handoff_notes:
             sub["handoff_notes"] = a.handoff_notes
         cmds.submit(root, actor, _tid(a), sub)
-        out.append("RETURNED %s → cs-state verify --task %s" % (_tid(a), _tid(a)))
+        out.append("RETURNED %s → cs-estado verificar --tarefa %s" % (_tid(a), _tid(a)))
     elif c == "return":
         cmds.return_(root, actor, _tid(a), a.reason or "protocol_failure: retorno sem submission")
         out.append("REJECTED %s (protocol_failure)" % _tid(a))
@@ -738,7 +739,7 @@ def run(a):
         cmds.accept(root, actor, _tid(a))
         out.append("ACCEPTED %s" % _tid(a))
         if tree_mode:
-            out.append("próximo: cs-state close %s --summary '<o que foi entregue>' (vai para archive/)" % (
+            out.append("próximo: cs-estado fechar %s --resumo '<o que foi entregue>' (vai para archive/)" % (
                 a.task or a.task_pos or getattr(a, "task_id", None)))
     elif c == "reject":
         cmds.reject(root, actor, _tid(a), a.reason)
@@ -748,7 +749,7 @@ def run(a):
         out.append("BRIEFED de novo (retry) %s" % _tid(a))
         ctx = engine.Ctx(root, hcore.load_board(root))
         t = ctx.find("task", cmds.resolve_task_id(ctx, _tid(a)))
-        out.append("próximo: " + (views.next_for(ctx, "deleg", engine.latest_deleg(t)) or "cs-state next"))
+        out.append("próximo: " + (views.next_for(ctx, "deleg", engine.latest_deleg(t)) or "cs-estado proximo"))
     elif c in ("escalate", "block"):
         cmds.escalate(root, actor, _tid(a), a.reason)
         out.append("ESCALATED %s (task BLOCKED) — aguarda a decisão do humano; saídas:" % _tid(a))
@@ -765,7 +766,7 @@ def run(a):
             out.append("reverify PASS %s (exit 0)" % _tid(a))
         ctx = engine.Ctx(root, hcore.load_board(root))
         t = ctx.find("task", cmds.resolve_task_id(ctx, _tid(a)))
-        out.append("próximo: " + (views.next_for(ctx, "deleg", engine.latest_deleg(t)) or "cs-state next"))
+        out.append("próximo: " + (views.next_for(ctx, "deleg", engine.latest_deleg(t)) or "cs-estado proximo"))
     elif c == "waive-verify":
         cmds.waive_verify(root, actor, _tid(a), a.reason, a.by, a.evidence or "")
         out.append("VERIFIED %s por EXCEÇÃO DE AMBIENTE (verify_waiver de %s) → review por gate obrigatória" % (_tid(a), a.by))
@@ -783,7 +784,7 @@ def run(a):
         out.append("DROPPED %s (task descartada e fechada)" % _tid(a))
     elif c == "reroute":
         cmds.reroute(root, actor, _tid(a), a.agent, a.reason, _csv(a.allowed_path) or None, a.decision)
-        out.append("REROUTED %s → %s (nova delegação PLANNED: cs-state ready --task %s)" % (_tid(a), a.agent, _tid(a)))
+        out.append("REROUTED %s → %s (nova delegação PLANNED: cs-estado preparar --tarefa %s)" % (_tid(a), a.agent, _tid(a)))
     elif c == "abstain":
         cmds.abstain(root, actor, _tid(a), a.kind, a.reason)
         out.append("ABSTAINED %s (conta contra cobertura, não precisão) — aguarda a decisão do humano; saídas:" % _tid(a))
@@ -828,7 +829,7 @@ def run(a):
         if a.action == "start":
             m = autonomy.start(root, actor, a.feature or a.story, autonomy.parse_budget(a.budget), a.spec, a.accept_cmd or None,
                                a.accept_file or None, a.klass)
-            out.append("mandato ACTIVE para %s (assinatura %s). Loop: cs-state next" % (m["target"], m["signature"][:12]))
+            out.append("mandato ACTIVE para %s (assinatura %s). Loop: cs-estado proximo" % (m["target"], m["signature"][:12]))
         elif a.action == "status":
             m = autonomy.load(root)
             if not m:
@@ -843,7 +844,7 @@ def run(a):
                     out.append("condição de escalada detectada: %s" % esc[0])
         elif a.action == "resume":
             m = autonomy.resume(root, actor, a.decision)
-            out.append("mandato %s ACTIVE de novo (decisão registrada). Loop: cs-state next" % m["signature"][:12])
+            out.append("mandato %s ACTIVE de novo (decisão registrada). Loop: cs-estado proximo" % m["signature"][:12])
         elif a.action == "stop":
             autonomy.stop(root, actor, a.reason or "parado")
             out.append("modo assistido; relatório em .swarm/state/autonomy-report.json")
@@ -862,26 +863,16 @@ def run(a):
     return out
 
 
-# tabela de alias: flags pt aceitas (depreciadas) do cs-state; valem como a flag en, com UM aviso por chamada
-PT_NEW_FLAGS = {"--tipo": "--type", "--como": "--as-a", "--quero": "--i-want", "--para": "--so-that",
-                "--motivo": "--reason", "--reproducao": "--failing-test", "--objetivo": "--objective",
-                "--metrica": "--metric", "--meta": "--goal", "--epico": "--epic", "--aceite": "--accept-cmd",
-                "--teste": "--proving-test", "--criterio": "--criterion", "--avulsa": "--standalone",
-                "--devolver": "--return"}
-PT_BOOL_FLAGS = ("--avulsa", "--devolver")
+# flags pt <-> en: fonte ÚNICA é nomes.json5 (o parser já aceita os dois; o en segue aceito por baixo, sem aviso)
+PT_NEW_FLAGS = nomes.flags_pt_en()
+PT_BOOL_FLAGS = tuple(nomes.flags_booleanas_pt())
 
 
 def _deprecated_aliases(argv):
-    """Reescreve `new epico` e as flags pt para o nome en e avisa (stderr, uma linha) que o nome pt é depreciado.
-    Se o nome en também veio na linha, o en vence e o pt (com o valor) é descartado. Não aparece no help."""
+    """Normaliza as flags para o nome canônico pela tabela única (silencioso: o pt é o nome oficial, o en segue aceito).
+    Se o nome en também veio na linha, o en vence e o pt (com o valor) é descartado."""
     argv = list(sys.argv[1:] if argv is None else argv)
-    extra = []
-    for i in range(len(argv) - 1):
-        if argv[i] == "new" and argv[i + 1] == "epico":
-            argv[i + 1] = "epic"
-            extra.append("epico -> epic")
-            break
-    return hcore.rewrite_pt_flags(argv, PT_NEW_FLAGS, "cs-state", PT_BOOL_FLAGS, extra)
+    return hcore.rewrite_pt_flags(argv, PT_NEW_FLAGS, "cs-estado", PT_BOOL_FLAGS)
 
 
 def main(argv=None):
@@ -895,7 +886,7 @@ def main(argv=None):
         try:
             root = hcore.resolve_root(a.root)
         except hcore.StateError as e:
-            sys.stderr.write("cs-state: ESTADO: %s\n" % e)
+            sys.stderr.write("cs-estado: ESTADO: %s\n" % e)
             return 2
         return validate.main(["--root", root] + (["--strict"] if a.strict else []) +
                              (["--allow-empty"] if a.allow_empty else []))
@@ -905,7 +896,7 @@ def main(argv=None):
         sys.stderr.write(e.render() + "\n")
         return 1
     except hcore.StateError as e:
-        sys.stderr.write("cs-state: ESTADO: %s\n" % e)
+        sys.stderr.write("cs-estado: ESTADO: %s\n" % e)
         return 2
     if out is None:
         ap.print_help(sys.stderr)

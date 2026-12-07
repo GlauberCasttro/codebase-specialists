@@ -10,10 +10,14 @@ import string
 import tempfile
 from pathlib import Path
 
+from cslib import zonas
+from cslib.paths import STATE_DIR
+
 BEGIN = "<!-- codebase-specialists:begin -->"
 END = "<!-- codebase-specialists:end -->"
-GEN_MARK = "<!-- codebase-specialists:generated; não edite: altere .swarm/team.json5 e rode `cs.py emit` -->"
-GEN_MARK_TOML = "# codebase-specialists:generated; não edite: altere .swarm/team.json5 e rode `cs.py emit`"
+_TIME = "%s/%s" % (STATE_DIR, zonas.pasta("team.json5"))  # .swarm/projeto/time.json5 (mapa de zonas)
+GEN_MARK = "<!-- codebase-specialists:generated; não edite: altere %s e rode `cs.py emit` -->" % _TIME
+GEN_MARK_TOML = "# codebase-specialists:generated; não edite: altere %s e rode `cs.py emit`" % _TIME
 GEN_TOKEN = "codebase-specialists:generated"
 
 DEFAULT_VEREDITO = ("PASS", "FAIL", "NEEDS_SPECIALIST")
@@ -22,6 +26,29 @@ WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 
 SKILL_ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES = SKILL_ROOT / "assets" / "templates"
+
+
+# Só a `.swarm/` que COMEÇA um caminho da raiz do alvo: precedida por início de texto/linha, espaço, crase, aspas,
+# parêntese, `=` ou `<`. Precedida por letra, dígito, `_`, `-`, `.`, `/` ou `:` é de OUTRA pasta (`my.swarm/`,
+# `services/api/.swarm/`, URL) e fica como está.
+_SWARM_REF = re.compile(r"(?<![^\s`'\"(=<])\.swarm/([A-Za-z0-9_./-]+)")
+
+
+def canon(text):
+    """Texto escrito com o layout canônico de `.swarm/` (`.swarm/bin/x`, `.swarm/knowledge/`, `.swarm/team.json5`…)
+    → os caminhos das zonas, PELO mapa único (`cslib.zonas`, seção `pastas` de nomes.json5). Referência sem
+    entrada no mapa (já nova, fixa ou fora dele) fica como está. O emit aplica isto em todo artefato que gera:
+    nenhum caminho de zona é repetido à mão no código nem nos templates."""
+    def one(m):
+        raw = m.group(1)
+        core = raw.rstrip("./")
+        tail = raw[len(core):]
+        if not core:
+            return m.group(0)
+        slash = "/" if tail.startswith("/") else ""
+        rest = tail[len(slash):]
+        return "%s/%s%s%s" % (STATE_DIR, zonas.pasta(core), slash, rest)
+    return _SWARM_REF.sub(one, text)
 
 
 class EmitError(Exception):

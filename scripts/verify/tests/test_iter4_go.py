@@ -27,12 +27,12 @@ class RegraGo(unittest.TestCase):
         doc = {"schema_version": 1, "g4": "PASS", "agents": agents,
                "final": {"non_specialist": sorted(a for a, r in agents.items() if r.get("status") == "nao-especialista"),
                          "allowed": allowed}}
-        json5io.dump(doc, os.path.join(self.root, STATE_DIR, "probes", "report.json5"), "teste", target=self.root)
+        json5io.dump(doc, os.path.join(self.root, STATE_DIR, "regeneracao", "sondas", "report.json5"), "teste", target=self.root)
 
     def run_json(self, skipped):
         subs = {"validate.4": {"status": "skipped", "reason": "--fast", "at": "x"}} if skipped else {}
         json5io.dump({"schema_version": 1, "stages": {"validate": {"status": "in_progress", "substages": subs}}},
-                     os.path.join(self.root, STATE_DIR, "run.json5"), "teste", target=self.root)
+                     os.path.join(self.root, STATE_DIR, "projeto", "execucao.json5"), "teste", target=self.root)
 
     def test_accepted_non_specialist_is_no_go(self):
         self.probes_report({"dev-a": {"decision": "PASS", "status": "especialista"},

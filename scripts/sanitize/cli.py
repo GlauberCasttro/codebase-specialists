@@ -30,9 +30,9 @@ def _run(args):
 def register(subparsers):
     p = subparsers.add_parser("sanitize", help="saneamento ao fim do init (approve.4): plano | --apply | --check")
     p.add_argument("--apply", action="store_true",
-                   help="apaga tmp/ inteiro e todo __pycache__ da pasta da skill, grava .gitignore "
-                        "(scripts deixados em tmp/ saem no relatório como DEFEITO antes de apagar)")
+                   help="apaga .swarm/trabalho/temporario/ inteiro e todo __pycache__ da pasta da skill, grava .gitignore "
+                        "(scripts deixados em .swarm/trabalho/temporario/ saem no relatório como DEFEITO antes de apagar)")
     p.add_argument("--check", action="store_true",
-                   help="check de approve.4: tmp/ vazio, .gitignore completo, nenhum .git aninhado fora de tmp/")
+                   help="check de approve.4: .swarm/trabalho/temporario/ vazio, .gitignore completo, nenhum .git aninhado fora dele")
     p.add_argument("--json", action="store_true", help="relatório em JSON (plano ou --apply)")
     p.set_defaults(func=_run)

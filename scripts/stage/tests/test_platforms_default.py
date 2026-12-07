@@ -32,7 +32,7 @@ class PlatformsDefault(unittest.TestCase):
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=self.env)
 
     def plats(self):
-        return sorted(json5io.load(os.path.join(self.root, STATE_DIR, "run.json5"))["platforms"])
+        return sorted(json5io.load(os.path.join(self.root, STATE_DIR, "projeto", "execucao.json5"))["platforms"])
 
     def test_init_without_flag_uses_four(self):
         self.assertEqual(self.cs("init").returncode, 0)
@@ -45,7 +45,7 @@ class PlatformsDefault(unittest.TestCase):
     def test_existing_empty_list_gets_default(self):
         os.makedirs(os.path.join(self.root, STATE_DIR))
         json5io.dump({"schema_version": 1, "run_id": "x", "target": self.root, "platforms": [], "stages": {}},
-                     os.path.join(self.root, STATE_DIR, "run.json5"), "teste")
+                     os.path.join(self.root, STATE_DIR, "projeto", "execucao.json5"), "teste")
         self.assertEqual(self.cs("init").returncode, 0)
         self.assertEqual(self.plats(), FOUR)
 

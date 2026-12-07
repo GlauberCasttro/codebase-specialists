@@ -37,7 +37,7 @@ class PlanSemBeco(unittest.TestCase):
         fixture.rm(self.root)
 
     def passo(self):
-        return (r"cs-state move %s --to %s" % (self.fea, self.spr), r"cs-state start %s`" % self.fea)
+        return (r"cs-estado mover %s --to %s" % (self.fea, self.spr), r"cs-estado iniciar %s`" % self.fea)
 
     def test_next_nomeia_move_e_start_da_feature(self):
         out = cs_ok(self.root, "next")
@@ -46,7 +46,7 @@ class PlanSemBeco(unittest.TestCase):
         for ln in out.splitlines():
             if self.us in ln:
                 self.assertNotIn("inicie cada task", ln)
-                self.assertNotRegex(ln, r"cs-state start %s/" % re.escape(self.us))
+                self.assertNotRegex(ln, r"cs-estado iniciar %s/" % re.escape(self.us))
 
     def test_recusa_do_start_cita_o_mesmo_passo_e_nao_grava(self):
         antes = hcore.load_board(self.root)["tree"][self.tasks[0]]["path"]
@@ -110,7 +110,7 @@ class PlanDicaPorEstado(unittest.TestCase):
         cs_ok(self.root, "plan", self.us, "--sprint", spr)
         rec, nxt = self.dicas()
         for txt in (rec, nxt):
-            self.assertRegex(txt, r"`cs-state start %s` e `cs-state move %s --to %s` e `cs-state start %s`"
+            self.assertRegex(txt, r"`cs-estado iniciar %s` e `cs-estado mover %s --to %s` e `cs-estado iniciar %s`"
                              % (spr, self.fea, spr, self.fea))
         self.segue([("start", spr), ("move", self.fea, "--to", spr), ("start", self.fea)])
 
@@ -120,8 +120,8 @@ class PlanDicaPorEstado(unittest.TestCase):
         cs_ok(self.root, "move", self.fea, "--to", spr)
         rec, nxt = self.dicas()
         for txt in (rec, nxt):
-            self.assertIn("`cs-state start %s`" % self.fea, txt)
-            self.assertNotIn("cs-state move %s" % self.fea, txt)
+            self.assertIn("`cs-estado iniciar %s`" % self.fea, txt)
+            self.assertNotIn("cs-estado mover %s" % self.fea, txt)
         self.segue([("start", self.fea)])
 
     def test_feature_em_outra_sprint_aponta_o_conflito_e_as_duas_saidas(self):
@@ -131,9 +131,9 @@ class PlanDicaPorEstado(unittest.TestCase):
         rec, nxt = self.dicas()
         for txt in (rec, nxt):
             self.assertIn("a feature %s está na %s e a story %s foi planejada na %s" % (self.fea, a, self.us, b), txt)
-            self.assertIn("`cs-state plan %s --sprint %s`" % (self.us, a), txt)
-            self.assertIn("`cs-state move %s --to %s`" % (self.fea, b), txt)
-            self.assertNotRegex(txt, r"cs-state start %s`" % self.fea)
+            self.assertIn("`cs-estado planejar %s --sprint %s`" % (self.us, a), txt)
+            self.assertIn("`cs-estado mover %s --to %s`" % (self.fea, b), txt)
+            self.assertNotRegex(txt, r"cs-estado iniciar %s`" % self.fea)
         self.assertEqual(hcore.load_board(self.root)["tree"][self.fea].get("sprint"), a)  # nada foi movido
         # saída 1: replanejar a story na sprint da feature
         cs_ok(self.root, "plan", self.us, "--sprint", a)
@@ -159,7 +159,7 @@ class SprintComStoryPlanejada(unittest.TestCase):
         fixture.rm(self.root)
 
     def sugere(self, iid):
-        return iid in re.findall(r"cs-state close (\S+?)`? --summary", cs_ok(self.root, "next"))
+        return iid in re.findall(r"cs-estado fechar (\S+?)`? --resumo", cs_ok(self.root, "next"))
 
     def test_story_planejada_aberta_nao_deixa_sugerir_a_sprint(self):
         self.assertFalse(self.sugere(self.spr))

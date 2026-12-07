@@ -1,5 +1,8 @@
 # Walkthrough — uma execução real na fixture py-billing
 
+> Saída capturada nas iterações 3 e 4, antes da 0.19.0: os comandos aparecem com os nomes antigos em inglês
+> (`cs-session`, `cs-state`, ...). Hoje são `cs-sessao`, `cs-estado` etc.; o inglês segue aceito pelo motor.
+
 Passo a passo de uma execução da skill no repositório de teste `py-billing` (serviço Python de faturamento:
 faturas, pagamentos, ledger), do `init` à decisão. Todos os trechos são **reais**, recortados de duas execuções
 no modo `--fast`, sem usuário na sessão (aprovações `--simulated` por `eval-sim`):
@@ -31,9 +34,9 @@ ok init.1: confirmar que o alvo é a RAIZ de um repo git e o working tree (recom
 $ cs stage check init.2 --answer [sem usuário] plataformas default: claude-code,cursor,copilot,codex; modo --fast (padrão). …
 ok init.2: confirmar plataformas e mostrar o que será criado (4–6 linhas)
 $ cs init --platforms claude-code,cursor,copilot,codex
-mesclado em .swarm/run.json5 (run_id f124f41b05083906; progresso mantido): init explícito registrado
+mesclado em .swarm/projeto/execucao.json5 (run_id f124f41b05083906; progresso mantido): init explícito registrado
 $ cs stage done init
-etapa init fechada → .swarm/stages/init.handoff.json5; próxima: scan
+etapa init fechada → .swarm/regeneracao/etapas/init.handoff.json5; próxima: scan
 ```
 
 ## 2. scan (Execução A)
@@ -42,13 +45,13 @@ O pacote de entrada da etapa coube em ~385 tokens (`// pacote de entrada da etap
 stage load`). Um único `cs scan` produziu as 13 camadas:
 
 ```text
-L0  inventory         17 fatos → .swarm/facts/inventory.json5 (41 arquivos; ignorados: fixture=3)
-L5  history           36 fatos → .swarm/facts/history.json5
-L7  operations         5 fatos → .swarm/facts/operations.json5 (declared=2, failed=0, unavailable=1, verified=2)
-L9  business_rules    40 fatos → .swarm/facts/business_rules.json5
-L9  glossary          23 fatos → .swarm/facts/glossary.json5
-L10 project_docs      12 fatos → .swarm/facts/project_docs.json5
-index: 201 fatos → .swarm/facts/index.json5
+L0  inventory         17 fatos → .swarm/regeneracao/inventario.json5 (41 arquivos; ignorados: fixture=3)
+L5  history           36 fatos → .swarm/projeto/fatos/history.json5
+L7  operations         5 fatos → .swarm/projeto/fatos/operations.json5 (declared=2, failed=0, unavailable=1, verified=2)
+L9  business_rules    40 fatos → .swarm/projeto/fatos/business_rules.json5
+L9  glossary          23 fatos → .swarm/projeto/fatos/glossary.json5
+L10 project_docs      12 fatos → .swarm/projeto/fatos/project_docs.json5
+index: 201 fatos → .swarm/projeto/fatos/index.json5
 ```
 
 Os 3 arquivos de fixture (`tests/fixtures/` com `.csproj` e `package.json` falsos) foram ignorados. `ruff` não
@@ -108,12 +111,12 @@ revalidou e **invalidou** a aprovação; depois:
 
 ```text
 $ cs team approve --by eval-sim --simulated
-roster aprovado (simulado) por eval-sim (9 agentes; sha f37ec497f74a) → .swarm/team-approvals.jsonl
+roster aprovado (simulado) por eval-sim (9 agentes; sha f37ec497f74a) → .swarm/projeto/aprovacoes/team-approvals.jsonl
 ```
 
-**Cartões (specialize.3):** `team facts <agente> --out <alvo>/.swarm/tmp/in/<agente>.facts.json5` para os
+**Cartões (specialize.3):** `team facts <agente> --out <alvo>/.swarm/trabalho/temporario/in/<agente>.facts.json5` para os
 9 agentes; 9 redatores em 3 lotes de 3, em primeiro plano; cada um gravou
-`.swarm/tmp/cards/<agente>.draft.json5`; o orquestrador registrou em série com
+`.swarm/trabalho/temporario/cards/<agente>.draft.json5`; o orquestrador registrou em série com
 `cs team card set <agente> --file <abs>`.
 
 **Camadas (specialize.4):**
@@ -137,7 +140,7 @@ $ cs stage skip rt.1 --reason --fast (padrão)
 pulada rt.1: … — motivo registrado (aparece em `stage status` e no relatório)
 …
 $ cs stage done round-table-deep-specialize
-etapa round-table-deep-specialize fechada → .swarm/stages/round-table-deep-specialize.handoff.json5; próxima: validate
+etapa round-table-deep-specialize fechada → .swarm/regeneracao/etapas/round-table-deep-specialize.handoff.json5; próxima: validate
 ```
 
 ## 5. validate
@@ -153,7 +156,7 @@ O dry-run listou `outside: 78 escrita(s) FORA de .swarm/ (exigem --include-emitt
 ```
 
 Com o OK (simulado), `cs emit --include-emitted` escreveu os artefatos, fez backup do `CLAUDE.md` humano em
-`.swarm/emit/backups/` e validou: `validação G7: ok (100 artefatos)`.
+`.swarm/regeneracao/emit/backups/` e validou: `validação G7: ok (100 artefatos)`.
 
 O núcleo S0 que entrou no `CLAUDE.md` (trecho real):
 
@@ -197,10 +200,10 @@ comandos `verified`; a lacuna sobre `JournalEntry` aparece como **cautela**, nã
 $ cs probes generate
 dev-ledger             território=12 cross=8  negativas=3
 …
-gravado: .swarm/probes/bank.json5 (180 sondas) — NUNCA mostre a agentes examinados
+gravado: .swarm/regeneracao/sondas/bank.json5 (180 sondas) — NUNCA mostre a agentes examinados
 ```
 
-Para cada agente: `cs probes exam-pack <agente> --out <alvo>/.swarm/tmp/exam/<agente>`; 9 subagentes de
+Para cada agente: `cs probes exam-pack <agente> --out <alvo>/.swarm/trabalho/temporario/exam/<agente>`; 9 subagentes de
 baseline (sem cartão, sem repositório) em 3 lotes; `cs probes baseline-filter <agente> --answers …baseline.json5`.
 
 ### validate.3 — exame (Execução A)
@@ -209,7 +212,7 @@ baseline (sem cartão, sem repositório) em 3 lotes; `cs probes baseline-filter 
 agente: opus, sonnet, haiku). Pontuação do guiado:
 
 ```text
-$ cs probes check dev-invoices --answers …/.swarm/tmp/answers/dev-invoices.guided.json5
+$ cs probes check dev-invoices --answers …/.swarm/trabalho/temporario/answers/dev-invoices.guided.json5
 dev-invoices: território=1.0 cross=1.0 alucinações=0 delta=0.7 → G4 PASS (provisório: painel pendente)
 ```
 
@@ -227,7 +230,7 @@ A Execução A parou aqui (o exame em modo fechado ainda rodava). O restante vem
 
 Na Execução B, 5 dos 9 agentes reprovaram no exame **só** por sondas de histórico (sha de commit) — naquela
 versão o pacote do exame excluía `.git/` (defeito corrigido na iteração 4 com o clone local). Como o `--fast`
-pula o refino, eles ficaram `em-refino`. Trecho de `.swarm/report.md`:
+pula o refino, eles ficaram `em-refino`. Trecho de `.swarm/regeneracao/report.md`:
 
 ```text
 | agente | kind | território | território (sonda) | cross | alucinações | delta | status | modo fechado (sinal) |
@@ -272,7 +275,7 @@ Decisão: NO-GO (simulado) — gates NO-GO; decidido por eval-sim em 2026-10-03T
 O relatório lista os pulos (`rt.1`–`rt.4`, `validate.4`), a garantia por plataforma, as 6 lacunas declaradas
 (moedas futuras, alcance do congelamento de deploy, origem da alíquota de ISS, teto de multa/juros, remoção dos
 aliases legados, provedor real do gateway), os gates vermelhos e "Como usar". Por fim,
-`.swarm/bin/cs-session save --did … --next …` congelou o baseline.
+`.swarm/motor/comandos/cs-sessao salvar --feito … --proximo …` congelou o baseline.
 
 Resumo da Execução B (`outputs/stage-log.txt` e `timing-notes.txt`): ~21 min de parede, 201 fatos, spot-check
 10/10 ok, 6 lacunas, 9 agentes, 99 artefatos emitidos, 33 subagentes em 12 lotes (nenhum 429), 4 agentes

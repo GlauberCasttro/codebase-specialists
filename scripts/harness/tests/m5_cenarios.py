@@ -30,6 +30,13 @@ try:
 except Exception:
     pass
 
+
+def Z(rel):
+    """Caminho (relativo ao alvo) de `rel` LÓGICO (`team.json5`, `facts/x`) na zona da .swarm/ — nomes.json5 decide."""
+    import nomes
+    return os.path.join(SD, *(nomes.pasta_pt(rel) or rel).split("/"))
+
+
 TEAM = {"schema_version": 1, "agents": [
     {"name": "dev-billing", "kind": "dev", "territory": ["src/billing/**", "src/shared/**"]},
     {"name": "dev-users", "kind": "dev", "territory": ["src/users/**", "src/shared/**"]},
@@ -126,16 +133,16 @@ def repo(h, acs=ACS, features=None, start=True):
         _write(root, "accept/test_ac_%s.py" % ac.split("-")[1],
                "import os\nimport unittest\n\n\nclass A(unittest.TestCase):\n    def test_ac(self):\n        p = %r\n"
                "        self.assertTrue(os.path.isfile(p) and 'OK' in open(p).read())\n" % p)
-    _write(root, os.path.join(SD, "team.json5"), json.dumps(TEAM))
-    _write(root, os.path.join(SD, "facts", "rules.json5"), json.dumps(RULES))
-    _write(root, os.path.join(SD, "facts", "business_rules.json5"), "[]")
-    _write(root, os.path.join(SD, "facts", "glossary.json5"), "[]")
-    _write(root, os.path.join(SD, "knowledge", "collision.json5"), json.dumps({"do_not_parallelize": []}))
+    _write(root, Z("team.json5"), json.dumps(TEAM))
+    _write(root, Z("facts/rules.json5"), json.dumps(RULES))
+    _write(root, Z("facts/business_rules.json5"), "[]")
+    _write(root, Z("facts/glossary.json5"), "[]")
+    _write(root, Z("knowledge/collision.json5"), json.dumps({"do_not_parallelize": []}))
     _git(root, "init", "-q")
     _git(root, "config", "user.email", "t@t")
     _git(root, "config", "user.name", "t")
     h.ok(root, "init")
-    _write(root, os.path.join(SD, "harness", "config.json5"),
+    _write(root, Z("harness/config.json5"),
            json.dumps({"frozen_paths": ["src/shared/frozen/**"], "max_files_per_task": 3}))
     spr = CREATED_RE.findall(h.ok(root, "new", "sprint", "--meta", "entregar desconto").out)[0][0]
     h.ok(root, "start", spr)

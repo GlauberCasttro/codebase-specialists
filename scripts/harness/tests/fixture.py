@@ -1,4 +1,4 @@
-"""Fixture compartilhada: repo git sintético com team.json5, fatos, config e estado iniciado."""
+"""Fixture compartilhada: repo git sintético no layout das zonas (projeto/time.json5, projeto/fatos, motor/) e estado iniciado."""
 import os
 import shutil
 import subprocess
@@ -13,6 +13,7 @@ for p in (ENGINE, MEMORY, HARNESS):
     if p not in sys.path:
         sys.path.insert(0, p)
 
+import hcore  # noqa: E402
 import j5  # noqa: E402
 
 TEAM = {
@@ -66,22 +67,26 @@ def make_repo(with_state=True, with_collision=None, no_invariant_scope=False, no
         os.makedirs(os.path.dirname(p), exist_ok=True)
         with open(p, "w") as f:
             f.write(txt)
-    sp = os.path.join(root, ".swarm")
-    os.makedirs(os.path.join(sp, "facts"))
-    with open(os.path.join(sp, "team.json5"), "w") as f:
+    # layout das zonas (o que o install produz): motor/, projeto/fatos, projeto/time.json5, projeto/conhecimento
+    os.makedirs(hcore.zpath(root, "bin"))
+    os.makedirs(hcore.zpath(root, "harness"))
+    facts = hcore.zpath(root, "facts")
+    os.makedirs(facts)
+    with open(hcore.zpath(root, "team.json5"), "w") as f:
         f.write(j5.dumps(TEAM))
     rules = [dict(r) for r in FACTS_RULES]
     if no_invariant_scope or no_rules:
         rules = [r for r in rules if r["id"] != "rule.billing.cents"]
-    with open(os.path.join(sp, "facts", "rules.json5"), "w") as f:
+    with open(os.path.join(facts, "rules.json5"), "w") as f:
         f.write(j5.dumps({"facts": rules}))
-    with open(os.path.join(sp, "facts", "business_rules.json5"), "w") as f:
+    with open(os.path.join(facts, "business_rules.json5"), "w") as f:
         f.write(j5.dumps([] if no_rules else BUSINESS))
-    with open(os.path.join(sp, "facts", "glossary.json5"), "w") as f:
+    with open(os.path.join(facts, "glossary.json5"), "w") as f:
         f.write(j5.dumps(GLOSSARY))
     if with_collision is not None:
-        os.makedirs(os.path.join(sp, "knowledge"))
-        with open(os.path.join(sp, "knowledge", "collision.json5"), "w") as f:
+        kn = hcore.zpath(root, "knowledge")
+        os.makedirs(kn)
+        with open(os.path.join(kn, "collision.json5"), "w") as f:
             f.write(j5.dumps(with_collision))
     git(root, "init", "-q")
     git(root, "config", "user.email", "t@t")
@@ -91,6 +96,29 @@ def make_repo(with_state=True, with_collision=None, no_invariant_scope=False, no
     if with_state:
         import engine
         engine.init_state(root)
+    return root
+
+
+def _mover(src, dst):
+    if os.path.isdir(dst) and os.path.isdir(src) and not os.path.islink(src):
+        for n in os.listdir(src):
+            _mover(os.path.join(src, n), os.path.join(dst, n))
+        os.rmdir(src)
+        return
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    shutil.move(src, dst)
+
+
+def para_zonas(root):
+    """Alvo de teste construído por uma skill ANTIGA (layout plano) -> layout das zonas, como o move do upgrade (task 12)
+    faz: cada pasta/arquivo da seção `pastas` de nomes.json5 vai para a zona (o mais fundo primeiro). Só o layout; o
+    formato do dado não muda. O motor 0.19 nunca lê o layout antigo — por isso o teste o move antes de operar."""
+    import nomes
+    sp = os.path.join(root, hcore.STATE_DIR)
+    for velho in sorted(nomes.antigos("pastas"), key=lambda r: -r.count("/")):
+        src = os.path.join(sp, *velho.split("/"))
+        if os.path.lexists(src):
+            _mover(src, os.path.join(sp, *nomes.pasta_pt(velho).split("/")))
     return root
 
 

@@ -19,7 +19,7 @@ def story_tasks(root, sid):
 
 def status_gravado(root, iid):
     it = hcore.load_board(root)["tree"][iid]
-    with open(tree.tree_root(root) + "/" + it["path"], encoding="utf-8") as f:
+    with open(hcore.zpath(root, it["path"]), encoding="utf-8") as f:
         return json.loads(f.read())["status"]
 
 
@@ -29,7 +29,7 @@ def eventos(root):
 
 
 def sugestoes(out):
-    return set(re.findall(r"cs-state close (\S+?)`? --summary", out))
+    return set(re.findall(r"cs-estado fechar (\S+?)`? --resumo", out))
 
 
 class Rollup(unittest.TestCase):

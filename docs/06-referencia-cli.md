@@ -1,9 +1,12 @@
 # 06 — Referência da CLI
 
 Esta referência foi **gerada a partir do `--help` real** (argparse) de cada comando, percorrendo a árvore de
-subcomandos de `scripts/cs.py` e os parsers de `cs-state` (`scripts/harness/engine/state.py`), `cs-mem`
-(`scripts/memory/mem.py`), `cs-session` (`scripts/harness/engine/session.py`) e `cs-route`
-(`scripts/harness/engine/router.py`). As linhas `-h, --help` foram omitidas. Para conferir uma flag, o próprio
+subcomandos de `scripts/cs.py` e os parsers de `cs-estado` (`scripts/harness/engine/state.py`), `cs-memoria`
+(`scripts/memory/mem.py`), `cs-sessao` (`scripts/harness/engine/session.py`), `cs-rota`
+(`scripts/harness/engine/router.py`) e `cs-autonomo` (`scripts/harness/engine/auto.py`). A região de comandos é
+GERADA por `python3 scripts/doctests/gerar_referencia_cli.py --write` (entre os marcadores `cli:inicio` e
+`cli:fim`, comentários HTML; não edite à mão; `--check` confere). Nomes em português; o inglês antigo segue aceito pelos
+motores, mas a ajuda e esta referência só mostram o português. As linhas `-h, --help` foram omitidas. Para conferir uma flag, o próprio
 `--help` é a fonte: `python3 ~/.claude/skills/codebase-specialists/scripts/cs.py <subcomando> --help`.
 
 Para o **porquê** de cada comando, veja as fases ([fases/00-visao-geral.md](fases/00-visao-geral.md)) e os
@@ -19,9 +22,9 @@ documentos de harness, memória, roteador e sessão.
 - `emit`: exit 0 ok · 1 validação falhou · 2 entrada inválida/orçamento estourado · 3 conflito com conteúdo humano
   ou escrita fora de `.swarm/` sem `--include-emitted`.
 - `probes …`: exit ≠ 0 quando o gate reprova.
-- Os bins do harness no alvo (`.swarm/bin/cs-state|cs-mem|cs-session|cs-route`) são wrappers `sh` que
-  chamam `python3 .swarm/harness/<motor>.py --root <raiz>`; a raiz é `$CLAUDE_PROJECT_DIR`, senão o projeto
-  onde o bin está instalado. `--root` e `cs-state --actor <agente>` (simula o ator do payload em testes) são
+- Os bins do harness no alvo (`.swarm/motor/comandos/cs-estado|cs-memoria|cs-sessao|cs-rota|cs-autonomo`) são wrappers `sh` que
+  chamam `python3 .swarm/motor/harness/<motor>.py --root <raiz>`; a raiz é `$CLAUDE_PROJECT_DIR`, senão o projeto
+  onde o bin está instalado. `--root` e `cs-estado --actor <agente>` (simula o ator do payload em testes) são
   opções globais desses bins.
 - Valores com espaço vão entre aspas; **globs sempre entre aspas**.
 
@@ -47,19 +50,18 @@ documentos de harness, memória, roteador e sessão.
 | instalar harness | `cs.py harness install --platforms … --git-hook --dry-run` → `… --include-emitted` |
 | rodar gates | `cs.py verify` |
 | decidir | `cs.py approve --by <quem> --decision GO\|NO-GO` |
-| próximo passo no dia a dia | `.swarm/bin/cs-state next` |
-| buscar conhecimento | `.swarm/bin/cs-mem search "<consulta>"` |
-| corrigir um agente | `.swarm/bin/cs-mem correct --agent <a> --wrong "…" --right "…" --why "…"` |
-| salvar/retomar sessão | `.swarm/bin/cs-session save --did "…" --next "…"` · `.swarm/bin/cs-session load` |
-| modelo para o despacho | `.swarm/bin/cs-route recommend <task>` |
-| destravar delegação ESCALATED/ABSTAINED | retomar `cs-state retry --task <t> --decision "<decisão>"` · trocar de agente `cs-state reroute --task <t> --agent <a> --decision "…"` · descartar `cs-state drop --task <t> --reason "…"` |
-| verify falhou por ambiente | `cs-state reverify --task <t>` · exceção (humano) `cs-state waive-verify --task <t> --by <humano> --reason "…" --evidence "…"` |
-| harness hotfixado à mão → motor canônico | `cs-state legacy-ack --reason "…"` |
-| destravar mandato autônomo ESCALATED | `cs-state autonomy resume --decision "<decisão>"` · encerrar `cs-state autonomy stop --reason "…"` |
+| próximo passo no dia a dia | `.swarm/motor/comandos/cs-estado proximo` |
+| buscar conhecimento | `.swarm/motor/comandos/cs-memoria buscar "<consulta>"` |
+| corrigir um agente | `.swarm/motor/comandos/cs-memoria registrar-licao --agent <a> --errado "…" --certo "…" --porque "…"` |
+| salvar/retomar sessão | `.swarm/motor/comandos/cs-sessao salvar --feito "…" --proximo "…"` · `.swarm/motor/comandos/cs-sessao carregar` |
+| modelo para o despacho | `.swarm/motor/comandos/cs-rota recomendar <task>` |
+| destravar delegação ESCALATED/ABSTAINED | retomar `cs-estado repetir --tarefa <t> --decisao "<decisão>"` · trocar de agente `cs-estado redirecionar --tarefa <t> --agent <a> --decisao "…"` · descartar `cs-estado descartar --tarefa <t> --motivo "…"` |
+| verify falhou por ambiente | `cs-estado reverificar --tarefa <t>` · exceção (humano) `cs-estado dispensar-verificacao --tarefa <t> --por <humano> --motivo "…" --evidencia "…"` |
+| harness hotfixado à mão → motor canônico | `cs-estado reconhecer-legado --motivo "…"` |
+| destravar mandato autônomo ESCALATED | `cs-estado autonomia retomar --decisao "<decisão>"` · encerrar `cs-estado autonomia parar --motivo "…"` |
 
+<!-- cli:inicio -->
 ## `cs.py` — CLI da skill
-
-### Raiz
 
 #### `cs.py`
 
@@ -70,32 +72,40 @@ codebase-specialists CLI
 
 positional arguments:
   <subcomando>
-    init           cria .swarm/run.json5 (estado da execução)
+    init           cria .swarm/projeto/execucao.json5 (estado da execução)
     stage          etapas: status | load <etapa> | check <sub> | skip <sub> |
                    done <etapa>
-    scan           escaneia o alvo (L0–L10) → .swarm/facts/*.json5
-    team           deriva e valida o roster (.swarm/team.json5)
+    scan           escaneia o alvo (L0–L10) → .swarm/projeto/fatos/*.json5
+                   (inventário e grafo em .swarm/regeneracao/)
+    team           deriva e valida o roster (.swarm/projeto/time.json5)
     probes         sonda de maestria e gates G2/G3/G4/G8
     emit           emite agentes/regras/núcleo por plataforma; `emit validate`
                    = G7
+    skills-guide   confere (--check) ou regenera (--write) a tabela de skills
+                   do MODO-DE-USO.md a partir do código
     harness        instala/verifica o harness (estado, guards, hooks, memória)
-    memory         cs-mem: add|correct|check|inject|archive|search|revalidate|
-                   consolidate|stats
+    memory         cs-memoria: adicionar, registrar-licao, retirar, injetar,
+                   arquivar, conferir, buscar, revalidar, consolidar,
+                   estatisticas, caderno
     facts          conferência de fatos contra o código e correções
                    llm_interpretation
     interview      entrevista de lacunas: ask | record | status
     panel          mesa redonda: plan | record | status | consolidate | why
-    verify         roda G1–G16 e grava .swarm/acceptance.json5
+    sanitize       saneamento ao fim do init (approve.4): plano | --apply |
+                   --check
+    upgrade        atualiza o mecanismo de um alvo gerado (plano; --apply
+                   aplica)
+    verify         roda G1–G16 e grava
+                   .swarm/projeto/aprovacoes/acceptance.json5
     report         relatório final (decisão, time, garantias por plataforma,
                    lacunas, pulos)
-    approve        decisão do founder sobre acceptance.json5 (ou --check)
+    approve        decisão do founder sobre
+                   .swarm/projeto/aprovacoes/acceptance.json5 (ou --check)
 
 options:
   --target TARGET  raiz do repositório-alvo (default: $CLAUDE_PROJECT_DIR ou
                    cwd)
 ```
-
-### Execução: `init` e `stage`
 
 #### `cs.py init`
 
@@ -106,13 +116,14 @@ usage: cs.py init [-h] [--platforms PLATFORMS] [--force] [--check]
 options:
   --platforms PLATFORMS
                         ex.: claude-code,cursor,copilot,codex
-  --force               recria run.json5 (perde o progresso)
-  --check               check de init.3: run.json5 válido, criado/mesclado por
-                        `cs.py init` explícito
+  --force               recria .swarm/projeto/execucao.json5 (perde o
+                        progresso)
+  --check               check de init.3: .swarm/projeto/execucao.json5 válido,
+                        criado/mesclado por `cs.py init` explícito
   --check-repo          check de init.1: o alvo é a RAIZ de um repo git
   --replace-harness     substitui OUTRO harness detectado no alvo (backup fiel
-                        em .swarm/backups/harness-anterior/; exige --include-
-                        emitted)
+                        em .swarm/trabalho/copias/harness-anterior/; exige
+                        --include-emitted)
   --include-emitted     autoriza escrita fora de .swarm/ (exigido por
                         --replace-harness)
 ```
@@ -130,12 +141,16 @@ positional arguments:
     skip      pulo explícito de sub-etapa (caminho --fast), com motivo
               registrado
     done      roda todos os checks; sucesso grava handoff e avança
+
+options:
 ```
 
 #### `cs.py stage status`
 
 ```text
 usage: cs.py stage status [-h]
+
+options:
 ```
 
 #### `cs.py stage load`
@@ -145,6 +160,8 @@ usage: cs.py stage load [-h] stage
 
 positional arguments:
   stage
+
+options:
 ```
 
 #### `cs.py stage check`
@@ -179,9 +196,9 @@ usage: cs.py stage done [-h] stage
 
 positional arguments:
   stage
-```
 
-### Scan
+options:
+```
 
 #### `cs.py scan`
 
@@ -191,9 +208,9 @@ usage: cs.py scan [-h] [--layers LAYERS] [--no-exec] [--no-introspect]
                   [--max-deps MAX_DEPS] [--max-exec MAX_EXEC] [--check]
 
 `cs.py scan` — roda camadas L0–L10 e grava
-<alvo>/.swarm/facts/<camada>.json5 + index.json5. Tudo é computado ANTES
-de qualquer escrita: se uma camada falha, nada é gravado (exceto blobs de
-evidência de comandos executados, que são endereçados por conteúdo e
+<alvo>/.swarm/projeto/fatos/<camada>.json5 + index.json5. Tudo é computado
+ANTES de qualquer escrita: se uma camada falha, nada é gravado (exceto blobs
+de evidência de comandos executados, que são endereçados por conteúdo e
 idempotentes).
 
 options:
@@ -210,8 +227,6 @@ options:
   --check               não escaneia: confere que as camadas pedidas já
                         existem, válidas e indexadas
 ```
-
-### Time: `team`
 
 #### `cs.py team`
 
@@ -234,7 +249,10 @@ positional arguments:
     card-status         estado dos cartões; check com --all-drafted|--all-
                         revised
     roster              ajusta o roster (revalida e invalida a aprovação)
-    core                grava core.lines (S0): set --file | from-panel
+    core                grava core.lines (S0): set --file | from-panel | pack
+                        --out
+
+options:
 ```
 
 #### `cs.py team derive`
@@ -244,7 +262,7 @@ usage: cs.py team derive [-h] [--target TARGET] [--force]
 
 options:
   --target, --root TARGET
-  --force               sobrescreve team.json5 com cartões
+  --force               sobrescreve .swarm/projeto/time.json5 com cartões
 ```
 
 #### `cs.py team validate`
@@ -298,8 +316,11 @@ usage: cs.py team card [-h] <set|revise> ...
 
 positional arguments:
   <set|revise>
-    set         valida o cartão contra o schema e grava em team.json5
+    set         valida o cartão contra o schema e grava em
+                .swarm/projeto/time.json5
     revise      marca a revisão única do autor após o painel
+
+options:
 ```
 
 #### `cs.py team card set`
@@ -346,7 +367,7 @@ positional arguments:
 
 options:
   --out OUT             grava o pacote (JSON5) neste caminho (em
-                        .swarm/tmp/)
+                        .swarm/trabalho/temporario)
   --target, --root TARGET
 ```
 
@@ -377,6 +398,8 @@ positional arguments:
     remove              remove agente (--to herda o território)
     set                 substitui o roster inteiro por um JSON5
                         {agents:[{name,kind,territory,reads}]}
+
+options:
 ```
 
 #### `cs.py team roster move`
@@ -449,13 +472,18 @@ options:
 #### `cs.py team core`
 
 ```text
-usage: cs.py team core [-h] <set|from-panel> ...
+usage: cs.py team core [-h] <set|from-panel|pack> ...
 
 positional arguments:
-  <set|from-panel>
-    set             grava core.lines de um JSON5 {lines:[{text, facts}]} (≤40)
-    from-panel      core = atual + candidatas do painel + camadas.s0_core dos
-                    cartões
+  <set|from-panel|pack>
+    set                 grava core.lines de um JSON5 {lines:[{text, facts}]}
+                        (≤40)
+    from-panel          core = atual + candidatas do painel + camadas.s0_core
+                        dos cartões
+    pack                pacote de entrada do core (atual + candidatas com
+                        fatos); não grava estado
+
+options:
 ```
 
 #### `cs.py team core set`
@@ -477,7 +505,16 @@ options:
   --target, --root TARGET
 ```
 
-### Sondas e gates de conhecimento: `probes`
+#### `cs.py team core pack`
+
+```text
+usage: cs.py team core pack [-h] --out OUT [--target TARGET]
+
+options:
+  --out OUT             arquivo JSON5 (em <alvo>/.swarm/trabalho/temporario ou
+                        fora do alvo)
+  --target, --root TARGET
+```
 
 #### `cs.py probes`
 
@@ -487,18 +524,21 @@ usage: cs.py probes [-h]
 
 positional arguments:
   {generate,exam-pack,check,anticola,baseline-filter,existence,antitemplate,memory-recall}
-    generate            gera probes/bank.json5 a partir dos fatos
+    generate            gera .swarm/regeneracao/sondas/bank.json5 a partir dos
+                        fatos
     exam-pack           pacote do exame SEM respostas (--out: cópia isolada do
                         alvo sem .swarm/)
     check               pontua respostas e decide G4 (<agente> ou --all
                         [--final])
-    anticola            resposta canônica literal em team.json5/cartões
-                        reprova
+    anticola            resposta canônica literal em
+                        .swarm/projeto/time.json5/cartões reprova
     baseline-filter     marca sondas acertadas pelo baseline sem cartão
                         (<agente> | --check)
     existence           Existence Ratio (G2)
     antitemplate        similaridade com cartões do repo de controle (G3)
     memory-recall       recall@5 e p95 da busca de memória (G8)
+
+options:
 ```
 
 #### `cs.py probes generate`
@@ -524,9 +564,9 @@ positional arguments:
 
 options:
   --target, --root TARGET
-  --out OUT             <alvo>/.swarm/tmp/exam/<agente> ou diretório
-                        fora do alvo: <out>/repo/ (clone local com histórico,
-                        sem .swarm/) + <out>/questions.json5
+  --out OUT             <alvo>/.swarm/trabalho/temporario/exam/<agente> ou
+                        diretório fora do alvo: <out>/repo/ (clone local com
+                        histórico, sem .swarm/) + <out>/questions.json5
 ```
 
 #### `cs.py probes check`
@@ -618,8 +658,6 @@ options:
   --mem MEM
 ```
 
-### Emissão: `emit`
-
 #### `cs.py emit`
 
 ```text
@@ -627,15 +665,16 @@ usage: cs.py emit [-h] [--platforms PLATFORMS] [--dry-run] [--diff] [--force]
                   [--json] [--include-emitted] [--require-core]
                   [{run,validate,budget}]
 
-cs.py emit — gera os artefatos nativos por plataforma a partir de .swarm/team.json5.
+cs.py emit — gera os artefatos nativos por plataforma a partir de .swarm/projeto/time.json5.
 
     cs.py emit [--platforms claude-code,cursor,copilot,codex] [--dry-run] [--diff] [--force] [--include-emitted]
     cs.py emit validate [--platforms ...] [--json]        # gate G7
     cs.py emit budget [--platforms ...] [--json]          # orçamento por camada (specialize.4); não escreve
 
 Executável direto: python3 scripts/emit/cli.py [validate] --target <repo> ...
-Exit: 0 ok · 1 validação falhou · 2 entrada inválida/orçamento estourado · 3 conflito com conteúdo humano
-      ou escrita fora de .swarm/ sem --include-emitted (o plano lista o bloco `outside`).
+Exit: 0 ok · 1 validação falhou · 2 entrada inválida/orçamento estourado · 3 conflito com conteúdo humano,
+      escrita fora de .swarm/ sem --include-emitted (o plano lista o bloco `outside`) ou alvo no layout anterior à
+      0.19.0 (rode `cs.py upgrade`; nada é lido nem escrito — D-85).
 
 positional arguments:
   {run,validate,budget}
@@ -656,7 +695,23 @@ options:
   --require-core        budget: falha se core.lines está vazio (specialize.4)
 ```
 
-### Harness: `harness` e `memory`
+#### `cs.py skills-guide`
+
+```text
+usage: cs.py skills-guide [-h] [--check | --write]
+
+`cs.py skills-guide --check|--write` — a tabela de skills do MODO-DE-USO.md é
+GERADA do código. Fonte: `platforms.skills_catalog()` (as tabelas de skills de
+`scripts/emit/platforms.py`). Destino: o bloco entre `<!-- skills:begin -->` e
+`<!-- skills:end -->` do `MODO-DE-USO.md` da própria skill (não depende de
+alvo). `--check` sai 0 se o bloco é igual ao gerado; senão sai 1 e nomeia cada
+skill divergente. `--write` regenera só o bloco (idempotente; o resto do
+arquivo fica byte a byte).
+
+options:
+  --check     sai ≠0 nomeando a skill se o guia diverge (padrão)
+  --write     regenera só o bloco entre os marcadores
+```
 
 #### `cs.py harness`
 
@@ -665,16 +720,18 @@ usage: cs.py harness [-h] <install|selftest|validate|status> ...
 
 positional arguments:
   <install|selftest|validate|status>
-    install             instala motor, hooks, wrappers, Makefile e estado no
-                        alvo
+    install             instala motor, comandos, hooks e estado no alvo
+                        (Makefile só com --makefile)
     selftest            gate G6: sondas negativas contra os guards instalados
+
+options:
 ```
 
 #### `cs.py harness install`
 
 ```text
 usage: cs.py harness install [-h] [--platforms PLATFORMS] [--no-settings]
-                             [--no-makefile] [--path-env] [--git-hook]
+                             [--makefile] [--path-env] [--git-hook]
                              [--dry-run] [--include-emitted] [--target TARGET]
                              [--replace-harness]
 
@@ -682,19 +739,21 @@ options:
   --platforms PLATFORMS
                         adapters advisory: cursor,copilot,codex
   --no-settings
-  --no-makefile
-  --path-env            grava env.PATH com .swarm/bin no settings.json
-                        (desligado por padrão)
-  --git-hook            liga .git/hooks/pre-commit → cs-precommit
+  --makefile            cria/mescla o Makefile da raiz com `include
+                        .swarm/motor/atalhos.mk` (opt-in; os atalhos ficam em
+                        .swarm/motor/atalhos.mk de qualquer jeito)
+  --path-env            grava env.PATH com .swarm/motor/comandos no
+                        settings.json (desligado por padrão)
+  --git-hook            liga .git/hooks/pre-commit → cs-pre-commit
   --dry-run             só lista o que seria escrito, com o bloco `outside`
                         (escritas fora de .swarm/)
   --include-emitted     permite escrever fora de .swarm/ (.claude/, Makefile,
-                        specialists.mk, .git/hooks); mostre a lista do --dry-
-                        run ao usuário antes
+                        .git/hooks); mostre a lista do --dry-run ao usuário
+                        antes
   --target TARGET
   --replace-harness     substitui OUTRO harness detectado no alvo (backup fiel
-                        em .swarm/backups/harness-anterior/; exige --include-
-                        emitted)
+                        em .swarm/trabalho/copias/harness-anterior/; exige
+                        --include-emitted)
 ```
 
 #### `cs.py harness selftest`
@@ -703,7 +762,6 @@ options:
 usage: cs.py harness selftest [-h] [--drift] [--target TARGET]
 
 options:
-  -h, --help       show this help message and exit
   --drift
   --target TARGET
 ```
@@ -736,9 +794,9 @@ usage: cs.py memory [-h] ...
 
 positional arguments:
   mem_args
-```
 
-### Fatos e entrevista: `facts` e `interview`
+options:
+```
 
 #### `cs.py facts`
 
@@ -752,19 +810,23 @@ positional arguments:
                         errado)
     check               check de scan.1–4: camadas presentes, válidas e
                         FRESCAS (código não mudou)
+
+options:
 ```
 
 #### `cs.py facts spotcheck`
 
 ```text
-usage: cs.py facts spotcheck [-h] [--min MIN] [record] ...
+usage: cs.py facts spotcheck [-h] [--min MIN] [record|pack] ...
 
 positional arguments:
-  [record]
-    record    registra a conferência de um fato
+  [record|pack]
+    record       registra a conferência de um fato
+    pack         pacote de entrada (JSON5) com N fatos a conferir; --batch K/M
+                 divide em lotes
 
 options:
-  --min MIN   mínimo de fatos conferidos (check)
+  --min MIN      mínimo de fatos conferidos (check)
 ```
 
 #### `cs.py facts spotcheck record`
@@ -778,6 +840,18 @@ options:
   --verdict {ok,wrong}
   --note NOTE
   --by BY
+```
+
+#### `cs.py facts spotcheck pack`
+
+```text
+usage: cs.py facts spotcheck pack [-h] --out OUT [--n N] [--batch BATCH]
+
+options:
+  --out OUT      arquivo JSON5 (em <alvo>/.swarm/trabalho/temporario ou fora
+                 do alvo)
+  --n N          fatos no pacote inteiro (default 10; scan.5 confere 5–10)
+  --batch BATCH  K/M: só o lote K de M (lotes disjuntos; união = pacote)
 ```
 
 #### `cs.py facts interpret`
@@ -816,8 +890,10 @@ positional arguments:
     ask                registra pergunta de lacuna (lote ≤8 pendentes)
     record             registra a resposta literal (ou --answer-unknown)
     status             perguntas, respostas e pendências
-    sync               regrava facts/interview.json5 e facts/gaps.json5 a
-                       partir do log
+    sync               regrava .swarm/projeto/fatos/interview.json5 e
+                       .swarm/projeto/fatos/gaps.json5 a partir do log
+
+options:
 ```
 
 #### `cs.py interview ask`
@@ -865,9 +941,9 @@ options:
 
 ```text
 usage: cs.py interview sync [-h]
-```
 
-### Mesa redonda: `panel`
+options:
+```
 
 #### `cs.py panel`
 
@@ -881,23 +957,27 @@ positional arguments:
     record              grava objeções JSON5 de um revisor
     status              revisões gravadas × plano
     consolidate         confirma objeções mecanicamente; grava
-                        panel/<agente>.json5
-    why                 mérito de sonda POR-QUÊ (formato lido por probes
-                        check)
-    pack                cópia isolada do alvo sem .swarm/ + cartão como
-                        dado (cético)
+                        .swarm/regeneracao/painel/<agente>.json5
+    why                 mérito de sonda POR-QUÊ: <agente> --probe --verdict |
+                        pack | tally
+    pack                cópia isolada do alvo sem .swarm/ + cartão como dado
+                        (cético)
+
+options:
 ```
 
 #### `cs.py panel plan`
 
 ```text
 usage: cs.py panel plan [-h]
+
+options:
 ```
 
 #### `cs.py panel record`
 
 ```text
-usage: cs.py panel record [-h] [--card CARD] --reviewer REVIEWER [--role ROLE]
+usage: cs.py panel record [-h] [--card CARD] [--revisor REVISOR] [--role ROLE]
                           --file FILE
                           [agent]
 
@@ -906,7 +986,7 @@ positional arguments:
 
 options:
   --card CARD          agente revisado (alternativa ao posicional)
-  --reviewer REVIEWER
+  --revisor REVISOR    o revisor que gravou as objeções (obrigatório)
   --role ROLE          cetico|adjacente (conferido contra o plano)
   --file, --from FILE  JSON5 do revisor (schema do prompt rt.1 ou o interno);
                        relativo ao alvo
@@ -935,21 +1015,70 @@ options:
 #### `cs.py panel why`
 
 ```text
-usage: cs.py panel why [-h] --probe PROBE --verdict {PASS,FAIL} agent
+usage: cs.py panel why [-h] [--probe PROBE] [--verdict {PASS,FAIL}]
+                       <agente|pack|tally> ...
+
+cs.py panel why <agente> --probe <id> --verdict PASS|FAIL  (um veredito)
+cs.py panel why pack <agente> --out <dir>   (pacote dos 3 juízes)
+cs.py panel why tally <agente> --from <dir> (maioria → .swarm/regeneracao/sondas/panel/)
+
+positional arguments:
+  <agente|pack|tally>
+    verdict             (forma antiga, sem a palavra `verdict`) um veredito de
+                        juiz
+    pack                pacote dos juízes: sondas why do agente + resposta do
+                        exame + gabarito_fonte
+    tally               maioria dos juízes (<dir>/j*.json5, ≥3 e ímpar) →
+                        .swarm/regeneracao/sondas/panel/<agente>.json5
+
+options:
+  --probe PROBE         id da sonda (forma `panel why <agente>`)
+  --verdict {PASS,FAIL}
+```
+
+#### `cs.py panel why verdict`
+
+```text
+usage: cs.py panel why verdict [-h] [--probe PROBE] [--verdict {PASS,FAIL}]
+                               agent
 
 positional arguments:
   agent
 
 options:
-  --probe PROBE
+  --probe PROBE         id da sonda (forma `panel why <agente>`)
   --verdict {PASS,FAIL}
+```
+
+#### `cs.py panel why pack`
+
+```text
+usage: cs.py panel why pack [-h] --out OUT agent
+
+positional arguments:
+  agent
+
+options:
+  --out OUT   diretório (em <alvo>/.swarm/trabalho/temporario ou fora do alvo)
+```
+
+#### `cs.py panel why tally`
+
+```text
+usage: cs.py panel why tally [-h] --from SRC agent
+
+positional arguments:
+  agent
+
+options:
+  --from SRC  diretório do `panel why pack` com os j*.json5
 ```
 
 #### `cs.py panel pack`
 
 ```text
 usage: cs.py panel pack [-h] --role {cetico,adjacente} --out OUT
-                        [--reviewer REVIEWER]
+                        [--revisor REVISOR]
                         agent
 
 positional arguments:
@@ -957,11 +1086,51 @@ positional arguments:
 
 options:
   --role {cetico,adjacente}
-  --out OUT             fora do alvo ou em <alvo>/.swarm/tmp/
-  --reviewer REVIEWER   adjacente: inclui o cartão do revisor
+  --out OUT             fora do alvo ou em <alvo>/.swarm/trabalho/temporario
+  --revisor REVISOR     adjacente: inclui o cartão do revisor
 ```
 
-### Gates, relatório e decisão: `verify`, `report`, `approve`
+#### `cs.py sanitize`
+
+```text
+usage: cs.py sanitize [-h] [--apply] [--check] [--json]
+
+options:
+  --apply     apaga .swarm/trabalho/temporario/ inteiro e todo __pycache__ da
+              pasta da skill, grava .gitignore (scripts deixados em
+              .swarm/trabalho/temporario/ saem no relatório como DEFEITO antes
+              de apagar)
+  --check     check de approve.4: .swarm/trabalho/temporario/ vazio,
+              .gitignore completo, nenhum .git aninhado fora dele
+  --json      relatório em JSON (plano ou --apply)
+```
+
+#### `cs.py upgrade`
+
+```text
+usage: cs.py upgrade [-h] [--apply] [--dry-run] [--include-emitted]
+
+`cs.py upgrade [--apply [--include-emitted]]` — atualiza o MECANISMO de um
+alvo já gerado para a versão da skill. Sem flags = PLANO (não escreve nada):
+versão do alvo × da skill, migrações no intervalo, o que muda, o que é
+preservado e o que fica fora de .swarm/. `--apply`: backup em
+.swarm/trabalho/copias/upgrade-<de>-<para>/, roda só as ações necessárias,
+verifica (harness selftest, harness validate --strict --allow-empty, emit
+validate) e, se algo falhar, restaura o backup e sai com 1. Sucesso grava
+skill_version e upgrade_history no run.json5. Alvo no diretório legado
+(.specialists/): a migração rename-dir o move para .swarm/ antes das demais
+ações. Roster que declara ao mesmo tempo `reviewer` e `revisor`: recusa já no
+plano e no --apply (exit 3, nada escrito). Exit: 0 ok/nada a fazer · 1 falhou
+e restaurou · 2 entrada inválida · 3 recusado sem escrever (fora/conflito).
+
+options:
+  --apply            aplica: backup → ações das migrações → verificação →
+                     restauração em falha
+  --dry-run          só mostra o plano (é o padrão sem --apply); nada é
+                     escrito
+  --include-emitted  permite escrever fora de .swarm/ (.claude/, AGENTS.md,
+                     Makefile...); mostre o plano ao usuário antes
+```
 
 #### `cs.py verify`
 
@@ -981,7 +1150,8 @@ options:
 usage: cs.py report [-h] [--check]
 
 options:
-  --check     check de approve.1: report.md gerado sobre o acceptance atual
+  --check     check de approve.1: .swarm/regeneracao/report.md gerado sobre o
+              acceptance atual
 ```
 
 #### `cs.py approve`
@@ -1001,462 +1171,568 @@ options:
                         sobre o acceptance atual
 ```
 
-## `.swarm/bin/cs-state` — estado, máquinas e processo
+## `.swarm/motor/comandos/cs-estado` — estado, máquinas e processo
 
-#### `cs-state`
+#### `cs-estado`
 
 ```text
-usage: cs-state [-h] [--root ROOT] [--actor ACTOR]
-                {init,add,epic,feature,story,sprint,session,ready,dispatch,submit,return,verify,review,accept,reject,retry,escalate,block,reroute,abstain,delegate,amend,brief,drop,reverify,waive-verify,legacy-ack,ask,consult,status,board,next,why,autonomy} ...
+usage: cs-estado [-h] [--root ROOT] [--actor ACTOR]
+                 {inicializar,adicionar,epico,feature,historia,criar,iniciar,promover,planejar,mover,pausar,fechar,reabrir,buscar,mostrar,arvore,conferir,migrar,sprint,sessao,preparar,despachar,entregar,devolver,verificar,revisar,aceitar,rejeitar,repetir,escalar,bloquear,redirecionar,abster,delegar,emendar,instruir,descartar,reverificar,dispensar-verificacao,versao,reconhecer-legado,perguntar,consultar,status,quadro,proximo,validar,porque,autonomia} ...
 
-cs-state — único dono das transições (épico, feature, sprint, story, sessão
+cs-estado — único dono das transições (épico, feature, sprint, story, sessão
 M1, delegação M2, task M3, consulta M4).
 
 positional arguments:
-  {init,add,epic,feature,story,sprint,session,ready,dispatch,submit,return,verify,review,accept,reject,retry,escalate,block,reroute,abstain,delegate,amend,brief,drop,reverify,waive-verify,legacy-ack,ask,consult,status,board,next,why,autonomy}
-    legacy-ack          HUMANO: reconhece na cadeia o histórico de motor
+  {inicializar,adicionar,epico,feature,historia,criar,iniciar,promover,planejar,mover,pausar,fechar,reabrir,buscar,mostrar,arvore,conferir,migrar,sprint,sessao,preparar,despachar,entregar,devolver,verificar,revisar,aceitar,rejeitar,repetir,escalar,bloquear,redirecionar,abster,delegar,emendar,instruir,descartar,reverificar,dispensar-verificacao,versao,reconhecer-legado,perguntar,consultar,status,quadro,proximo,validar,porque,autonomia}
+    criar               cria item da árvore (saída: `criado <ID> em
+                        <caminho>`)
+    mostrar             SÓ LEITURA: Markdown do item (id ou id anterior):
+                        título, agente, escopo, critérios, estado, histórico
+    conferir            SÓ LEITURA: DoR/pré-condições do item (exit 0 pronto,
+                        1 lista o que falta)
+    migrar              state-tree: board plano → árvore; state-format: estado
+                        .json5 → .json (um evento); item-status: grava o
+                        status derivado em cada item (sem evento)
+    versao              SÓ LEITURA: versão do harness instalado
+                        (MANIFEST.json5) e da skill que o gerou (run.json5)
+    reconhecer-legado   HUMANO: reconhece na cadeia o histórico de motor
                         antigo/hotfix (validate --strict)
-    ask                 faixa consulta: delegação SÓ LEITURA a um
+    perguntar           faixa consulta: delegação SÓ LEITURA a um
                         especialista, sem task/story
+    validar             SÓ LEITURA: o mesmo validador de cs-harness validate
+                        (exit 1 se reprovar)
 
 options:
   --root ROOT
   --actor ACTOR
 ```
 
-#### `cs-state init`
+#### `cs-estado inicializar`
 
 ```text
-usage: cs-state init [-h]
+usage: cs-estado inicializar [-h]
+
+options:
 ```
 
-#### `cs-state new`
-
-Cria itens da árvore (modo árvore, o padrão do alvo instalado): `new epic|sprint|feature|story|task`. É o comando que os textos emitidos (CLAUDE.md, orchestrator, `/plan-sprint`, Makefile) citam; `add epic|feature|story` é o caminho legado (alvos antigos) e `add task --quick` continua para a task avulsa.
+#### `cs-estado adicionar`
 
 ```text
-usage: cs-state new [-h] {epic,sprint,feature,task,story} ...
+usage: cs-estado adicionar [-h] {epico,feature,sprint,historia,tarefa} ...
 
 positional arguments:
-  {epic,sprint,feature,task,story}
+  {epico,feature,sprint,historia,tarefa}
 
 options:
-  -h, --help            show this help message and exit
 ```
 
-#### `cs-state new epic`
-
-Épico com objetivo e métrica opcional.
+#### `cs-estado adicionar epico`
 
 ```text
-usage: cs-state new epic [-h] --title TITLE --objective OBJECTIVE
-                         [--metric METRIC] [--dry-run]
+usage: cs-estado adicionar epico [-h] --titulo TITULO --objetivo OBJETIVO
+                                 [--metrica METRICA]
 
 options:
-  --title TITLE
-  --objective OBJECTIVE
-  --metric METRIC
-  --dry-run             mostra {ids, criar, mover, eventos} em JSON e não
-                        escreve nada
+  --titulo TITULO
+  --objetivo OBJETIVO
+  --metrica METRICA
 ```
 
-#### `cs-state new sprint`
-
-Sprint com meta; `--epic` liga a um épico.
+#### `cs-estado adicionar feature`
 
 ```text
-usage: cs-state new sprint [-h] --goal GOAL [--epic EPIC] [--dry-run]
+usage: cs-estado adicionar feature [-h] --epico EPICO --titulo TITULO
+                                   [--spec SPEC] [--aceite ACEITE]
+                                   [--arquivo-aceite ARQUIVO_ACEITE]
 
 options:
-  --goal GOAL
-  --epic EPIC
-  --dry-run    mostra {ids, criar, mover, eventos} em JSON e não escreve nada
+  --epico EPICO
+  --titulo TITULO
+  --spec SPEC
+  --aceite ACEITE
+  --arquivo-aceite ARQUIVO_ACEITE
 ```
 
-#### `cs-state new feature`
-
-Feature na sprint (`--sprint`) ou no backlog (`--backlog`); `--accept-cmd` é o comando de aceite.
+#### `cs-estado adicionar sprint`
 
 ```text
-usage: cs-state new feature [-h] --title TITLE [--sprint SPRINT] [--backlog]
-                            --accept-cmd ACCEPT_CMD [--dry-run]
+usage: cs-estado adicionar sprint [-h] --meta META [--orcamento ORCAMENTO]
 
 options:
-  --title TITLE
+  --meta META
+  --orcamento ORCAMENTO
+```
+
+#### `cs-estado adicionar historia`
+
+```text
+usage: cs-estado adicionar historia [-h] --tipo {us,bug,fix}
+                                    [--feature FEATURE] --titulo TITULO
+                                    [--como COMO] [--quero QUERO]
+                                    [--para PARA] [--reproducao REPRODUCAO]
+                                    [--severidade SEVERIDADE]
+                                    [--ambiente AMBIENTE] [--corrige CORRIGE]
+                                    [--teste TESTE] [--regressao REGRESSAO]
+                                    [--reabre REABRE] [--criterio CRITERIO]
+                                    [--repro REPRO]
+
+options:
+  --tipo {us,bug,fix}
+  --feature FEATURE
+  --titulo TITULO
+  --como COMO
+  --quero QUERO
+  --para PARA
+  --reproducao REPRODUCAO
+  --severidade SEVERIDADE
+  --ambiente AMBIENTE
+  --corrige CORRIGE
+  --teste TESTE
+  --regressao REGRESSAO
+  --reabre REABRE
+  --criterio CRITERIO
+  --repro REPRO
+```
+
+#### `cs-estado adicionar tarefa`
+
+```text
+usage: cs-estado adicionar tarefa [-h] [--rapida]
+                                  [--tipo-de-trabalho {us,bug,fix}]
+                                  [--from FROM] [--id ID]
+                                  [--historia HISTORIA] [--agent AGENT]
+                                  [--titulo TITULO] [--meta META]
+                                  [--tipo TIPO] [--sprint SPRINT]
+                                  [--sessao SESSAO] [--classe CLASSE]
+                                  [--onda ONDA] [--depende-de DEPENDE_DE]
+                                  [--caminho-permitido CAMINHO_PERMITIDO]
+                                  [--caminho-protegido CAMINHO_PROTEGIDO]
+                                  [--verificacao VERIFICACAO] [--ac AC]
+                                  [--ref REF] [--fora FORA]
+                                  [--subtarefa SUBTAREFA]
+                                  [--premissa PREMISSA] [--hot-path]
+                                  [--security-gate] [--somente-leitura]
+                                  [--pronto]
+
+options:
+  --rapida              faixa avulsa: sessão trivial|pequena, story implícita
+                        STORY-AVULSA-<sessão>, já BRIEFED
+  --tipo-de-trabalho {us,bug,fix}
+                        tipo da task avulsa (padrão us)
+  --from FROM           brief em JSON5 (brief-schema.json5)
+  --id ID
+  --historia HISTORIA
+  --agent AGENT
+  --titulo TITULO
+  --meta META
+  --tipo TIPO
+  --sprint SPRINT
+  --sessao SESSAO
+  --classe CLASSE
+  --onda ONDA
+  --depende-de DEPENDE_DE
+  --caminho-permitido CAMINHO_PERMITIDO
+  --caminho-protegido CAMINHO_PROTEGIDO
+  --verificacao VERIFICACAO
+  --ac AC               'AC-
+                        n|critério|verification_command|test:<id>|reviewer'
+  --ref REF
+  --fora FORA
+  --subtarefa SUBTAREFA
+  --premissa PREMISSA
+  --hot-path
+  --security-gate
+  --somente-leitura
+  --pronto
+```
+
+#### `cs-estado epico`
+
+```text
+usage: cs-estado epico [-h] --id ID [--motivo MOTIVO] [--dry-run]
+                       {ativar,concluir,descartar}
+
+positional arguments:
+  {ativar,concluir,descartar}
+
+options:
+  --id ID
+  --motivo MOTIVO
+  --dry-run
+```
+
+#### `cs-estado feature`
+
+```text
+usage: cs-estado feature [-h] --id ID [--motivo MOTIVO] [--dry-run]
+                         {pronto,iniciar,concluir,descartar}
+
+positional arguments:
+  {pronto,iniciar,concluir,descartar}
+
+options:
+  --id ID
+  --motivo MOTIVO
+  --dry-run
+```
+
+#### `cs-estado historia`
+
+```text
+usage: cs-estado historia [-h] --id ID [--motivo MOTIVO] [--dry-run]
+                          {pronto,iniciar,revisar,concluir,rejeitar,reenfileirar}
+
+positional arguments:
+  {pronto,iniciar,revisar,concluir,rejeitar,reenfileirar}
+
+options:
+  --id ID
+  --motivo MOTIVO
+  --dry-run
+```
+
+#### `cs-estado criar`
+
+```text
+usage: cs-estado criar [-h] {epico,sprint,feature,tarefa,historia} ...
+
+positional arguments:
+  {epico,sprint,feature,tarefa,historia}
+
+options:
+```
+
+#### `cs-estado criar epico`
+
+```text
+usage: cs-estado criar epico [-h] --titulo TITULO --objetivo OBJETIVO
+                             [--metrica METRICA] [--dry-run]
+
+options:
+  --titulo TITULO
+  --objetivo OBJETIVO
+  --metrica METRICA
+  --dry-run            mostra {ids, criar, mover, eventos} em JSON e não
+                       escreve nada
+```
+
+#### `cs-estado criar sprint`
+
+```text
+usage: cs-estado criar sprint [-h] --meta META [--epico EPICO] [--dry-run]
+
+options:
+  --meta META
+  --epico EPICO
+  --dry-run      mostra {ids, criar, mover, eventos} em JSON e não escreve
+                 nada
+```
+
+#### `cs-estado criar feature`
+
+```text
+usage: cs-estado criar feature [-h] --titulo TITULO [--sprint SPRINT]
+                               [--backlog] --aceite ACEITE [--dry-run]
+
+options:
+  --titulo TITULO
   --sprint SPRINT
   --backlog
-  --accept-cmd ACCEPT_CMD
+  --aceite ACEITE
+  --dry-run        mostra {ids, criar, mover, eventos} em JSON e não escreve
+                   nada
+```
+
+#### `cs-estado criar tarefa`
+
+```text
+usage: cs-estado criar tarefa [-h] --tipo {US,BUG,FIX,CHORE} --titulo TITULO
+                              [--caminho-permitido CAMINHO_PERMITIDO]
+                              [--verificacao VERIFICACAO] [--como AS_A]
+                              [--quero I_WANT] [--para SO_THAT]
+                              [--repro REPRO] [--reproducao FAILING_TEST]
+                              [--motivo REASON] [--corrige CORRIGE]
+                              [--teste TESTE] [--criterio CRITERIO]
+                              --agent AGENT [--feature FEATURE]
+                              [--sprint SPRINT] [--historia HISTORIA]
+                              [--avulsa] [--backlog] [--dry-run]
+
+options:
+  --tipo {US,BUG,FIX,CHORE}
+  --titulo TITULO
+  --caminho-permitido CAMINHO_PERMITIDO
+  --verificacao VERIFICACAO
+  --como AS_A
+  --quero I_WANT
+  --para SO_THAT
+  --repro REPRO
+  --reproducao FAILING_TEST
+  --motivo REASON
+  --corrige CORRIGE
+  --teste TESTE
+  --criterio CRITERIO
+  --agent AGENT
+  --feature FEATURE
+  --sprint SPRINT
+  --historia HISTORIA
+  --avulsa
+  --backlog
   --dry-run             mostra {ids, criar, mover, eventos} em JSON e não
                         escreve nada
 ```
 
-#### `cs-state new story`
-
-Story US, BUG, FIX ou CHORE numa feature. `--type US` sem critério ou sem `--as-a`/`--i-want`/`--so-that` recusa (exit 1, nada criado) com as linhas `US sem …`. O test-id de `--failing-test`/`--proving-test` tem de executar: pytest `tests/test_x.py::test_total`, unittest pontilhado `tests.test_x.XTest.test_total`, .NET pontilhado (só em alvo .NET) `Contoso.Billing.Tests.DiscountTests.TotalNuncaNegativo` ou `cmd:<comando>`.
+#### `cs-estado criar historia`
 
 ```text
-usage: cs-state new story [-h] --type {US,BUG,FIX,CHORE} --title TITLE
-                          [--allowed-path ALLOWED_PATH]
-                          [--verify-cmd VERIFY_CMD] [--as-a AS_A]
-                          [--i-want I_WANT] [--so-that SO_THAT]
-                          [--repro REPRO] [--failing-test FAILING_TEST]
-                          [--reason REASON] [--fixes FIXES]
-                          [--proving-test PROVING_TEST]
-                          [--criterion CRITERION] --feature FEATURE
-                          --agents AGENTS [--dry-run]
+usage: cs-estado criar historia [-h] --tipo {US,BUG,FIX,CHORE} --titulo TITULO
+                                [--caminho-permitido CAMINHO_PERMITIDO]
+                                [--verificacao VERIFICACAO] [--como AS_A]
+                                [--quero I_WANT] [--para SO_THAT]
+                                [--repro REPRO] [--reproducao FAILING_TEST]
+                                [--motivo REASON] [--corrige CORRIGE]
+                                [--teste TESTE] [--criterio CRITERIO]
+                                --feature FEATURE --agents AGENTS [--dry-run]
 
 options:
-  -h, --help            show this help message and exit
-  --type {US,BUG,FIX,CHORE}
-  --title TITLE
-  --allowed-path ALLOWED_PATH
-  --verify-cmd VERIFY_CMD
-  --as-a AS_A
-  --i-want I_WANT
-  --so-that SO_THAT
+  --tipo {US,BUG,FIX,CHORE}
+  --titulo TITULO
+  --caminho-permitido CAMINHO_PERMITIDO
+  --verificacao VERIFICACAO
+  --como AS_A
+  --quero I_WANT
+  --para SO_THAT
   --repro REPRO
-  --failing-test FAILING_TEST
-  --reason REASON
-  --fixes FIXES
-  --proving-test PROVING_TEST
-  --criterion CRITERION
+  --reproducao FAILING_TEST
+  --motivo REASON
+  --corrige CORRIGE
+  --teste TESTE
+  --criterio CRITERIO
   --feature FEATURE
   --agents AGENTS
   --dry-run             mostra {ids, criar, mover, eventos} em JSON e não
                         escreve nada
 ```
 
-#### `cs-state new task`
+Formatos do test-id de `--reproducao`/`--teste` (vale também em `criar tarefa`; resolvido pela stack do alvo; só vale teste que EXECUTOU): pytest `tests/test_x.py::test_total`, unittest pontilhado `tests.test_x.XTest.test_total`, .NET pontilhado `Contoso.Billing.Tests.DiscountTests.TotalNuncaNegativo` (só em alvo .NET, com `.sln`/`.csproj`; roda `dotnet test --filter FullyQualifiedName~<id>`) ou `cmd:<comando>`. Se o alvo tem as duas stacks o id pontilhado é ambíguo e o DoR pede `cmd:`.
 
-Task numa story, avulsa (`--standalone`) ou no backlog (`--backlog`).
-
-```text
-usage: cs-state new task [-h] --type {US,BUG,FIX,CHORE} --title TITLE
-                         [--allowed-path ALLOWED_PATH]
-                         [--verify-cmd VERIFY_CMD] [--as-a AS_A]
-                         [--i-want I_WANT] [--so-that SO_THAT] [--repro REPRO]
-                         [--failing-test FAILING_TEST] [--reason REASON]
-                         [--fixes FIXES] [--proving-test PROVING_TEST]
-                         [--criterion CRITERION] --agent AGENT
-                         [--feature FEATURE] [--sprint SPRINT] [--story STORY]
-                         [--standalone] [--backlog] [--dry-run]
-
-options:
-  --type {US,BUG,FIX,CHORE}
-  --title TITLE
-  --allowed-path ALLOWED_PATH
-  --verify-cmd VERIFY_CMD
-  --as-a AS_A
-  --i-want I_WANT
-  --so-that SO_THAT
-  --repro REPRO
-  --failing-test FAILING_TEST
-  --reason REASON
-  --fixes FIXES
-  --proving-test PROVING_TEST
-  --criterion CRITERION
-  --agent AGENT
-  --feature FEATURE
-  --sprint SPRINT
-  --story STORY
-  --standalone
-  --backlog
-  --dry-run             mostra {ids, criar, mover, eventos} em JSON e não
-                        escreve nada
-```
-
-#### `cs-state plan`
-
-Vincula uma story ou task à sprint por referência, sem mover a story (uma chamada por item). `sprint plan` em alvo em árvore é recusado e aponta `new sprint` + `plan <id> --sprint`. Com a feature no backlog, o passo real é `cs-state move FEA-nnn --to SPR-nnn` e depois `cs-state start FEA-nnn` (se a SPR ainda está no backlog, antes `cs-state start SPR-nnn`); com a feature em outra sprint o motor aponta o conflito (replanejar a story ou mover a feature).
+#### `cs-estado iniciar`
 
 ```text
-usage: cs-state plan [-h] --sprint SPRINT [--dry-run] id
+usage: cs-estado iniciar [-h] [--dry-run] id
 
 positional arguments:
   id
 
 options:
-  -h, --help       show this help message and exit
+  --dry-run
+```
+
+#### `cs-estado promover`
+
+```text
+usage: cs-estado promover [-h] [--dry-run] id
+
+positional arguments:
+  id
+
+options:
+  --dry-run
+```
+
+#### `cs-estado planejar`
+
+```text
+usage: cs-estado planejar [-h] --sprint SPRINT [--dry-run] id
+
+positional arguments:
+  id
+
+options:
   --sprint SPRINT
   --dry-run
 ```
 
-#### `cs-state add`
+#### `cs-estado mover`
 
 ```text
-usage: cs-state add [-h] {epic,feature,sprint,story,task} ...
+usage: cs-estado mover [-h] [--to TO] [--avulsa] [--dry-run] id
 
 positional arguments:
-  {epic,feature,sprint,story,task}
-```
-
-#### `cs-state add epic`
-
-```text
-usage: cs-state add epic [-h] --title TITLE --objective OBJECTIVE
-                         [--metric METRIC]
+  id
 
 options:
-  --title TITLE
-  --objective OBJECTIVE
-  --metric METRIC
-```
-
-#### `cs-state add feature`
-
-```text
-usage: cs-state add feature [-h] --epic EPIC --title TITLE [--spec SPEC]
-                            [--accept-cmd ACCEPT_CMD]
-                            [--accept-file ACCEPT_FILE]
-
-options:
-  --epic EPIC
-  --title TITLE
-  --spec SPEC
-  --accept-cmd ACCEPT_CMD
-  --accept-file ACCEPT_FILE
-```
-
-#### `cs-state add sprint`
-
-```text
-usage: cs-state add sprint [-h] --goal GOAL [--budget BUDGET]
-
-options:
-  --goal GOAL
-  --budget BUDGET
-```
-
-#### `cs-state add story`
-
-```text
-usage: cs-state add story [-h] --type {us,bug,fix} [--feature FEATURE]
-                          --title TITLE [--as-a AS_A] [--i-want I_WANT]
-                          [--so-that SO_THAT] [--failing-test FAILING_TEST]
-                          [--severity SEVERITY] [--environment ENVIRONMENT]
-                          [--fixes FIXES] [--proving-test PROVING_TEST]
-                          [--regression REGRESSION] [--reopens REOPENS]
-                          [--criterion CRITERION] [--repro REPRO]
-
-options:
-  --type {us,bug,fix}
-  --feature FEATURE
-  --title TITLE
-  --as-a AS_A
-  --i-want I_WANT
-  --so-that SO_THAT
-  --failing-test FAILING_TEST
-  --severity SEVERITY
-  --environment ENVIRONMENT
-  --fixes FIXES
-  --proving-test PROVING_TEST
-  --regression REGRESSION
-  --reopens REOPENS
-  --criterion CRITERION
-  --repro REPRO
-```
-
-#### `cs-state add task`
-
-```text
-usage: cs-state add task [-h] [--quick] [--work-type {us,bug,fix}]
-                         [--from FROM_FILE] [--id ID] [--story STORY]
-                         [--agent AGENT] [--title TITLE] [--goal GOAL]
-                         [--type TYPE] [--sprint SPRINT] [--session SESSION]
-                         [--class KLASS] [--wave WAVE]
-                         [--depends-on DEPENDS_ON]
-                         [--allowed-path ALLOWED_PATH]
-                         [--protected-path PROTECTED_PATH]
-                         [--verify-cmd VERIFY_CMD] [--ac AC] [--ref REF]
-                         [--in SCOPE_IN] [--out SCOPE_OUT] [--subtask SUBTASK]
-                         [--assume ASSUME] [--context CONTEXT] [--dod DOD]
-                         [--hot-path] [--security-gate] [--readonly]
-                         [--handoff-to HANDOFF_TO] [--scenario SCENARIO]
-                         [--ready]
-
-options:
-  --quick               faixa avulsa: sessão trivial|pequena, story implícita
-                        STORY-AVULSA-<sessão>, já BRIEFED
-  --work-type {us,bug,fix}
-                        tipo da task avulsa (padrão us)
-  --from FROM_FILE      brief em JSON5 (brief-schema.json5)
-  --id ID
-  --story STORY
-  --agent AGENT
-  --title TITLE
-  --goal GOAL
-  --type TYPE
-  --sprint SPRINT
-  --session SESSION
-  --class KLASS
-  --wave WAVE
-  --depends-on DEPENDS_ON
-  --allowed-path ALLOWED_PATH
-  --protected-path PROTECTED_PATH
-  --verify-cmd VERIFY_CMD
-  --ac AC               'AC-
-                        n|critério|verification_command|test:<id>|reviewer'
-  --ref REF
-  --in SCOPE_IN
-  --out SCOPE_OUT
-  --subtask SUBTASK
-  --assume ASSUME
-  --context CONTEXT
-  --dod DOD
-  --hot-path
-  --security-gate
-  --readonly
-  --handoff-to HANDOFF_TO
-  --scenario SCENARIO
-  --ready
-```
-
-Com `--quick` (faixa **avulsa**, só em sessão `trivial|pequena`): sem `--story/--sprint`; a task vai para a story
-implícita `STORY-AVULSA-<sessão>` e nasce BRIEFED (a sessão em TRIAGE passa a PLANNING). `--allowed-path` e
-`--verify-cmd` são obrigatórios; `--goal` (padrão = título), `--ref`, `--out` e `--ac` (padrão: AC-1 pelo
-`verification_command`) são opcionais. >1 território/agente, invariante escopado ou `frozen_paths` → exit 1 com
-"suba a classe: `cs-state session triage --class feature|risco`".
-
-`--protected-path` não acrescenta nada ao `--verify-cmd`: o motor prova no `verify` que ESTA delegação não alterou
-os protected (reprova com `protected_path alterado por esta delegação: <arquivo>`); trabalho de task-irmã em voo
-não conta. `--verify-cmd` com checagem crua da árvore sobre protected (`git status --porcelain`, `git diff
---quiet`) é recusado pelo `brief_valid` (D-1-03).
-
-#### `cs-state epic`
-
-Comando do board plano: num alvo em árvore recusa (exit 1) e aponta o comando da árvore (`start`, `close`, `move`, `plan`).
-
-```text
-usage: cs-state epic [-h] --id ID [--reason REASON] [--dry-run]
-                     {activate,done,drop}
-
-positional arguments:
-  {activate,done,drop}
-
-options:
-  -h, --help            show this help message and exit
-  --id ID
-  --reason REASON
+  --to TO
+  --avulsa
   --dry-run
 ```
 
-#### `cs-state feature`
-
-Comando do board plano: num alvo em árvore recusa (exit 1) e aponta o comando da árvore (`start`, `close`, `move`, `plan`).
+#### `cs-estado pausar`
 
 ```text
-usage: cs-state feature [-h] --id ID [--reason REASON] [--dry-run]
-                        {ready,start,done,drop}
+usage: cs-estado pausar [-h] --motivo MOTIVO [--dry-run] id
 
 positional arguments:
-  {ready,start,done,drop}
+  id
 
 options:
-  -h, --help            show this help message and exit
-  --id ID
-  --reason REASON
+  --motivo MOTIVO
   --dry-run
 ```
 
-#### `cs-state story`
-
-Comando do board plano: num alvo em árvore recusa (exit 1) e aponta o comando da árvore (`start`, `close`, `move`, `plan`).
+#### `cs-estado fechar`
 
 ```text
-usage: cs-state story [-h] --id ID [--reason REASON] [--dry-run]
-                      {ready,start,review,done,reject,requeue}
+usage: cs-estado fechar [-h] --resumo RESUMO [--devolver] [--motivo MOTIVO]
+                        [--dry-run]
+                        id
 
 positional arguments:
-  {ready,start,review,done,reject,requeue}
+  id
 
 options:
-  -h, --help            show this help message and exit
-  --id ID
-  --reason REASON
+  --resumo RESUMO
+  --devolver
+  --motivo MOTIVO
   --dry-run
 ```
 
-#### `cs-state sprint`
-
-Comando do board plano: num alvo em árvore recusa (exit 1) e aponta o comando da árvore (`start`, `close`, `move`, `plan`).
+#### `cs-estado reabrir`
 
 ```text
-usage: cs-state sprint [-h] [--id ID] [--goal GOAL] [--budget BUDGET]
-                       [--stories STORIES] [--add ADD] [--reason REASON]
-                       {plan,start,review,close}
+usage: cs-estado reabrir [-h] --motivo MOTIVO [--dry-run] id
 
 positional arguments:
-  {plan,start,review,close}
+  id
 
 options:
-  -h, --help            show this help message and exit
+  --motivo MOTIVO
+  --dry-run
+```
+
+#### `cs-estado buscar`
+
+```text
+usage: cs-estado buscar [-h] text
+
+positional arguments:
+  text
+
+options:
+```
+
+#### `cs-estado mostrar`
+
+```text
+usage: cs-estado mostrar [-h] id
+
+positional arguments:
+  id
+
+options:
+```
+
+#### `cs-estado arvore`
+
+```text
+usage: cs-estado arvore [-h] [--json]
+
+options:
+  --json
+```
+
+#### `cs-estado conferir`
+
+```text
+usage: cs-estado conferir [-h] id
+
+positional arguments:
+  id
+
+options:
+```
+
+#### `cs-estado migrar`
+
+```text
+usage: cs-estado migrar [-h] [--dry-run] {state-tree,state-format,item-status}
+
+positional arguments:
+  {state-tree,state-format,item-status}
+
+options:
+  --dry-run             state-format/item-status: lista o que muda e não
+                        escreve nada
+```
+
+#### `cs-estado sprint`
+
+```text
+usage: cs-estado sprint [-h] [--id ID] [--meta META] [--orcamento ORCAMENTO]
+                        [--historias HISTORIAS] [--adicionar ADICIONAR]
+                        [--motivo MOTIVO]
+                        {planejar,iniciar,revisar,fechar}
+
+positional arguments:
+  {planejar,iniciar,revisar,fechar}
+
+options:
   --id ID
-  --goal GOAL
-  --budget BUDGET
-  --stories STORIES
-  --add ADD
-  --reason REASON
+  --meta META
+  --orcamento ORCAMENTO
+  --historias HISTORIAS
+  --adicionar ADICIONAR
+  --motivo MOTIVO
 ```
 
-#### `cs-state session`
+#### `cs-estado sessao`
 
 ```text
-usage: cs-state session [-h] [--request REQUEST] [--mode {assistido,autonomo}]
-                        [--class KLASS] [--why WHY] [--assume ASSUME]
-                        [--note NOTE] [--by BY] [--verdict VERDICT]
-                        [--findings FINDINGS]
-                        {start,triage,confirm,answer,plan,execute,replan,verify,review,report,close,status}
+usage: cs-estado sessao [-h] [--pedido PEDIDO] [--modo {assistido,autonomo}]
+                        [--classe CLASSE] [--porque PORQUE]
+                        [--premissa PREMISSA] [--nota NOTA] [--por POR]
+                        [--veredito VEREDITO] [--achados ACHADOS]
+                        {iniciar,triar,confirmar,responder,planejar,executar,replanejar,verificar,revisar,relatorio,fechar,status}
 
 positional arguments:
-  {start,triage,confirm,answer,plan,execute,replan,verify,review,report,close,status}
+  {iniciar,triar,confirmar,responder,planejar,executar,replanejar,verificar,revisar,relatorio,fechar,status}
 
 options:
-  --request REQUEST
-  --mode {assistido,autonomo}
-  --class KLASS
-  --why WHY
-  --assume ASSUME
-  --note NOTE
-  --by BY
-  --verdict VERDICT
-  --findings FINDINGS
+  --pedido PEDIDO
+  --modo {assistido,autonomo}
+  --classe CLASSE
+  --porque PORQUE
+  --premissa PREMISSA
+  --nota NOTA
+  --por POR
+  --veredito VEREDITO
+  --achados ACHADOS
 ```
 
-#### `cs-state ready`
+#### `cs-estado preparar`
 
 ```text
-usage: cs-state ready [-h] [--task TASK] [task_pos]
+usage: cs-estado preparar [-h] [--tarefa TAREFA] [task_pos]
 
 positional arguments:
   task_pos
 
 options:
-  --task TASK
+  --tarefa TAREFA
 ```
 
-#### `cs-state dispatch`
-
-No **Claude Code** não é comando do agente principal: o despacho legítimo é a ferramenta **Agent** com o id da
-delegação BRIEFED na `description` — o hook `pre-agent` faz a transição e grava o `tool_use_id`; o guard bloqueia
-`cs-state dispatch` no Bash do principal (exit 2) em qualquer forma, inclusive com `--manual`, porque o despacho só
-de estado não lança subagente e gastaria a tentativa (despacho fantasma, D-1-02). **Fora do Claude Code** (Cursor,
-Copilot, Codex — sem hook `pre-agent`) o caminho é `cs-state dispatch --task T --manual [--model M]`: declara a
-execução, grava `tool_use_id: "manual:<timestamp>"` e `dispatch_origin: "manual"` e consome a tentativa
-normalmente. Sem `--tool-use-id` e sem `--manual` o CLI recusa (exit 1, depois das guardas). Delegação legada
-DISPATCHED sem `tool_use_id`: `cs-state return --task T --reason "despacho fantasma"` + `cs-state retry --task T
---findings "..."` devolvem a tentativa.
+#### `cs-estado despachar`
 
 ```text
-usage: cs-state dispatch [-h] [--task TASK] [--model MODEL]
-                         [--tool-use-id TOOL_USE_ID] [--manual]
-                         [task_pos]
+usage: cs-estado despachar [-h] [--tarefa TAREFA] [--modelo MODELO]
+                           [--tool-use-id TOOL_USE_ID] [--manual]
+                           [task_pos]
 
 positional arguments:
   task_pos
 
 options:
-  --task TASK
-  --model MODEL
+  --tarefa TAREFA
+  --modelo MODELO
   --tool-use-id TOOL_USE_ID
                         id do tool_use do Agent que lançou o subagente (o hook
                         pre-agent passa); sem ele (e sem --manual) o CLI
@@ -1469,386 +1745,440 @@ options:
                         ferramenta Agent)
 ```
 
-#### `cs-state submit`
+#### `cs-estado entregar`
 
 ```text
-usage: cs-state submit [-h] [--task TASK] [--files-changed FILES_CHANGED]
-                       [--check CHECK] [--risk RISK]
-                       [--handoff-notes HANDOFF_NOTES] [--from FROM_FILE]
-                       [task_pos]
+usage: cs-estado entregar [-h] [--tarefa TAREFA]
+                          [--arquivos-alterados ARQUIVOS_ALTERADOS]
+                          [--check CHECK] [--risco RISCO]
+                          [--handoff-notes HANDOFF_NOTES] [--from FROM]
+                          [task_pos]
 
 positional arguments:
   task_pos
 
 options:
-  --task TASK
-  --files-changed FILES_CHANGED
+  --tarefa TAREFA
+  --arquivos-alterados ARQUIVOS_ALTERADOS
   --check CHECK
-  --risk RISK
+  --risco RISCO
   --handoff-notes HANDOFF_NOTES
-  --from FROM_FILE
+  --from FROM
 ```
 
-#### `cs-state return`
+#### `cs-estado devolver`
 
 ```text
-usage: cs-state return [-h] [--task TASK] [--reason REASON] [task_pos]
+usage: cs-estado devolver [-h] [--tarefa TAREFA] [--motivo MOTIVO] [task_pos]
 
 positional arguments:
   task_pos
 
 options:
-  --task TASK
-  --reason REASON
+  --tarefa TAREFA
+  --motivo MOTIVO
 ```
 
-#### `cs-state verify`
+#### `cs-estado verificar`
 
 ```text
-usage: cs-state verify [-h] [--task TASK] [task_pos]
+usage: cs-estado verificar [-h] [--tarefa TAREFA] [task_pos]
 
 positional arguments:
   task_pos
 
 options:
-  --task TASK
+  --tarefa TAREFA
 ```
 
-#### `cs-state review`
+#### `cs-estado revisar`
 
 ```text
-usage: cs-state review [-h] [--task TASK] --by BY --verdict VERDICT
-                       [--findings FINDINGS]
-                       [task_pos]
+usage: cs-estado revisar [-h] [--tarefa TAREFA] --por POR --veredito VEREDITO
+                         [--achados ACHADOS]
+                         [task_pos]
 
 positional arguments:
   task_pos
 
 options:
-  --task TASK
-  --by BY
-  --verdict VERDICT
-  --findings FINDINGS
+  --tarefa TAREFA
+  --por POR
+  --veredito VEREDITO
+  --achados ACHADOS
 ```
 
-#### `cs-state accept`
+#### `cs-estado aceitar`
 
 ```text
-usage: cs-state accept [-h] [--task TASK] [task_pos]
+usage: cs-estado aceitar [-h] [--tarefa TAREFA] [task_pos]
 
 positional arguments:
   task_pos
 
 options:
-  --task TASK
+  --tarefa TAREFA
 ```
 
-#### `cs-state reject`
+#### `cs-estado rejeitar`
 
 ```text
-usage: cs-state reject [-h] [--task TASK] [--reason REASON] [task_pos]
+usage: cs-estado rejeitar [-h] [--tarefa TAREFA] [--motivo MOTIVO] [task_pos]
 
 positional arguments:
   task_pos
 
 options:
-  --task TASK
-  --reason REASON
+  --tarefa TAREFA
+  --motivo MOTIVO
 ```
 
-#### `cs-state retry`
-
-De `REJECTED` consome tentativa (`--findings` ou o `reject_reason`). De `ESCALATED`/`ABSTAINED` é a **retomada por
-decisão humana**: exige `--decision` (ou `--findings`), não consome tentativa e tira a task do bloqueio (→ READY).
+#### `cs-estado repetir`
 
 ```text
-
-```
-
-#### `cs-state escalate`
-
-```text
-usage: cs-state escalate [-h] [--task TASK] [--reason REASON] [task_pos]
+usage: cs-estado repetir [-h] [--tarefa TAREFA] [--achados ACHADOS]
+                         [--decisao DECISAO]
+                         [task_pos]
 
 positional arguments:
   task_pos
 
 options:
-  --task TASK
-  --reason REASON
+  --tarefa TAREFA
+  --achados ACHADOS
+  --decisao DECISAO  decisão do humano ao retomar/trocar de agente uma
+                     delegação ESCALATED/ABSTAINED
 ```
 
-#### `cs-state block`
+#### `cs-estado escalar`
 
 ```text
-usage: cs-state block [-h] [--task TASK] [--reason REASON] [task_pos]
+usage: cs-estado escalar [-h] [--tarefa TAREFA] [--motivo MOTIVO] [task_pos]
 
 positional arguments:
   task_pos
 
 options:
-  --task TASK
-  --reason REASON
+  --tarefa TAREFA
+  --motivo MOTIVO
 ```
 
-#### `cs-state reroute`
-
-Também sai de `ESCALATED`/`ABSTAINED` (saída "trocar de agente"); `--decision` vale como motivo.
+#### `cs-estado bloquear`
 
 ```text
+usage: cs-estado bloquear [-h] [--tarefa TAREFA] [--motivo MOTIVO] [task_pos]
 
+positional arguments:
+  task_pos
+
+options:
+  --tarefa TAREFA
+  --motivo MOTIVO
 ```
 
-#### `cs-state abstain`
+#### `cs-estado redirecionar`
 
 ```text
-usage: cs-state abstain [-h] [--task TASK] [--reason REASON] [--kind KIND]
+usage: cs-estado redirecionar [-h] [--tarefa TAREFA] [--motivo MOTIVO]
+                              [--decisao DECISAO] --agent AGENT
+                              [--caminho-permitido CAMINHO_PERMITIDO]
+                              [task_pos]
+
+positional arguments:
+  task_pos
+
+options:
+  --tarefa TAREFA
+  --motivo MOTIVO
+  --decisao DECISAO     decisão do humano ao retomar/trocar de agente uma
+                        delegação ESCALATED/ABSTAINED
+  --agent AGENT
+  --caminho-permitido CAMINHO_PERMITIDO
+```
+
+#### `cs-estado abster`
+
+```text
+usage: cs-estado abster [-h] [--tarefa TAREFA] [--motivo MOTIVO] [--kind KIND]
                         [task_pos]
 
 positional arguments:
   task_pos
 
 options:
-  --task TASK
-  --reason REASON
+  --tarefa TAREFA
+  --motivo MOTIVO
   --kind KIND
 ```
 
-#### `cs-state delegate`
+#### `cs-estado delegar`
 
 ```text
-usage: cs-state delegate [-h] [--task TASK] [task_pos]
+usage: cs-estado delegar [-h] [--tarefa TAREFA] [task_pos]
 
 positional arguments:
   task_pos
 
 options:
-  --task TASK
+  --tarefa TAREFA
 ```
 
-#### `cs-state drop`
-
-Descarta a task por decisão humana: delegação `ESCALATED`/`ABSTAINED`/`REJECTED` → `DROPPED` e task → `DROPPED`
-(fechada; não segura `session verify`/`report`). Também retira a task NÃO INICIADA (sem delegação), por exemplo uma
-planejada que não vale mais. `--reason` obrigatório; `DROPPED` é terminal.
+#### `cs-estado emendar`
 
 ```text
-
-```
-
-#### `cs-state reverify`
-
-REJECTED (falha de AMBIENTE) ou ESCALATED → RETURNED e roda o verify de novo, sem novo despacho (não consome
-tentativa). Falha de código de REJECTED é recusada (use `retry`).
-
-```text
-usage: cs-state reverify [-h] [--task TASK] [task_pos]
+usage: cs-estado emendar [-h] [--tarefa TAREFA] --campo CAMPO --depois DEPOIS
+                         --motivo MOTIVO [--achado-por ACHADO_POR]
+                         [task_pos]
 
 positional arguments:
   task_pos
 
 options:
-  --task TASK
+  --tarefa TAREFA
+  --campo CAMPO
+  --depois DEPOIS       valor em JSON5 (ou texto simples)
+  --motivo MOTIVO
+  --achado-por ACHADO_POR
 ```
 
-#### `cs-state waive-verify`
-
-Exceção de AMBIENTE com portão humano: REJECTED/ESCALATED → VERIFIED com `verify_waiver`. Só quando o último verify
-da tentativa foi classificado `environment` (nunca teste/asserção); `--by` tem de ser o humano (≠ ator, ≠ agente do
-time, ≠ lead); `--evidence` cita a ferramenta ausente. O guard bloqueia o comando para agentes: o usuário roda no
-terminal dele. Review de gate continua obrigatória.
+#### `cs-estado instruir`
 
 ```text
-usage: cs-state waive-verify [-h] [--task TASK] [--by BY]
-                             [--evidence EVIDENCE] [--reason REASON]
-                             [task_pos]
+usage: cs-estado instruir [-h] [--tarefa TAREFA]
+                          [--fase {implement,verify,review}] [--agent AGENT]
+                          [task_pos]
 
 positional arguments:
   task_pos
 
 options:
-  --task TASK
-  --by BY              o HUMANO que assume a exceção (nunca o orquestrador nem
-                       um agente do time)
-  --evidence EVIDENCE  saída do verify mostrando a falha de AMBIENTE
-                       (ferramenta/módulo ausente)
-  --reason REASON
-```
-
-#### `cs-state legacy-ack`
-
-Reconhece na cadeia de eventos o histórico de um harness hotfixado à mão (transições hoje ilegais, ACCEPTED sem
-gate), para `validate --strict` voltar a passar sem legalizar o atalho para eventos novos. Ato do humano.
-
-```text
-usage: cs-state legacy-ack [-h] --reason REASON
-
-options:
-  --reason REASON
-```
-
-> 0.11.0 — `amend` numa task já iniciada regrava o arquivo da task e o `history` do item no mesmo evento.
-> `cs-state show <id>` (só leitura) imprime a task em Markdown; `cs-state migrate state-format [--dry-run]`
-> converte o estado `.json5` em `.json` por um evento encadeado (docs/10-arvore-de-estado.md).
-
-#### `cs-state amend`
-
-```text
-usage: cs-state amend [-h] [--task TASK] --field FIELD --after AFTER
-                      --reason REASON [--found-by FOUND_BY]
-                      [task_pos]
-
-positional arguments:
-  task_pos
-
-options:
-  --task TASK
-  --field FIELD
-  --after AFTER        valor em JSON5 (ou texto simples)
-  --reason REASON
-  --found-by FOUND_BY
-```
-
-#### `cs-state brief`
-
-```text
-usage: cs-state brief [-h] [--task TASK] [--phase {implement,verify,review}]
-                      [--agent AGENT]
-                      [task_pos]
-
-positional arguments:
-  task_pos
-
-options:
-  --task TASK
-  --phase {implement,verify,review}
+  --tarefa TAREFA
+  --fase {implement,verify,review}
   --agent AGENT
 ```
 
-#### `cs-state ask`
-
-Faixa **consulta** (classe `pergunta`): cria a consulta `ASK-n` já BRIEFED (sem task, sem story) e imprime a
-linha `Agent(...)` com o id para a `description`. O guard despacha, bloqueia toda escrita do subagente e fecha a
-consulta (ANSWERED) no SubagentStop. Consulta é descartável: o mesmo id não serve para outro despacho.
+#### `cs-estado descartar`
 
 ```text
-usage: cs-state ask [-h] [--paths PATHS [PATHS ...]] agent question
+usage: cs-estado descartar [-h] [--tarefa TAREFA] [--id ID] [--motivo MOTIVO]
+                           [task_pos]
+
+positional arguments:
+  task_pos
+
+options:
+  --tarefa TAREFA
+  --id ID          id da task ou da delegação (sinônimo de --task)
+  --motivo MOTIVO
+```
+
+#### `cs-estado reverificar`
+
+```text
+usage: cs-estado reverificar [-h] [--tarefa TAREFA] [task_pos]
+
+positional arguments:
+  task_pos
+
+options:
+  --tarefa TAREFA
+```
+
+#### `cs-estado dispensar-verificacao`
+
+```text
+usage: cs-estado dispensar-verificacao [-h] [--tarefa TAREFA] [--por POR]
+                                       [--evidencia EVIDENCIA]
+                                       [--motivo MOTIVO]
+                                       [task_pos]
+
+positional arguments:
+  task_pos
+
+options:
+  --tarefa TAREFA
+  --por POR             o HUMANO que assume a exceção (nunca o orquestrador
+                        nem um agente do time)
+  --evidencia EVIDENCIA
+                        saída do verify mostrando a falha de AMBIENTE
+                        (ferramenta/módulo ausente)
+  --motivo MOTIVO
+```
+
+#### `cs-estado versao`
+
+```text
+usage: cs-estado versao [-h]
+
+options:
+```
+
+#### `cs-estado reconhecer-legado`
+
+```text
+usage: cs-estado reconhecer-legado [-h] --motivo MOTIVO
+
+options:
+  --motivo MOTIVO
+```
+
+#### `cs-estado perguntar`
+
+```text
+usage: cs-estado perguntar [-h] [--caminhos CAMINHOS [CAMINHOS ...]]
+                           agent question
 
 positional arguments:
   agent
   question
 
 options:
-  --paths PATHS [PATHS ...]
+  --caminhos CAMINHOS [CAMINHOS ...]
                         globs onde o especialista deve olhar
 ```
 
-#### `cs-state consult`
-
-Cancela uma consulta que não vai voltar (BRIEFED/DISPATCHED → CANCELLED, `--reason` obrigatório).
+#### `cs-estado consultar`
 
 ```text
-usage: cs-state consult [-h] --id ID [--reason REASON] {cancel}
+usage: cs-estado consultar [-h] --id ID [--motivo MOTIVO] {cancelar}
 
 positional arguments:
-  {cancel}
+  {cancelar}
 
 options:
   --id ID
-  --reason REASON
+  --motivo MOTIVO
 ```
 
-#### `cs-state status`
+#### `cs-estado status`
 
 ```text
-usage: cs-state status [-h] [--task TASK]
+usage: cs-estado status [-h] [--tarefa TAREFA]
 
 options:
-  --task TASK
+  --tarefa TAREFA
 ```
 
-#### `cs-state board`
+#### `cs-estado quadro`
 
 ```text
-usage: cs-state board [-h]
-```
-
-#### `cs-state next`
-
-Sugere o próximo passo do estado; para story, feature, sprint ou épico sem filho aberto (contêiner vazio não entra), sugere `cs-state close <id> --summary "entregue"`. Para story planejada com a feature no backlog, aponta `cs-state move FEA-nnn --to SPR-nnn` e `cs-state start FEA-nnn`.
-
-```text
-usage: cs-state next [-h]
+usage: cs-estado quadro [-h] [--json]
 
 options:
-  -h, --help  show this help message and exit
+  --json      JSON puro (todo item é um dict com id)
 ```
 
-#### `cs-state why`
+#### `cs-estado proximo`
 
 ```text
-usage: cs-state why [-h] id
+usage: cs-estado proximo [-h]
+
+options:
+```
+
+#### `cs-estado validar`
+
+```text
+usage: cs-estado validar [-h] [--estrito] [--permitir-vazio]
+
+options:
+  --estrito
+  --permitir-vazio
+```
+
+#### `cs-estado porque`
+
+```text
+usage: cs-estado porque [-h] id
 
 positional arguments:
   id
+
+options:
 ```
 
-#### `cs-state autonomy`
-
-`resume --decision "…"`: mandato `ESCALATED` → `ACTIVE` (a decisão vai para a cadeia de eventos; a mesma evidência não
-reescala). `stop`: `ACTIVE`/`ESCALATED` → `STOPPED`.
+#### `cs-estado autonomia`
 
 ```text
+usage: cs-estado autonomia [-h] [--feature FEATURE] [--historia HISTORIA]
+                           [--spec SPEC] [--aceite ACEITE]
+                           [--arquivo-aceite ARQUIVO_ACEITE] [--classe CLASSE]
+                           [--orcamento ORCAMENTO] [--usd USD]
+                           [--motivo MOTIVO] [--decisao DECISAO]
+                           {iniciar,status,parar,relatorio,gasto,retomar}
 
+positional arguments:
+  {iniciar,status,parar,relatorio,gasto,retomar}
+
+options:
+  --feature FEATURE
+  --historia HISTORIA
+  --spec SPEC
+  --aceite ACEITE
+  --arquivo-aceite ARQUIVO_ACEITE
+  --classe CLASSE
+  --orcamento ORCAMENTO
+  --usd USD
+  --motivo MOTIVO
+  --decisao DECISAO     resume: a decisão do humano que destrava o mandato
+                        ESCALATED
 ```
 
-## `.swarm/bin/cs-mem` — memória e lições
+## `.swarm/motor/comandos/cs-memoria` — memória e lições
 
-#### `cs-mem`
+#### `cs-memoria`
 
 ```text
-usage: cs-mem [-h] [--root ROOT]
-              {add,correct,inject,archive,check,search,revalidate,consolidate,stats} ...
+usage: cs-memoria [-h] [--root ROOT]
+                  {adicionar,registrar-licao,retirar,injetar,arquivar,conferir,buscar,revalidar,consolidar,estatisticas,caderno} ...
 
 memória do harness (BM25, stdlib)
 
 positional arguments:
-  {add,correct,inject,archive,check,search,revalidate,consolidate,stats}
-    add                 entrada semântica (--text) ou lição de agente (--agent
-                        --rule)
-    correct             correção humana → lição do agente que errou
-    inject              lições do agente para o escopo (≤5, ≤1.500 chars; sem
+  {adicionar,registrar-licao,retirar,injetar,arquivar,conferir,buscar,revalidar,consolidar,estatisticas,caderno}
+    adicionar           entrada semântica (--texto) ou lição de agente
+                        (--agent --rule)
+    registrar-licao     correção humana → lição de quem errou (--fault
+                        agent|brief)
+    retirar             retrata uma lição (exige --motivo; nunca mais
+                        injetada)
+    injetar             lições do agente para o escopo (≤5, ≤1.500 chars; sem
                         archived/stale)
-    archive             aplica decaimento e teto (idempotente)
-    check               lições × arquivos alterados → checklist ≤5; executa
+    arquivar            aplica decaimento e teto (idempotente)
+    conferir            lições × arquivos alterados → checklist ≤5; executa
                         checks
+    caderno             regenera o bloco do caderno (.claude/agent-
+                        memory/<agente>/MEMORY.md) ou, com --check, confere
+                        (desatualizado = aviso; adulterado/ausente = exit 1)
 
 options:
   --root ROOT
 ```
 
-#### `cs-mem add`
+#### `cs-memoria adicionar`
 
 ```text
-usage: cs-mem add [-h] [--kind {fact,lesson,decision,term,rule}] [--text TEXT]
-                  [--rule RULE] [--why WHY] [--check CHECK] [--scope SCOPE]
-                  [--paths PATHS] [--tag TAG] [--evidence-file EVIDENCE_FILE]
-                  [--task TASK] [--fact FACT] [--commit COMMIT]
-                  [--founder FOUNDER] [--agent AGENT]
-                  [--source {human,review,reject,brief}] [--promote]
+usage: cs-memoria adicionar [-h] [--kind {fact,lesson,decision,term,rule}]
+                            [--texto TEXT] [--rule RULE] [--porque WHY]
+                            [--check CHECK] [--escopo SCOPE]
+                            [--caminhos PATHS] [--tag TAG]
+                            [--evidence-file EVIDENCE_FILE] [--tarefa TASK]
+                            [--fato FACT] [--commit COMMIT]
+                            [--founder FOUNDER] [--agent AGENT]
+                            [--source {human,review,reject,brief}] [--promote]
 
 options:
   --kind {fact,lesson,decision,term,rule}
-  --text TEXT
+  --texto TEXT
   --rule RULE
-  --why WHY
+  --porque WHY
   --check CHECK         comando que prova a lição (executado no verify)
-  --scope SCOPE
-  --paths PATHS
+  --escopo SCOPE
+  --caminhos PATHS
   --tag TAG
   --evidence-file EVIDENCE_FILE
-  --task TASK
-  --fact FACT
+  --tarefa TASK
+  --fato FACT
   --commit COMMIT
   --founder FOUNDER
   --agent AGENT
@@ -1856,67 +2186,72 @@ options:
   --promote
 ```
 
-#### `cs-mem correct`
+#### `cs-memoria registrar-licao`
 
 ```text
-usage: cs-mem correct [-h] --agent AGENT --wrong WRONG --right RIGHT --why WHY
-                      [--paths PATHS] [--check CHECK] [--evidence EVIDENCE]
-                      [--fault {agent,brief}] [--supersedes ID] [--dry-run]
+usage: cs-memoria registrar-licao [-h] --agent AGENT --errado WRONG
+                                  --certo RIGHT --porque WHY
+                                  [--caminhos PATHS] [--check CHECK]
+                                  [--evidencia EVIDENCE]
+                                  [--fault {agent,brief}] [--supersedes ID]
+                                  [--dry-run]
 
 options:
-  --agent AGENT
-  --wrong WRONG
-  --right RIGHT
-  --why WHY
-  --paths PATHS
+  --agent AGENT         o agente que executou a task
+  --errado WRONG
+  --certo RIGHT
+  --porque WHY
+  --caminhos PATHS
   --check CHECK
-  --evidence EVIDENCE  arquivo:linha (fingerprint p/ obsolescência)
-  --fault {agent,brief}  quem errou: agent (padrão: lição e caderno do agente) | brief (lição do lead, source=brief)
-  --supersedes ID      refina a lição ID (ela vira superseded e nunca mais é injetada)
-  --dry-run            prévia: mostra a lição formulada e NÃO grava nada
+  --evidencia EVIDENCE  arquivo:linha (fingerprint p/ obsolescência)
+  --fault {agent,brief}
+                        quem errou: agent (a task mandou X e o agente fez Y ⇒
+                        lição e caderno do agente; padrão) | brief (a task
+                        mandou X e o agente fez X ⇒ lição do lead,
+                        source=brief)
+  --supersedes ID       refina a lição ID (ela vira superseded e nunca mais é
+                        injetada)
+  --dry-run             prévia: mostra a lição formulada e NÃO grava nada
 ```
 
-#### `cs-mem retract`
+#### `cs-memoria retirar`
 
 ```text
-usage: cs-mem retract [-h] [--reason REASON] [--agent AGENT] id
+usage: cs-memoria retirar [-h] [--motivo REASON] [--agent AGENT] id
+
+positional arguments:
+  id
+
+options:
+  --motivo REASON
+  --agent AGENT
 ```
 
-`--reason` é obrigatório: sem ele a retratação é recusada. A lição retratada nunca mais é injetada, buscada como ativa
-nem escrita no caderno; o evento (com o motivo) é anexado a `lesson-events.jsonl`.
-
-#### `cs-mem notebook`
+#### `cs-memoria injetar`
 
 ```text
-usage: cs-mem notebook [-h] [--agent AGENT] [--check] [--json]
-```
-
-Regenera o bloco gerado do caderno `.claude/agent-memory/<agente>/MEMORY.md` (a área livre abaixo é preservada);
-`--check` só confere e não grava.
-
-#### `cs-mem inject`
-
-```text
-usage: cs-mem inject [-h] --agent AGENT [--paths PATHS] [--title TITLE]
-                     [--json]
+usage: cs-memoria injetar [-h] --agent AGENT [--caminhos PATHS]
+                          [--titulo TITLE] [--json]
 
 options:
   --agent AGENT
-  --paths PATHS
-  --title TITLE
+  --caminhos PATHS
+  --titulo TITLE
   --json
 ```
 
-#### `cs-mem archive`
+#### `cs-memoria arquivar`
 
 ```text
-usage: cs-mem archive [-h]
+usage: cs-memoria arquivar [-h]
+
+options:
 ```
 
-#### `cs-mem check`
+#### `cs-memoria conferir`
 
 ```text
-usage: cs-mem check [-h] --agent AGENT [--files FILES] [--no-run]
+usage: cs-memoria conferir [-h] --agent AGENT [--files FILES] [--no-run]
 
 options:
   --agent AGENT
@@ -1924,107 +2259,124 @@ options:
   --no-run
 ```
 
-#### `cs-mem search`
+#### `cs-memoria buscar`
 
 ```text
-usage: cs-mem search [-h] [-k K] [--paths PATHS] [--kind KIND] [--agent AGENT]
-                     [--include-stale] [--json]
-                     query
+usage: cs-memoria buscar [-h] [-k K] [--caminhos PATHS] [--kind KIND]
+                         [--agent AGENT] [--include-stale] [--json]
+                         query
 
 positional arguments:
   query
 
 options:
   -k K
-  --paths PATHS
+  --caminhos PATHS
   --kind KIND
   --agent AGENT
   --include-stale
   --json
 ```
 
-#### `cs-mem revalidate`
+#### `cs-memoria revalidar`
 
 ```text
-usage: cs-mem revalidate [-h]
-```
-
-#### `cs-mem consolidate`
-
-```text
-usage: cs-mem consolidate [-h] [--task TASK] [--agent AGENT]
+usage: cs-memoria revalidar [-h]
 
 options:
-  --task TASK
+```
+
+#### `cs-memoria consolidar`
+
+```text
+usage: cs-memoria consolidar [-h] [--tarefa TASK] [--agent AGENT]
+
+options:
+  --tarefa TASK
   --agent AGENT
 ```
 
-#### `cs-mem stats`
+#### `cs-memoria estatisticas`
 
 ```text
-usage: cs-mem stats [-h]
+usage: cs-memoria estatisticas [-h]
+
+options:
 ```
 
-## `.swarm/bin/cs-session` — sessão
-
-#### `cs-session`
+#### `cs-memoria caderno`
 
 ```text
-usage: cs-session [-h] [--root ROOT] {save,load} ...
+usage: cs-memoria caderno [-h] [--agent AGENT] [--check] [--json]
+
+options:
+  --agent AGENT  só este agente (padrão: todo agente do time com lição ou
+                 caderno)
+  --check        só confere; não grava
+  --json
+```
+
+## `.swarm/motor/comandos/cs-sessao` — sessão
+
+#### `cs-sessao`
+
+```text
+usage: cs-sessao [-h] [--root ROOT] {salvar,carregar} ...
 
 positional arguments:
-  {save,load}
+  {salvar,carregar}
 
 options:
   --root ROOT
 ```
 
-#### `cs-session save`
+#### `cs-sessao salvar`
 
 ```text
-usage: cs-session save [-h] [--did DID] [--next NEXT_] [--blocked BLOCKED]
-                       [--decision DECISION] [--commit] [--check]
+usage: cs-sessao salvar [-h] [--feito DID] [--proximo NEXT_]
+                        [--bloqueado BLOCKED] [--decisao DECISION] [--commit]
+                        [--check]
 
 options:
-  --did DID
-  --next NEXT_
-  --blocked BLOCKED
-  --decision DECISION
+  --feito DID
+  --proximo NEXT_
+  --bloqueado BLOCKED
+  --decisao DECISION
   --commit
   --check              só confere se o save existe e o carimbo bate (exit 0/1)
 ```
 
-Na árvore de estado, `--did`, `--next`, `--blocked` e `--decision` ficam no carimbo (fora dos 8 blocos) e o `cs-session load` (e o `load --brief`) mostra did, next, blocked e decision antes dos 8 blocos; sem argumentos o save é o de sempre.
+Na árvore de estado, `--feito`/`--proximo`/`--bloqueado`/`--decisao` ficam no carimbo da sessão (campos did, next, blocked e decision) e o `carregar` mostra did, next, blocked e decision antes dos 8 blocos.
 
-#### `cs-session load`
+#### `cs-sessao carregar`
 
 ```text
-usage: cs-session load [-h] [--brief]
+usage: cs-sessao carregar [-h] [--brief]
 
 options:
   --brief     saída JSON para o hook SessionStart
 ```
 
-## `.swarm/bin/cs-route` — roteador de modelos
+## `.swarm/motor/comandos/cs-rota` — roteador de modelos
 
-#### `cs-route`
+#### `cs-rota`
 
 ```text
-usage: cs-route [-h] [--root ROOT]
-                {recommend,override,outcome,anular,stats} ...
+usage: cs-rota [-h] [--root ROOT]
+               {recomendar,sobrepor,resultado,anular,estatisticas} ...
 
 positional arguments:
-  {recommend,override,outcome,anular,stats}
-    outcome             registra outcome manual (sem procedência não treina)
+  {recomendar,sobrepor,resultado,anular,estatisticas}
+    resultado           registra outcome manual (sem procedência não treina)
 
 options:
   --root ROOT
 ```
 
-#### `cs-route recommend`
+#### `cs-rota recomendar`
 
 ```text
-usage: cs-route recommend [-h] [--act ACT] id
+usage: cs-rota recomendar [-h] [--act ACT] id
 
 positional arguments:
   id
@@ -2033,82 +2385,378 @@ options:
   --act ACT
 ```
 
-#### `cs-route override`
+#### `cs-rota sobrepor`
 
 ```text
-usage: cs-route override [-h] --model MODEL --reason REASON id
+usage: cs-rota sobrepor [-h] --modelo MODEL --motivo REASON id
 
 positional arguments:
   id
 
 options:
-  --model MODEL
-  --reason REASON
+  --modelo MODEL
+  --motivo REASON
 ```
 
-#### `cs-route outcome`
+#### `cs-rota resultado`
 
 ```text
-usage: cs-route outcome [-h] [--success] [--provenance PROCEDENCIA] id
+usage: cs-rota resultado [-h] [--sucesso] [--procedencia PROCEDENCIA] id
 
 positional arguments:
   id
 
 options:
-  --success
-  --provenance PROCEDENCIA
+  --sucesso
+  --procedencia PROCEDENCIA
 ```
 
-#### `cs-route anular`
+#### `cs-rota anular`
 
 ```text
-usage: cs-route anular [-h] --at AT --reason MOTIVO
+usage: cs-rota anular [-h] --at AT --motivo MOTIVO
 
 options:
   --at AT
-  --reason MOTIVO
+  --motivo MOTIVO
 ```
 
-#### `cs-route stats`
+#### `cs-rota estatisticas`
 
 ```text
-usage: cs-route stats [-h]
+usage: cs-rota estatisticas [-h]
+
+options:
 ```
 
-## `.swarm/bin/cs-precommit`
+## `.swarm/motor/comandos/cs-autonomo` — modo autônomo (atos humanos só no terminal)
 
-Script `sh` sem argumentos (template `scripts/harness/templates/bin/cs-precommit`), instalado como hook
+#### `cs-autonomo`
+
+```text
+usage: cs-autonomo [-h] [--root ROOT] [--actor ACTOR]
+                   {propor,senha,conferir,aprovar,emendar,abortar,parar,resolver,avancar,status,planejar,refletir,orfao,revisao-final,escalar,pausar,retomar,gastar,relatorio} ...
+
+piloto do modo autônomo (mandato M5)
+
+positional arguments:
+  {propor,senha,conferir,aprovar,emendar,abortar,parar,resolver,avancar,status,planejar,refletir,orfao,revisao-final,escalar,pausar,retomar,gastar,relatorio}
+
+options:
+  --root ROOT
+  --actor ACTOR
+```
+
+#### `cs-autonomo propor`
+
+```text
+usage: cs-autonomo propor [-h] [--feature FEATURE] [--sprint SPRINT]
+                          [--spec SPEC] [--objetivo OBJETIVO] [--nos NOS]
+                          [--criterio CRITERIO] [--regressao REGRESSAO]
+                          [--classe CLASSE] [--gate GATE]
+                          [--rigor {lean,standard,paranoid}]
+
+options:
+  --feature FEATURE
+  --sprint SPRINT
+  --spec SPEC
+  --objetivo OBJETIVO
+  --nos NOS
+  --criterio CRITERIO
+  --regressao REGRESSAO
+  --classe CLASSE
+  --gate GATE
+  --rigor {lean,standard,paranoid}
+```
+
+#### `cs-autonomo senha`
+
+```text
+usage: cs-autonomo senha [-h] {definir}
+
+positional arguments:
+  {definir}
+
+options:
+```
+
+#### `cs-autonomo conferir`
+
+```text
+usage: cs-autonomo conferir [-h]
+
+options:
+```
+
+#### `cs-autonomo aprovar`
+
+```text
+usage: cs-autonomo aprovar [-h] [--por POR] [--orcamento ORCAMENTO]
+
+options:
+  --por POR
+  --orcamento ORCAMENTO
+```
+
+#### `cs-autonomo emendar`
+
+```text
+usage: cs-autonomo emendar [-h] [--por POR] [--orcamento ORCAMENTO]
+                           [--motivo MOTIVO]
+
+options:
+  --por POR
+  --orcamento ORCAMENTO
+  --motivo MOTIVO
+```
+
+#### `cs-autonomo abortar`
+
+```text
+usage: cs-autonomo abortar [-h] [--por POR] [--motivo MOTIVO]
+
+options:
+  --por POR
+  --motivo MOTIVO
+```
+
+#### `cs-autonomo parar`
+
+```text
+usage: cs-autonomo parar [-h] [--por POR] [--motivo MOTIVO]
+
+options:
+  --por POR
+  --motivo MOTIVO
+```
+
+#### `cs-autonomo resolver`
+
+```text
+usage: cs-autonomo resolver [-h] --escolha ESCOLHA [--por POR]
+                            [--decisao DECISAO] [--agent AGENT]
+                            [--escalada ESCALADA]
+
+options:
+  --escolha ESCOLHA
+  --por POR
+  --decisao DECISAO
+  --agent AGENT
+  --escalada ESCALADA
+```
+
+#### `cs-autonomo avancar`
+
+```text
+usage: cs-autonomo avancar [-h] [--json]
+
+options:
+  --json
+```
+
+#### `cs-autonomo status`
+
+```text
+usage: cs-autonomo status [-h] [--json] [--brief]
+
+options:
+  --json
+  --brief
+```
+
+#### `cs-autonomo planejar`
+
+```text
+usage: cs-autonomo planejar [-h]
+                            {adicionar-no,editar-no,reiniciar,submeter} ...
+
+positional arguments:
+  {adicionar-no,editar-no,reiniciar,submeter}
+
+options:
+```
+
+#### `cs-autonomo planejar adicionar-no`
+
+```text
+usage: cs-autonomo planejar adicionar-no [-h] --id ID [--tipo {US,BUG,FIX}]
+                                         [--agent AGENT] [--titulo TITULO]
+                                         [--caminho CAMINHO] [--deps DEPS]
+                                         [--cobre COBRE]
+                                         [--verificacao VERIFICACAO]
+                                         [--teste TESTE]
+
+options:
+  --id ID
+  --tipo {US,BUG,FIX}
+  --agent AGENT
+  --titulo TITULO
+  --caminho CAMINHO
+  --deps DEPS
+  --cobre COBRE
+  --verificacao VERIFICACAO
+  --teste TESTE
+```
+
+#### `cs-autonomo planejar editar-no`
+
+```text
+usage: cs-autonomo planejar editar-no [-h] --id ID [--tipo {US,BUG,FIX}]
+                                      [--agent AGENT] [--titulo TITULO]
+                                      [--caminho CAMINHO] [--deps DEPS]
+                                      [--cobre COBRE]
+                                      [--verificacao VERIFICACAO]
+                                      [--teste TESTE]
+
+options:
+  --id ID
+  --tipo {US,BUG,FIX}
+  --agent AGENT
+  --titulo TITULO
+  --caminho CAMINHO
+  --deps DEPS
+  --cobre COBRE
+  --verificacao VERIFICACAO
+  --teste TESTE
+```
+
+#### `cs-autonomo planejar reiniciar`
+
+```text
+usage: cs-autonomo planejar reiniciar [-h]
+
+options:
+```
+
+#### `cs-autonomo planejar submeter`
+
+```text
+usage: cs-autonomo planejar submeter [-h] [--motivo MOTIVO]
+                                     [--evidencia EVIDENCIA]
+
+options:
+  --motivo MOTIVO
+  --evidencia EVIDENCIA
+```
+
+#### `cs-autonomo refletir`
+
+```text
+usage: cs-autonomo refletir [-h] [--texto TEXTO] [--evidencia EVIDENCIA] task
+
+positional arguments:
+  task
+
+options:
+  --texto TEXTO
+  --evidencia EVIDENCIA
+```
+
+#### `cs-autonomo orfao`
+
+```text
+usage: cs-autonomo orfao [-h] task
+
+positional arguments:
+  task
+
+options:
+```
+
+#### `cs-autonomo revisao-final`
+
+```text
+usage: cs-autonomo revisao-final [-h] --por POR --veredito VEREDITO
+                                 [--achados ACHADOS]
+
+options:
+  --por POR
+  --veredito VEREDITO
+  --achados ACHADOS
+```
+
+#### `cs-autonomo escalar`
+
+```text
+usage: cs-autonomo escalar [-h] --condicao CONDICAO [--evidencia EVIDENCIA]
+                           [--no NO]
+
+options:
+  --condicao CONDICAO
+  --evidencia EVIDENCIA
+  --no NO
+```
+
+#### `cs-autonomo pausar`
+
+```text
+usage: cs-autonomo pausar [-h] [--motivo MOTIVO]
+
+options:
+  --motivo MOTIVO
+```
+
+#### `cs-autonomo retomar`
+
+```text
+usage: cs-autonomo retomar [-h]
+
+options:
+```
+
+#### `cs-autonomo gastar`
+
+```text
+usage: cs-autonomo gastar [-h] --usd USD
+
+options:
+  --usd USD
+```
+
+#### `cs-autonomo relatorio`
+
+```text
+usage: cs-autonomo relatorio [-h] [--json]
+
+options:
+  --json
+```
+<!-- cli:fim -->
+
+## `.swarm/motor/comandos/cs-pre-commit`
+
+Script `sh` sem argumentos (template em `scripts/harness/templates/bin/`), instalado como hook
 `pre-commit` do git com `cs.py harness install --git-hook`. Roda o validador do estado
-(`.swarm/harness/validate.py --root <raiz>`) e depois `guard.py check-diff --staged` (arquivos staged ×
+(`.swarm/motor/harness/validate.py --root <raiz>`) e depois `guard.py check-diff --staged` (arquivos staged ×
 território). É o enforcement **E2** (depois do fato) para plataformas sem hook.
 
-## Alvos `make` (`specialists.mk`)
+## Alvos `make` (`.swarm/motor/atalhos.mk`)
 
 Camada fina: cada alvo chama o script e nada mais. Variáveis: `ID=<task>`, `FEAT=<feature>`, `Q=<consulta>`,
-`ARGS='<flags>'`. Alvo cujo nome já existe no Makefile do alvo ganha prefixo `cs-`.
+`ARGS='<flags>'`. Alvo cujo nome já existe no Makefile do alvo ganha prefixo `cs-` (o `Makefile` da raiz só recebe o `include` com `harness install --makefile`; sem ele, `make -f .swarm/motor/atalhos.mk <alvo>`).
 
 | Alvo | Executa |
 |---|---|
-| `next` | `cs-state next` |
-| `board` | `cs-state board` |
-| `new-epic` / `new-sprint` / `new-feature` / `new-story` / `new-task` | `cs-state new epic $(ARGS)` / `cs-state new sprint $(ARGS)` / `cs-state new feature $(ARGS)` / `cs-state new story $(ARGS)` / `cs-state new task $(ARGS)` |
-| `plan` | `cs-state plan $(ARGS)` (`ARGS='<id> --sprint SPR-nnn'`) |
-| `sprint-start` / `sprint-review` / `sprint-close` | `cs-state sprint start $(ARGS)` / `cs-state sprint review $(ARGS)` / `cs-state sprint close $(ARGS)` |
-| `brief ID=` | `cs-state brief --task $(ID) $(ARGS)` |
-| `dispatch ID=` | `cs-state dispatch --task $(ID) --manual $(ARGS)` (plataforma sem hook `pre-agent`; no Claude Code despache pela ferramenta Agent) |
-| `verify ID=` | `cs-state verify --task $(ID)` |
-| `review ID=` | `cs-state review --task $(ID) $(ARGS)` |
-| `accept ID=` | `cs-state accept --task $(ID)` |
-| `reject ID=` | `cs-state reject --task $(ID) $(ARGS)` |
-| `abstain ID=` | `cs-state abstain --task $(ID) $(ARGS)` |
-| `session-save` / `session-load` | `cs-session save $(ARGS)` / `cs-session load` |
-| `mem Q=` | `cs-mem search "$(Q)"` |
-| `autonomy-start FEAT=` | `cs-state autonomy start --feature $(FEAT) $(ARGS)` |
-| `autonomy-status` | `cs-state autonomy status` |
-| `selftest` | `python3 .swarm/harness/selftest.py --root .` |
-| `validate` | `python3 .swarm/harness/validate.py --strict --allow-empty --root .` |
-| `drift` | `python3 .swarm/harness/selftest.py --drift --root .` |
-| `help` | lista os alvos |
+| `proximo-passo` | `cs-estado proximo` |
+| `quadro-de-trabalho` | `cs-estado quadro` |
+| `criar-epico` / `criar-sprint` / `criar-feature` / `criar-historia` / `criar-tarefa` | `cs-estado criar epico $(ARGS)` / `cs-estado criar sprint $(ARGS)` / `cs-estado criar feature $(ARGS)` / `cs-estado criar historia $(ARGS)` / `cs-estado criar tarefa $(ARGS)` |
+| `planejar-item-na-sprint` | `cs-estado planejar $(ARGS)` (`ARGS='<id> --sprint SPR-nnn'`) |
+| `iniciar-sprint` / `revisar-sprint` / `fechar-sprint` | `cs-estado sprint iniciar $(ARGS)` / `cs-estado sprint revisar $(ARGS)` / `cs-estado sprint fechar $(ARGS)` |
+| `gerar-instrucao-da-tarefa ID=` | `cs-estado instruir --tarefa $(ID) $(ARGS)` |
+| `despachar-tarefa ID=` | `cs-estado despachar --tarefa $(ID) --manual $(ARGS)` (plataforma sem hook `pre-agent`; no Claude Code despache pela ferramenta Agent) |
+| `verificar-tarefa ID=` | `cs-estado verificar --tarefa $(ID)` |
+| `revisar-tarefa ID=` | `cs-estado revisar --tarefa $(ID) $(ARGS)` |
+| `aceitar-tarefa ID=` | `cs-estado aceitar --tarefa $(ID)` |
+| `rejeitar-tarefa ID=` | `cs-estado rejeitar --tarefa $(ID) $(ARGS)` |
+| `abster-se-da-tarefa ID=` | `cs-estado abster --tarefa $(ID) $(ARGS)` |
+| `salvar-sessao` / `carregar-sessao` | `cs-sessao salvar $(ARGS)` / `cs-sessao carregar` |
+| `buscar-na-memoria Q=` | `cs-memoria buscar "$(Q)"` |
+| `iniciar-autonomia FEAT=` | `cs-estado autonomia iniciar --feature $(FEAT) $(ARGS)` |
+| `status-autonomia` | `cs-estado autonomia status` |
+| `rodar-autoteste` | `python3 .swarm/motor/harness/selftest.py --root .` |
+| `validar-estado` | `python3 .swarm/motor/harness/validate.py --strict --allow-empty --root .` |
+| `conferir-integridade-do-motor` | `python3 .swarm/motor/harness/selftest.py --drift --root .` |
+| `ajuda` | lista os alvos |
 
 ## Scripts de avaliação (só na skill)
 
@@ -2142,6 +2790,6 @@ Divergências encontradas ao gerar esta referência (o código é a fonte; a lis
   `references/harness.md` passam `claude-code,cursor,copilot,codex`. O valor `claude-code` é aceito e
   ignorado na geração de adapters (os hooks do Claude Code são instalados de qualquer forma, salvo
   `--no-settings`).
-- `cs-route --help` só descreve `outcome`; `recommend`, `override`, `anular` e `stats` não têm texto de ajuda.
-- Vários parâmetros de `cs-state` não têm texto de ajuda; o significado está em `references/harness.md` §3 e em
+- `cs-rota --help` só descreve `resultado`; `recomendar`, `sobrepor`, `anular` e `estatisticas` não têm texto de ajuda.
+- Vários parâmetros de `cs-estado` não têm texto de ajuda; o significado está em `references/harness.md` §3 e em
   [02-harness.md](02-harness.md).

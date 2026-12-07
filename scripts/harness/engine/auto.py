@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""cs-auto — piloto do modo autônomo `mandato` (máquina M5 em machines.json5 → machines.mandato).
+"""cs-autonomo — piloto do modo autônomo `mandato` (máquina M5 em machines.json5 → machines.mandato).
 
 Princípio do founder: TUDO que é mecânico é deste script — próxima ação, ondas, verify, accept, close de task,
 integração (regressão + aceite por critério), progresso, orçamento (corte de 80%), parada, escalada, retomada e órfãos.
 O modelo só executa os nós de julgamento que o `tick` pede (PLAN/REPLAN, DISPATCH, REVIEW, REFLECT, FINAL_REVIEW,
-ANSWER_ORPHAN). Portões HUMANOS (approve, amend, resolve, stop, abort) exigem `--by <humano>` e o guard bloqueia o
+ANSWER_ORPHAN). Portões HUMANOS (approve, amend, resolve, stop, abort) exigem `--por <humano>` e o guard bloqueia o
 modelo de rodá-los. O `approve` exige ainda a SENHA do humano digitada no terminal (engine/senha.py: stdin tty +
 /dev/tty sem eco; nada por argumento, ambiente ou pipe) e grava no evento `mandato.approve` um SELO HMAC (mandato,
 hash do plano, orçamento, seq, ts). `senha definir` e `conferir` (recalcula as HMACs) também são atos humanos.
 Antes de qualquer avanço o motor confere o selo do último approve na cadeia (formato, mandato, orçamento e hash do
-plano atual); sem a senha ele NÃO verifica a HMAC — só o `cs-auto conferir` do humano verifica.
+plano atual); sem a senha ele NÃO verifica a HMAC — só o `cs-autonomo conferir` do humano verifica.
 
 Toda transição de M5 passa por engine.transition (guardas em engine.GUARDS, eventos encadeados `mandato.<transição>` com
 `de`, `para`, `guardas` e, na recusa interna, `guardas_recusadas`). Recusa pela CLI: exit 1 com `guarda <nome>: <problema>`
 no stderr. Relógio: CS_NOW (hcore.now_dt). Estado em árvore (iter10): os nós do plano viram tasks da feature ativa.
 
-  cs-auto propose|approve|amend|abort|stop|resolve|tick|status|plan|reflect|orphan|final-review|escalate|pause|resume|
+  cs-autonomo propor|approve|amend|abort|stop|resolve|tick|status|plan|reflect|orphan|final-review|escalate|pause|resume|
           spend|report|senha definir|conferir   (python3 auto.py --root <alvo> ...; ver ESPEC campanha-M5 §2.3)
 """
 import argparse
@@ -34,6 +34,7 @@ for _p in (HERE, os.path.join(os.path.dirname(os.path.dirname(HERE)), "memory"))
         sys.path.insert(0, _p)
 
 import hcore  # noqa: E402
+import nomes  # noqa: E402
 import j5  # noqa: E402
 import engine  # noqa: E402
 import senha  # noqa: E402
@@ -112,9 +113,11 @@ def view(ctx):
     return tree.T(ctx, dry=True)
 
 
-def pasta_rel(m):
+def pasta_rel(m, root=None):
+    """Pasta do mandato relativa ao alvo: a zona é LÓGICA no dado (state|archive) e FÍSICA no disco do alvo (`root`)."""
     z = "archive" if m.get("state") in TERMINAL else "state"
-    return "%s/%s/mandatos/%s" % (hcore.STATE_DIR, z, m["id"])
+    return "%s/%s" % (hcore.STATE_DIR, hcore.zrel(root, "%s/mandatos/%s" % (z, m["id"])) if root else
+                      "%s/mandatos/%s" % (z, m["id"]))
 
 
 def draft_path(root, mid):
@@ -226,7 +229,7 @@ def parse_criterios(root, cfg, items, feature):
         if len(parts) == 2:
             parts = ["AC-%d" % (i + 1)] + parts
         if len(parts) != 3 or not parts[0] or not parts[2]:
-            raise Syntax("--criterion deve ser 'AC-n|Dado … Quando … Então …|<test-id ou comando>': %r" % raw)
+            raise Syntax("--criterio deve ser 'AC-n|Dado … Quando … Então …|<test-id ou comando>': %r" % raw)
         cid, texto, ref = parts
         c = {"id": cid, "texto": texto.replace("|", "/"), "feature": feature}
         if " " in ref:
@@ -517,9 +520,11 @@ def authors(m, ctx=None, tv=None):
 
 def pick_gate(ctx, m, tv=None, exclude=()):
     gates = sorted(hcore.gate_agents(ctx.team))
-    au = authors(m, ctx, tv)
+    # identidade atual condicionada ao roster (hcore.agente_atual): `exclude`/autores podem vir do dado histórico
+    au = {hcore.agente_atual(x, ctx.team) for x in authors(m, ctx, tv)}
+    ex = {hcore.agente_atual(x, ctx.team) for x in exclude}
     for g in gates:
-        if g not in au and g not in exclude:
+        if hcore.agente_atual(g, ctx.team) not in au and hcore.agente_atual(g, ctx.team) not in ex:
             return g
     return gates[0] if gates else None
 
@@ -580,14 +585,14 @@ def parse_orcamento(s):
         if not part:
             continue
         if "=" not in part:
-            raise Syntax("--budget: use chave=valor (despachos=,tentativas=,replanos=,minutos=,usd=): %r" % part)
+            raise Syntax("--orcamento: use chave=valor (despachos=,tentativas=,replanos=,minutos=,usd=): %r" % part)
         k, v = [x.strip() for x in part.split("=", 1)]
         if k not in ("despachos", "tentativas", "replanos", "minutos", "usd"):
-            raise Syntax("--budget: chave desconhecida %r" % k)
+            raise Syntax("--orcamento: chave desconhecida %r" % k)
         try:
             f = float(v)
         except ValueError:
-            raise Syntax("--budget: valor não numérico em %r" % part)
+            raise Syntax("--orcamento: valor não numérico em %r" % part)
         out[k] = int(f) if f == int(f) and k != "usd" else f
     return out
 
@@ -605,7 +610,7 @@ def g_target_exists(ctx, kind, ent, a):
     it = tv.get(alvo.get("id") or "")
     want = alvo.get("tipo")
     if it is None or it.get("kind") != want:
-        return [G("target_exists", "%s %s inexistente na árvore (cs-state find %s)" % (want, alvo.get("id"), alvo.get("id")))]
+        return [G("target_exists", "%s %s inexistente na árvore (cs-estado buscar %s)" % (want, alvo.get("id"), alvo.get("id")))]
     if tree.zone_of(it["path"]) == "archive":
         return [G("target_exists", "%s %s está fechado (archive/)" % (want, it["id"]))]
     if want == "sprint" and not c.get("features"):
@@ -616,9 +621,9 @@ def g_target_exists(ctx, kind, ent, a):
 def g_class_allowed(ctx, kind, ent, a):
     k = a.get("classe") or "feature"
     if k == "pergunta":
-        return [G("class_allowed", "classe pergunta não tem entrega: use cs-state ask (faixa consulta)")]
+        return [G("class_allowed", "classe pergunta não tem entrega: use cs-estado perguntar (faixa consulta)")]
     if k in CLASSES_AVULSA:
-        return [G("class_allowed", "classe %s não precisa de mandato: use task avulsa (cs-state new task --standalone ...)" % k)]
+        return [G("class_allowed", "classe %s não precisa de mandato: use task avulsa (cs-estado criar tarefa --avulsa ...)" % k)]
     if k not in CLASSES_OK:
         return [G("class_allowed", "classe %r desconhecida (feature|risco)" % k)]
     if k == "risco" and not a.get("portoes"):
@@ -637,7 +642,7 @@ def g_acceptance_executable(ctx, kind, ent, a):
     c = _contract(ent, a)
     crits = c.get("criterios") or []
     if not crits:
-        return [G("acceptance_executable", "nenhum critério de aceite (--criterion 'AC-n|texto|<test-id ou comando>')")]
+        return [G("acceptance_executable", "nenhum critério de aceite (--criterio 'AC-n|texto|<test-id ou comando>')")]
     P = []
     for x in crits:
         p = crit_exec_problem(ctx.root, x)
@@ -689,7 +694,7 @@ def g_not_trivial(ctx, kind, ent, a):
     except (TypeError, ValueError):
         n = 0
     if n < 2:
-        return [G("not_trivial", "--nodes %s (<2): trabalho de 1 nó não precisa de mandato — use task avulsa" % (a.get("nos")))]
+        return [G("not_trivial", "--nos %s (<2): trabalho de 1 nó não precisa de mandato — use task avulsa" % (a.get("nos")))]
     return []
 
 
@@ -702,9 +707,9 @@ def human_proof_problems(ctx, a):
 def g_by_human(ctx, kind, ent, a):
     by = (a.get("by") or "").strip()
     if not by:
-        return [G("by_human", "--by <humano> obrigatório: portão HUMANO (o modelo/orquestrador nunca o aprova)")]
+        return [G("by_human", "--por <humano> obrigatório: portão HUMANO (o modelo/orquestrador nunca o aprova)")]
     if by.lower() in engine.NOT_HUMAN or by == ctx.actor or (ctx.team and hcore.team_agent(ctx.team, by)):
-        return [G("by_human", "--by %r não é humano: orquestrador/agentes/gates não passam por portão humano" % by)]
+        return [G("by_human", "--por %r não é humano: orquestrador/agentes/gates não passam por portão humano" % by)]
     return [G("by_human", p) for p in human_proof_problems(ctx, a)]
 
 
@@ -751,7 +756,7 @@ def g_dag_covers(ctx, kind, ent, a):
         return P
     for ac in ids:
         if not [n for n in _plan(a) if ac in (n.get("cobre") or [])]:
-            P.append(G("dag_covers_acceptance", "critério %s sem nó que o cubra (--covers %s)" % (ac, ac)))
+            P.append(G("dag_covers_acceptance", "critério %s sem nó que o cubra (--cobre %s)" % (ac, ac)))
     return P
 
 
@@ -796,7 +801,7 @@ def g_plan_within_budget(ctx, kind, ent, a):
     rest = int(lim) - usado
     if len(novos) > rest:
         return [G("plan_within_budget", "%d nó(s) novo(s) > %d despacho(s) restante(s) do orçamento (%d/%d usados): "
-                  "peça ao humano mais orçamento (cs-auto amend) ou reduza o plano" % (len(novos), rest, usado, lim))]
+                  "peça ao humano mais orçamento (cs-autonomo emendar) ou reduza o plano" % (len(novos), rest, usado, lim))]
     return []
 
 
@@ -834,11 +839,11 @@ def file_line_ok(root, ref):
 def g_replan_cites(ctx, kind, ent, a):
     P = []
     if not (a.get("motivo") or "").strip():
-        P.append(G("replan_cites_evidence", "--reason obrigatório (por que o plano muda)"))
+        P.append(G("replan_cites_evidence", "--motivo obrigatório (por que o plano muda)"))
     ev = (a.get("evidencia") or "").strip()
     refs = evidence_refs(ent)
     if not ev:
-        P.append(G("replan_cites_evidence", "--evidence obrigatória: cite um evidencia[].ref do REPLAN (%s)" % (
+        P.append(G("replan_cites_evidence", "--evidencia obrigatória: cite um evidencia[].ref do REPLAN (%s)" % (
             ", ".join(refs[:3]) or "arquivo:linha")))
     elif ev not in refs and not file_line_ok(ctx.root, ev):
         P.append(G("replan_cites_evidence", "evidência %r não é do sinal externo (use evidencia[].ref do tick: %s)" % (
@@ -848,7 +853,7 @@ def g_replan_cites(ctx, kind, ent, a):
         broken = rp.get("testes") or []
         fix = [n for n in _plan(a) if not n.get("task") and n.get("tipo") == "FIX" and n.get("teste") in broken]
         if broken and not fix:
-            P.append(G("replan_cites_evidence", "replano de regressão exige nó --type FIX --proving-test <test-id que quebrou> "
+            P.append(G("replan_cites_evidence", "replano de regressão exige nó --tipo FIX --teste <test-id que quebrou> "
                        "(%s)" % ", ".join(broken)))
     return P
 
@@ -922,14 +927,15 @@ def g_final_review_pass(ctx, kind, ent, a):
         return [G("final_review_pass", "revisão final pendente (FINAL_REVIEW por um gate ≠ autores)")]
     P = []
     by = r.get("by")
-    if by not in hcore.gate_agents(ctx.team):
+    eu = hcore.agente_atual(by, ctx.team)          # identidade atual condicionada ao roster (dado histórico)
+    if eu not in hcore.gate_agents_atuais(ctx.team):
         P.append(G("final_review_pass", "%s não é gate: a revisão final é de um gate ≠ autores dos nós" % by))
-    elif by in authors(ent, ctx, view(ctx)):
+    elif eu in {hcore.agente_atual(x, ctx.team) for x in authors(ent, ctx, view(ctx))}:
         P.append(G("final_review_pass", "%s é autor de nó da frente: revisão final pelo autor não vale" % by))
     if r.get("verdict") != "PASS":
         P.append(G("final_review_pass", "revisão final %s (%s)" % (r.get("verdict"), (r.get("findings") or "")[:200])))
     if not (r.get("findings") or "").strip():
-        P.append(G("final_review_pass", "revisão final sem achados (--findings)"))
+        P.append(G("final_review_pass", "revisão final sem achados (--achados)"))
     return P
 
 
@@ -981,7 +987,7 @@ def g_choice_in_package(ctx, kind, ent, a):
 
 
 def g_decision_present(ctx, kind, ent, a):
-    return [] if (a.get("decision") or "").strip() else [G("decision_present", "--decision '<decisão do humano>' "
+    return [] if (a.get("decision") or "").strip() else [G("decision_present", "--decisao '<decisão do humano>' "
                                                                                "obrigatório (entra no brief e no evento)")]
 
 
@@ -1300,7 +1306,7 @@ def mechanics(root, actor, mode):
             if mode == "hold":
                 continue
             if x["cls"] == "revisado":
-                out = engine.review_outcome(t)
+                out = engine.review_outcome(t, ctx.team)
                 if out == "PASS":
                     try:
                         cmds.accept(root, actor, t["id"])
@@ -1343,7 +1349,7 @@ def protected_write(root, board, rel):
         return None
     if rel in m["protegidos"]:
         return ("mandato %s: %s é %s (tentativa registrada → escalada dura global acceptance_changed; peça ao humano "
-                "uma emenda: cs-auto amend)" % (m["id"], rel, PROTECT_MARK))
+                "uma emenda: cs-autonomo emendar)" % (m["id"], rel, PROTECT_MARK))
     return None
 
 
@@ -1401,7 +1407,7 @@ def build_report(root, ctx, tv, m, resultado, med=None, devolvidos=None, extra=N
     elif m.get("regressao"):
         V.append({"nome": "baseline: regressão", "executada": False, "motivo": "mandato não aprovado"})
     else:
-        V.append({"nome": "regressão", "executada": False, "motivo": "mandato sem --regression"})
+        V.append({"nome": "regressão", "executada": False, "motivo": "mandato sem --regressao"})
     for x in b.get("aceite") or []:
         V.append({"nome": "baseline: aceite %s" % x["id"], "executada": True, "output_sha256": x.get("output_sha256")})
     for nid in order:
@@ -1511,7 +1517,7 @@ def cmd_propose(root, actor, a):
         for g in names:
             P += engine.GUARDS[g](ctx, KIND, ent, aa)
         if P:
-            raise Refused(P, hint="corrija e proponha de novo: cs-auto propose ...")
+            raise Refused(P, hint="corrija e proponha de novo: cs-autonomo propor ...")
         mid = engine.next_id(ctx.board, KIND, "MAN", 3)
         now = hcore.now_iso()
         obj = {"id": mid, "state": "PROPOSED", "created_at": now, "updated_at": now, "proposto_por": ctx.actor,
@@ -1533,13 +1539,13 @@ def cmd_propose(root, actor, a):
     return ["%s PROPOSED — %s %s · objetivo: %s" % (m["id"], m["alvo"]["tipo"], m["alvo"]["id"], m.get("objetivo")),
             "orçamento derivado pelo motor: despachos=%s tentativas=%s replanos=%s minutos=%s" % (
                 o["despachos"], o["tentativas"], o["replanos"], o["minutos"]),
-            "aguarda o HUMANO: cs-auto approve --by <humano> [--budget ...] (ou amend/abort)"]
+            "aguarda o HUMANO: cs-autonomo aprovar --por <humano> [--orcamento ...] (ou amend/abort)"]
 
 
 def _need(board, states=None):
     m = open_mandate(board) or current(board)
     if not m:
-        raise Refused("sem mandato: cs-auto propose ...")
+        raise Refused("sem mandato: cs-autonomo propor ...")
     if states and m["state"] not in states:
         raise Refused("mandato %s em %s; comando válido só em %s" % (m["id"], m["state"], "|".join(states)))
     return m
@@ -1588,12 +1594,12 @@ def last_approve(root, mid):
     return None, []
 
 
-SELO_HINT = ("o mandato não avança: o humano confere no terminal dele (cs-auto conferir) e decide — parar "
-             "(cs-auto stop --by <humano> --reason ...) ou reaprovar depois de emendar")
+SELO_HINT = ("o mandato não avança: o humano confere no terminal dele (cs-autonomo conferir) e decide — parar "
+             "(cs-autonomo parar --por <humano> --motivo ...) ou reaprovar depois de emendar")
 
 
 def selo_problems(root, m):
-    """O que o motor confere SEM a senha (não verifica a HMAC — só o `cs-auto conferir` do humano verifica): o último
+    """O que o motor confere SEM a senha (não verifica a HMAC — só o `cs-autonomo conferir` do humano verifica): o último
     `mandato.approve` deste mandato na cadeia tem selo no formato, do mesmo mandato, com o orçamento atual (mais os
     acréscimos de replano decididos pelo humano em `resolve`) e o hash do plano atual."""
     mid = m.get("id")
@@ -1624,7 +1630,7 @@ def _human_key(root, contexto):
     try:
         return senha.pedir_chave(root, contexto)
     except senha.RegistroInvalido as e:
-        raise Refused(str(e), hint="1ª vez: o humano roda, no terminal dele, `cs-auto senha definir`")
+        raise Refused(str(e), hint="1ª vez: o humano roda, no terminal dele, `cs-autonomo senha definir`")
     except senha.SemTTY as e:
         raise Refused(str(e))
     except ValueError as e:
@@ -1633,13 +1639,13 @@ def _human_key(root, contexto):
 
 def cmd_senha(root, a):
     if a.acao != "definir":
-        raise Syntax("uso: cs-auto senha definir")
+        raise Syntax("uso: cs-autonomo senha definir")
     try:
         path = senha.definir(root)
     except (senha.RegistroInvalido, senha.SemTTY, ValueError) as e:
         raise Refused(str(e))
     return ["senha definida: registro %s (modo 0600; só sais e verificador PBKDF2-SHA256, nunca a senha)" % path,
-            "daqui em diante `cs-auto approve` pede esta senha no terminal; `cs-auto conferir` recalcula os selos"]
+            "daqui em diante `cs-autonomo aprovar` pede esta senha no terminal; `cs-autonomo conferir` recalcula os selos"]
 
 
 def cmd_conferir(root, actor):
@@ -1662,7 +1668,7 @@ def cmd_conferir(root, actor):
     if m is not None and m["state"] not in ("PROPOSED",) + TERMINAL:
         bad += selo_problems(root, m)
     if bad:
-        raise Refused(bad + ok, hint="selo inválido: não deixe o piloto seguir; pare o mandato (cs-auto stop) e "
+        raise Refused(bad + ok, hint="selo inválido: não deixe o piloto seguir; pare o mandato (cs-autonomo parar) e "
                                      "investigue quem mexeu na cadeia/registro")
     if not aprov:
         return ["nenhuma aprovação de mandato na cadeia"]
@@ -1714,7 +1720,7 @@ def cmd_approve(root, actor, a, extras):
         ev = tr(ctx, mid, "approve", aa, ex, data={"assinatura": sig, "by": a.by, "selo": selo})
         return [ev]
     commit(root, actor, build)
-    return ["%s CHARTERED (aprovado por %s; selo HMAC gravado no evento de aprovação) — o piloto segue: cs-auto tick" % (
+    return ["%s CHARTERED (aprovado por %s; selo HMAC gravado no evento de aprovação) — o piloto segue: cs-autonomo avancar" % (
         mid, a.by)]
 
 
@@ -1744,7 +1750,7 @@ def cmd_amend(root, actor, a, extras, decision=None, esc=None):
         return ops
     attempt(root, actor, mid, "amend", aa, ex, data={"assinatura_anterior": m.get("assinatura"), "motivo": reason,
                                                      "decision": decision})
-    return ["%s PROPOSED (emenda de %s: %s) — aguarda nova aprovação humana: cs-auto approve --by <humano>" % (
+    return ["%s PROPOSED (emenda de %s: %s) — aguarda nova aprovação humana: cs-autonomo aprovar --por <humano>" % (
         mid, a.by, reason)]
 
 
@@ -1770,7 +1776,7 @@ def cmd_abort(root, actor, a, extras, decision=None):
             return [S(mid, "relatorio", rep), S(mid, "escaladas", es)]
         return [tr(ctx, mid, "abort", aa, ex, data={"motivo": reason, "decision": decision})]
     commit(root, actor, build)
-    return ["%s ABORTED (%s) — relatório: cs-auto report" % (mid, reason)]
+    return ["%s ABORTED (%s) — relatório: cs-autonomo relatorio" % (mid, reason)]
 
 
 def cmd_stop(root, actor, a, extras):
@@ -1778,9 +1784,9 @@ def cmd_stop(root, actor, a, extras):
     m = _need(ctx.board)
     aa = {"by": a.by, "reason": a.reason, "gatilho": "stop_humano", "_prova": extras}
     if not (a.reason or "").strip():
-        raise Refused(G("wrap_trigger", "--reason obrigatório (motivo da parada humana)"))
+        raise Refused(G("wrap_trigger", "--motivo obrigatório (motivo da parada humana)"))
     wrap_up(root, actor, m, "stop_humano", aa, data={"motivo": a.reason, "by": a.by})
-    return ["%s WRAPPING_UP (parada humana: %s) — o piloto fecha o que está em voo e devolve o resto: cs-auto tick" % (
+    return ["%s WRAPPING_UP (parada humana: %s) — o piloto fecha o que está em voo e devolve o resto: cs-autonomo avancar" % (
         m["id"], a.reason)]
 
 
@@ -1831,7 +1837,7 @@ def cmd_resolve(root, actor, a, extras):
         attempt(root, actor, mid, "wrap_up", {"by": a.by, "gatilho": "encerrar", "decision": a.decision,
                                               "choice": ch, "_prova": extras}, ex,
                 data={"gatilho": "encerrar", "decision": a.decision, "escalada": (esc or {}).get("id")})
-        return ["%s WRAPPING_UP (encerrar: %s) — cs-auto tick fecha e devolve os abertos ao backlog" % (mid, a.decision)]
+        return ["%s WRAPPING_UP (encerrar: %s) — cs-autonomo avancar fecha e devolve os abertos ao backlog" % (mid, a.decision)]
     aa = {"by": a.by, "choice": ch, "decision": a.decision, "agent": a.agent, "_esc": esc, "_prova": extras}
     if esc:
         aa["escalada"] = esc.get("id")
@@ -1876,7 +1882,7 @@ def cmd_resolve(root, actor, a, extras):
                           escalada=esc.get("id"), mandato=mid)
     reconcile_escalations(root, actor)
     m2 = ctx_of(root, actor).find(KIND, mid)
-    return ["%s %s (%s: %s) — o piloto segue: cs-auto tick" % (mid, m2["state"], ch, a.decision)]
+    return ["%s %s (%s: %s) — o piloto segue: cs-autonomo avancar" % (mid, m2["state"], ch, a.decision)]
 
 
 # ================================================================ plano (rascunho do modelo; guardas no submit)
@@ -1925,7 +1931,7 @@ def cmd_plan(root, actor, a):
             if not NODE_ID_RE.match(a.id or ""):
                 raise Syntax("--id inválido: %r" % a.id)
             if not a.path or not a.cobre or not a.agent or not (a.title or "").strip():
-                raise Syntax("add-node exige --id --type --agent --title --path... --covers AC-n")
+                raise Syntax("add-node exige --id --tipo --agent --titulo --caminho... --cobre AC-n")
             n = {"id": a.id, "tipo": (a.tipo or "US").upper(), "agent": a.agent, "title": a.title,
                  "paths": [hcore.norm_rel(p) for p in a.path], "deps": _csv(a.deps or []), "cobre": _csv(a.cobre),
                  "verify": a.verify_cmd, "teste": a.teste, "feature": m.get("feature_ativa")}
@@ -1948,10 +1954,10 @@ def cmd_plan(root, actor, a):
                 n["cobre"] = _csv(a.cobre)
         for x in nodes:
             if x.get("tipo") not in ("US", "BUG", "FIX"):
-                raise Syntax("--type deve ser US|BUG|FIX (nó %s)" % x["id"])
+                raise Syntax("--tipo deve ser US|BUG|FIX (nó %s)" % x["id"])
         d["nos"] = nodes
         save_draft(root, m, d)
-        return ["rascunho %s: %d nó(s) (%s) — valide com cs-auto plan submit" % (
+        return ["rascunho %s: %d nó(s) (%s) — valide com cs-autonomo planejar submeter" % (
             m["id"], len(nodes), ", ".join(x["id"] for x in nodes))]
     if a.pcmd == "submit":
         return plan_submit(root, actor, m, a)
@@ -1960,7 +1966,7 @@ def cmd_plan(root, actor, a):
 
 def plan_submit(root, actor, m, a):
     if m["state"] not in ("PLANNING", "REPLANNING"):
-        raise Refused("mandato %s em %s: submit só em PLANNING/REPLANNING" % (m["id"], m["state"]))
+        raise Refused("mandato %s em %s: submeter só em PLANNING/REPLANNING" % (m["id"], m["state"]))
     replan = m["state"] == "REPLANNING" or bool(feature_nos(m))
     tname = "replan_accept" if m["state"] == "REPLANNING" else "plan_accept"
     d = load_draft(root, m)
@@ -2045,7 +2051,7 @@ def plan_submit(root, actor, m, a):
         os.remove(p)
     reconcile_escalations(root, actor)
     m2 = ctx_of(root, actor).find(KIND, mid)
-    return ["%s %s — plano v%s aceito (%d nó(s), ondas %s); o piloto segue: cs-auto tick" % (
+    return ["%s %s — plano v%s aceito (%d nó(s), ondas %s); o piloto segue: cs-autonomo avancar" % (
         mid, m2["state"], m2["plano"]["versao"], len(feature_nos(m2)), json.dumps(m2["plano"]["ondas"]))]
 
 
@@ -2102,7 +2108,7 @@ def tick_out(root, acao, por_que, **kw):
     m = current(ctx.board)
     tv = view(ctx)
     if m is None:
-        return {"mandato": None, "estado": None, "acao": "FIM", "por_que": "sem mandato (cs-auto propose ...)"}
+        return {"mandato": None, "estado": None, "acao": "FIM", "por_que": "sem mandato (cs-autonomo propor ...)"}
     info, _ = classify(ctx, tv, m, m.get("feature_ativa"))
     fi = tv.get(m.get("feature_ativa") or "")
     d = {"mandato": m["id"], "estado": m["state"], "frente": tree.chain(tv, fi) if fi else (m.get("alvo") or {}).get("id"),
@@ -2161,24 +2167,24 @@ def model_actions(root, actor, m, info, order, allow_dispatch=True, allow_reflec
     """Ação de julgamento pedida ao modelo (ou None). Inicia a task do nó (mecânico) antes do DISPATCH."""
     for x in orphans(m, info):
         return node_action(root, "ANSWER_ORPHAN", x, "delegação de %s ficou órfã (janela encerrada com o subagente em voo); "
-                           "o motor decide pelo disco" % x["n"].get("task"), "cs-auto orphan %s" % x["n"].get("task"))
+                           "o motor decide pelo disco" % x["n"].get("task"), "cs-autonomo orfao %s" % x["n"].get("task"))
     if allow_reflect:
         for nid in order:
             x = info[nid]
             if x["cls"] == "rejeitado":
                 ev = fail_evidence(root, x)
                 return node_action(root, "REFLECT", x, "verify do nó %s reprovou: reflita ancorado no sinal externo antes do "
-                                   "retry" % nid, "cs-auto reflect %s --text '<o que falhou, por quê, o que muda>' "
-                                   "--evidence %s" % (x["n"].get("task"), ev[0]["ref"]), evidencia=ev)
+                                   "retry" % nid, "cs-autonomo refletir %s --texto '<o que falhou, por quê, o que muda>' "
+                                   "--evidencia %s" % (x["n"].get("task"), ev[0]["ref"]), evidencia=ev)
     ctx = ctx_of(root, actor)
     tv = view(ctx)
     for nid in order:
         x = info[nid]
-        if x["cls"] == "verificado" or (x["cls"] == "revisado" and engine.review_outcome(x["t"]) == "NEEDS_SPECIALIST"):
+        if x["cls"] == "verificado" or (x["cls"] == "revisado" and engine.review_outcome(x["t"], ctx.team) == "NEEDS_SPECIALIST"):
             done = set(r.get("by") for r in (x["t"].get("reviews") or []) if r.get("attempt") == x["t"].get("attempts"))
             gate = pick_gate(ctx, m, tv, exclude=done if x["cls"] == "revisado" else ())
             return node_action(root, "REVIEW", x, "verify do motor passou (exit 0); falta a review de um gate ≠ autor",
-                               "cs-state review %s --by %s --verdict PASS|FAIL --findings '<arquivo:linha ...>'" % (
+                               "cs-estado revisar %s --por %s --veredito PASS|FAIL --achados '<arquivo:linha ...>'" % (
                                    x["n"].get("task"), gate), agente=gate)
     if allow_dispatch:
         ondas = (m.get("plano") or {}).get("ondas") or []
@@ -2201,14 +2207,14 @@ def model_actions(root, actor, m, info, order, allow_dispatch=True, allow_reflec
             d = x["d"]
             model = (d.get("route_override") or {}).get("model") or (d.get("route") or {}).get("model") or "sonnet"
             return node_action(root, "DISPATCH", x, "onda %d: nó %s pronto (deps aceitas, sem colisão em voo)" % (cur + 1, nid),
-                               "Agent(subagent_type=%r, model=%r, description='%s: %s') — sem hook: cs-state dispatch %s "
-                               "--manual --model %s" % (d["agent"], model, d["id"], x["n"].get("title") or nid,
+                               "Agent(subagent_type=%r, model=%r, description='%s: %s') — sem hook: cs-estado despachar %s "
+                               "--manual --modelo %s" % (d["agent"], model, d["id"], x["n"].get("title") or nid,
                                                          x["n"].get("task"), model))
     fl = [info[nid] for nid in order if info[nid]["cls"] == "voo"]
     if fl:
         x = fl[0]
         return node_action(root, "IDLE_WAIT", x, "subagente(s) em voo: %s" % ", ".join(y["n"].get("task") for y in fl),
-                           "aguarde o retorno (o subagente faz cs-state submit|abstain); depois cs-auto tick")
+                           "aguarde o retorno (o subagente faz cs-estado entregar|abstain); depois cs-autonomo avancar")
     return None
 
 
@@ -2221,18 +2227,18 @@ def do_tick(root, actor):
             return tick_out(root, "FIM", "sem mandato")
         st = m["state"]
         if st in TERMINAL:
-            return tick_out(root, "FIM", "mandato %s terminal (%s): relatório em cs-auto report" % (m["id"], st),
-                            comando="cs-auto report")
+            return tick_out(root, "FIM", "mandato %s terminal (%s): relatório em cs-autonomo relatorio" % (m["id"], st),
+                            comando="cs-autonomo relatorio")
         if st == "PROPOSED":
             return tick_out(root, "ASK_HUMAN", "proposta aguarda o portão humano (aprovar, emendar ou abortar)",
-                            comando="cs-auto approve --by <humano> [--budget despachos=,tentativas=,replanos=,minutos=]",
+                            comando="cs-autonomo aprovar --por <humano> [--orcamento despachos=,tentativas=,replanos=,minutos=]",
                             criterios=criterios_de(m) or m.get("criterios"))
         P = selo_problems(root, m)
         if P:   # antes de qualquer avanço: sem selo conferido o piloto não anda e não grava nada
             return tick_out(root, "ASK_HUMAN", "; ".join(P) + " — " + SELO_HINT,
-                            comando="cs-auto conferir   (HUMANO, no terminal dele, com a senha)")
+                            comando="cs-autonomo conferir   (HUMANO, no terminal dele, com a senha)")
         if st == "PAUSED":
-            return tick_out(root, "RESUME", "mandato pausado (estado anterior: %s)" % m.get("anterior"), comando="cs-auto resume")
+            return tick_out(root, "RESUME", "mandato pausado (estado anterior: %s)" % m.get("anterior"), comando="cs-autonomo retomar")
         if st == "AWAITING_HUMAN":
             mechanics(root, actor, "hold")
             m = current(ctx_of(root, actor).board)
@@ -2240,8 +2246,8 @@ def do_tick(root, actor):
             e = es[-1] if es else None
             return tick_out(root, "ASK_HUMAN", "escalada %s (%s/%s): só o humano decide" % (
                 (e or {}).get("id"), (e or {}).get("tipo"), (e or {}).get("condicao")),
-                comando="cs-auto resolve --choice <%s> --by <humano> --decision '<decisão>'" % "|".join(
-                    (e or {}).get("opcoes") or OPCOES), escalada=package_view(m, e) if e else None,
+                comando="cs-autonomo resolver --escolha <%s> --por <humano> --decisao '<decisão>'" % "|".join(
+                    (e or {}).get("opcoes") or OPCOES), escalada=package_view(m, e, root) if e else None,
                 opcoes=(e or {}).get("opcoes"))
         if st == "CHARTERED":
             ensure_feature(root, actor, m)
@@ -2267,8 +2273,8 @@ def do_tick(root, actor):
                 continue
             return out
         return tick_out(root, "FIM", "estado desconhecido %s" % st)
-    return out or tick_out(root, "IDLE_WAIT", "o piloto não convergiu neste tick; rode cs-auto tick de novo",
-                           comando="cs-auto tick")
+    return out or tick_out(root, "IDLE_WAIT", "o piloto não convergiu neste tick; rode cs-autonomo avancar de novo",
+                           comando="cs-autonomo avancar")
 
 
 def plan_action(root, m, acao):
@@ -2278,15 +2284,15 @@ def plan_action(root, m, acao):
     for c in criterios_de(m):
         crits.append({"id": c["id"], "texto": c.get("texto"), "comando": c.get("cmd"), "verde": verde.get(c["id"], False)})
     if acao == "PLAN":
-        return tick_out(root, "PLAN", "monte o DAG da feature %s (nós com agente, paths do território e --covers); o motor "
+        return tick_out(root, "PLAN", "monte o DAG da feature %s (nós com agente, paths do território e --cobre); o motor "
                         "valida no submit" % m.get("feature_ativa"),
-                        comando="cs-auto plan add-node --id 01 --type US --agent <agente> --title '<título>' --path <arquivo> "
-                                "--covers AC-1 [--deps ..] ; ... ; cs-auto plan submit",
+                        comando="cs-autonomo planejar adicionar-no --id 01 --tipo US --agent <agente> --titulo '<título>' --caminho <arquivo> "
+                                "--cobre AC-1 [--deps ..] ; ... ; cs-autonomo planejar submeter",
                         criterios=crits, licoes=list(m.get("licoes") or []))
     rp = m.get("replano") or {}
     ev = list(rp.get("evidencia") or [])
     return tick_out(root, "REPLAN", "replano (%s): %s" % (rp.get("gatilho"), rp.get("por_que") or ""),
-                    comando="cs-auto plan add-node ... ; cs-auto plan submit --reason '<por quê>' --evidence %s" % (
+                    comando="cs-autonomo planejar adicionar-no ... ; cs-autonomo planejar submeter --motivo '<por quê>' --evidencia %s" % (
                         ev[0]["ref"] if ev else "<ref>"), evidencia=ev, criterios=crits, testes=rp.get("testes"),
                     licoes=list(m.get("licoes") or []))
 
@@ -2332,7 +2338,7 @@ def run_running(root, actor):
     busy = [nid for nid in wave if nid in info and (info[nid]["runnable"] or info[nid]["cls"] in PIPE + ("esperando",))]
     if busy:
         return tick_out(root, "IDLE_WAIT", "onda %d ainda em andamento (%s)" % (cur + 1, ", ".join(busy)),
-                        comando="cs-auto tick")
+                        comando="cs-autonomo avancar")
     attempt(root, actor, m["id"], "wave_closed", {}, None, data={"onda": cur + 1})
     return None
 
@@ -2417,7 +2423,7 @@ def run_integrating(root, actor):
         gate = pick_gate(ctx, m, tv)
         return tick_out(root, "FINAL_REVIEW", "aceite %d/%d verde e regressão verde: revisão final da frente por um gate ≠ "
                         "autores" % (len(med["aceite"]), len(med["aceite"])), agente=gate,
-                        comando="cs-auto final-review --by %s --verdict PASS|FAIL --findings '<o que conferiu>'" % gate,
+                        comando="cs-autonomo revisao-final --por %s --veredito PASS|FAIL --achados '<o que conferiu>'" % gate,
                         criterios=[{"id": x["id"], "verde": x["verde"], "output_sha256": x["output_sha256"]}
                                    for x in med["aceite"]])
     rec_i, sem = integ_record(m, med, info)
@@ -2531,7 +2537,7 @@ def run_wrapping(root, actor, quiet=False):
     hand_back(root, actor, m)
     return None if quiet else tick_out(root, "FIM", "mandato %s HANDED_BACK (%s): entrega parcial honesta; abertos "
                                        "devolvidos ao backlog" % (m["id"], m.get("gatilho_encerramento")),
-                                       comando="cs-auto report")
+                                       comando="cs-autonomo relatorio")
 
 
 def hand_back(root, actor, m):
@@ -2598,11 +2604,11 @@ def cmd_reflect(root, actor, a):
     if not x or x["cls"] != "rejeitado":
         raise Refused("nó %s não espera reflexão (estado %s)" % (n["id"], (x or {}).get("cls")))
     if not (a.texto or "").strip():
-        raise Refused("reflexão: --text obrigatório (o que falhou, por quê, o que muda)")
+        raise Refused("reflexão: --texto obrigatório (o que falhou, por quê, o que muda)")
     ev = fail_evidence(root, x)
     refs = [e["ref"] for e in ev]
     if not (a.evidencia or "").strip():
-        raise Refused("reflexão sem --evidence: cite o sinal externo (%s)" % ", ".join(refs))
+        raise Refused("reflexão sem --evidencia: cite o sinal externo (%s)" % ", ".join(refs))
     if a.evidencia not in refs and not file_line_ok(root, a.evidencia):
         raise Refused("evidência %r não é do sinal externo: use evidencia[].ref do tick (%s) ou arquivo:linha existente" % (
             a.evidencia, ", ".join(refs)))
@@ -2610,7 +2616,7 @@ def cmd_reflect(root, actor, a):
               mandato=m["id"])
     cmds.retry(root, actor, x["t"]["id"], "reflexão ancorada em %s: %s | %s" % (
         a.evidencia, a.texto, x["t"].get("reject_reason") or ""))
-    return ["reflexão registrada em %s (sinal %s); retry BRIEFED — cs-auto tick" % (n["task"], a.evidencia)]
+    return ["reflexão registrada em %s (sinal %s); retry BRIEFED — cs-autonomo avancar" % (n["task"], a.evidencia)]
 
 
 def changed_in_scope(root, t, d):
@@ -2645,11 +2651,11 @@ def cmd_orphan(root, actor, a):
         cmds.submit(root, "motor", t["id"], {"files_changed": ch, "checks_run": ["motor: órfã com diff — verify do motor"],
                                              "risks": ["entrega recuperada de janela encerrada (sem submit do subagente)"],
                                              "handoff_notes": "órfã: o motor submeteu o diff encontrado em allowed_paths"})
-        return ["órfã %s COM diff (%s): submetida pelo motor → verify (sem redespacho) — cs-auto tick" % (
+        return ["órfã %s COM diff (%s): submetida pelo motor → verify (sem redespacho) — cs-autonomo avancar" % (
             a.task, ", ".join(ch))]
     cmds.return_(root, actor, t["id"], "órfã: janela encerrada sem entrega (requeue pelo motor)")
     cmds.retry(root, actor, t["id"], "requeue de órfã sem diff (nenhuma alteração em allowed_paths)")
-    return ["órfã %s SEM diff: devolvida à fila (novo despacho, conta tentativa) — cs-auto tick" % a.task]
+    return ["órfã %s SEM diff: devolvida à fila (novo despacho, conta tentativa) — cs-autonomo avancar" % a.task]
 
 
 def cmd_final_review(root, actor, a):
@@ -2677,9 +2683,9 @@ def cmd_final_review(root, actor, a):
         # revisão válida: registrada na cadeia (dado, não transição); o tick fecha a frente (integrate_done/next_feature)
         commit(root, actor, lambda c: [engine.Event("m5.revisao_final", mid, [
             S(mid, "revisoes_finais", list(m.get("revisoes_finais") or []) + [rev])], {"revisao": rev})])
-        return ["revisão final PASS de %s registrada — o piloto fecha a frente (%s): cs-auto tick" % (a.by, t)]
+        return ["revisão final PASS de %s registrada — o piloto fecha a frente (%s): cs-autonomo avancar" % (a.by, t)]
     if rev["verdict"] != "FAIL":
-        raise Refused(G("final_review_pass", "--verdict deve ser PASS|FAIL"))
+        raise Refused(G("final_review_pass", "--veredito deve ser PASS|FAIL"))
     P = [p for p in g_final_review_pass(ctx, KIND, m, dict(aa, revisao=dict(rev, verdict="PASS")))]
     if P:
         raise Refused(P)
@@ -2714,7 +2720,7 @@ def cmd_escalate(root, actor, a):
         return [S(mid, "escaladas", list(m.get("escaladas") or []) + [pk])]
     attempt(root, actor, mid, "escalate", {"condicao": a.condicao, "_pacote": pk, "evidencia": a.evidencia}, ex,
             data={"pacote": pk["id"], "tipo": tipo})
-    return ["%s AWAITING_HUMAN — escalada %s (%s, %s): só o humano decide (cs-auto resolve ...)" % (
+    return ["%s AWAITING_HUMAN — escalada %s (%s, %s): só o humano decide (cs-autonomo resolver ...)" % (
         mid, pk["id"], tipo, a.condicao)]
 
 
@@ -2758,11 +2764,11 @@ def cmd_spend(root, actor, a):
 
 
 # ================================================================ status / relatório / pacotes
-def package_view(m, e):
+def package_view(m, e, root=None):
     if not e:
         return None
     return {"id": e.get("id"), "tipo": e.get("tipo"), "condicao": e.get("condicao"), "no": e.get("no"),
-            "nos": e.get("nos"), "opcoes": e.get("opcoes"), "pacote": "%s/%s" % (pasta_rel(m), e.get("arquivo")),
+            "nos": e.get("nos"), "opcoes": e.get("opcoes"), "pacote": "%s/%s" % (pasta_rel(m, root), e.get("arquivo")),
             "aberta": e.get("aberta"), "por_que": e.get("por_que"), "evidencia": e.get("evidencia"),
             "escolha": e.get("escolha"), "decisao": e.get("decisao")}
 
@@ -2804,14 +2810,14 @@ def status_json(root):
                     "feature": n.get("feature"), "tipo": n.get("tipo")})
     pl = m.get("plano") or {}
     return {"mandato": m["id"], "estado": m["state"], "alvo": m.get("alvo"), "feature_ativa": m.get("feature_ativa"),
-            "objetivo": m.get("objetivo"), "pasta": pasta_rel(m), "classe": m.get("classe"), "rigor": m.get("rigor"),
+            "objetivo": m.get("objetivo"), "pasta": pasta_rel(m, root), "classe": m.get("classe"), "rigor": m.get("rigor"),
             "orcamento": orcamento_view(m, u), "aceite": ac,
             "baseline": {"aceite": [{"id": x["id"], "verde": x.get("verde"), "output_sha256": x.get("output_sha256"),
                                      "feature": x.get("feature")} for x in b.get("aceite") or []],
                          "regressao": ({"exit": b["regressao"].get("exit"), "output_sha256": b["regressao"].get("output_sha256")}
                                        if b.get("regressao") else None), "head": b.get("head")},
             "plano": {"versao": pl.get("versao"), "ondas": pl.get("ondas") or [], "nos": nos, "onda_atual": m.get("onda")},
-            "congelados": sorted(fz), "escaladas": [package_view(m, e) for e in m.get("escaladas") or []],
+            "congelados": sorted(fz), "escaladas": [package_view(m, e, root) for e in m.get("escaladas") or []],
             "licoes_candidatas": candidate_lessons(tv, m, info), "anterior": m.get("anterior"),
             "assinatura": m.get("assinatura"), "gatilho_encerramento": m.get("gatilho_encerramento")}
 
@@ -2859,7 +2865,7 @@ def peek(root):
 def status_brief(root):
     st = status_json(root)
     if not st.get("mandato"):
-        return ["sem mandato (cs-auto propose --feature FEA-nnn ...)"]
+        return ["sem mandato (cs-autonomo propor --feature FEA-nnn ...)"]
     nx = peek(root)
     o = st["orcamento"]
     L = ["mandato %s [%s] — objetivo: %s" % (st["mandato"], st["estado"], st.get("objetivo")),
@@ -2874,13 +2880,13 @@ def status_brief(root):
         L.append("escalada aberta %s (%s/%s) nós %s — opções %s" % (e["id"], e["tipo"], e["condicao"], e.get("nos"),
                                                                    ", ".join(e.get("opcoes") or [])))
     if st["estado"] in ("PROPOSED", "AWAITING_HUMAN"):
-        L.append("1º passo (HUMANO): cs-auto %s --by <humano> ..." % ("approve" if st["estado"] == "PROPOSED" else "resolve --choice <opção>"))
+        L.append("1º passo (HUMANO): cs-autonomo %s --por <humano> ..." % ("aprovar" if st["estado"] == "PROPOSED" else "resolver --escolha <opção>"))
     elif st["estado"] == "PAUSED":
-        L.append("1º passo: cs-auto resume")
+        L.append("1º passo: cs-autonomo retomar")
     elif st["estado"] in TERMINAL:
-        L.append("1º passo: cs-auto report (mandato terminal)")
+        L.append("1º passo: cs-autonomo relatorio (mandato terminal)")
     else:
-        L.append("1º passo: cs-auto tick%s" % ((" (próxima ação: %s %s)" % nx) if nx else ""))
+        L.append("1º passo: cs-autonomo avancar%s" % ((" (próxima ação: %s %s)" % nx) if nx else ""))
     return L[:20]
 
 
@@ -2927,10 +2933,10 @@ def files_of(m):
 
 def materialize(root, board):
     for m in all_mandates(board):
-        rel = pasta_rel(m)
+        rel = pasta_rel(m, root)
         d = os.path.join(root, rel)
         for z in ("state", "archive"):
-            other = os.path.join(root, hcore.STATE_DIR, z, "mandatos", m["id"])
+            other = hcore.zpath(root, "%s/mandatos/%s" % (z, m["id"]))
             if os.path.realpath(other) != os.path.realpath(d) and os.path.isdir(other):
                 shutil.rmtree(other, ignore_errors=True)
         os.makedirs(d, exist_ok=True)
@@ -2949,7 +2955,7 @@ def materialize(root, board):
 def validate_files(root, board):
     E = []
     for m in all_mandates(board):
-        rel = pasta_rel(m)
+        rel = pasta_rel(m, root)
         for name, obj in files_of(m).items():
             p = os.path.join(root, rel, name)
             if not os.path.isfile(p) and os.path.isfile(p + "5"):
@@ -2963,7 +2969,7 @@ def validate_files(root, board):
                 got = None
             if got != hcore.canonical(obj):
                 E.append("edição à mão em %s/%s (mandato %s): o arquivo difere do que o motor gravou — desfaça "
-                         "(o mandato só muda por cs-auto)" % (rel, name, m["id"]))
+                         "(o mandato só muda por cs-autonomo)" % (rel, name, m["id"]))
     return E
 
 
@@ -3039,11 +3045,12 @@ def mandate_shared_file(board, task, f):
     return False
 
 
-HUMAN_SUB_RE = re.compile(r"(?:^|[\s;&|()])(?:\S*/)?(cs-auto|auto\.py)\b")
+HUMAN_SUB_RE = re.compile(r"(?:^|[\s;&|()])(?:\S*/)?(cs-autonomo|auto\.py)\b")
 
 
 def human_act_in_command(command):
-    """`cs-auto approve|amend|resolve|abort|stop` (inclusive .swarm/bin/cs-auto e python3 …/auto.py) num comando Bash."""
+    """`cs-autonomo aprovar|emendar|resolver|abortar|parar|senha|conferir` (e os nomes antigos em inglês; inclusive o binário
+    pelo caminho e python3 …/auto.py) num comando Bash."""
     if not isinstance(command, str) or "auto" not in command:
         return None
     for seg in re.split(r"[;&|\n]+", command):
@@ -3052,7 +3059,7 @@ def human_act_in_command(command):
         except ValueError:
             toks = seg.split()
         for i, t in enumerate(toks):
-            if os.path.basename(t) not in ("cs-auto", "auto.py") and not (t == "auto" and i > 0 and toks[i - 1] == "-m"):
+            if os.path.basename(t) != "auto.py" and nomes.binario_en(t) != "cs-auto" and not (t == "auto" and i > 0 and toks[i - 1] == "-m"):
                 continue
             j = i + 1
             while j < len(toks):
@@ -3063,8 +3070,10 @@ def human_act_in_command(command):
                     j += 1
                     continue
                 break
-            if j < len(toks) and toks[j] in HUMAN_CMDS:
-                return toks[j]
+            if j < len(toks):
+                en = nomes.subcomando_en("cs-auto", toks[j]) or toks[j]  # aprovar == approve (nome novo e antigo)
+                if toks[j] in HUMAN_CMDS or en in HUMAN_CMDS:
+                    return en  # o canônico (en), qualquer que seja o nome digitado
     return None
 
 
@@ -3099,7 +3108,7 @@ def stop_decision(root, payload):
         return (False, None)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     hcore.write_json(p, {"mandato": m["id"], "marca": mark, "blocks": blocks + 1}, "contador anti-loop do hook Stop (cs-auto)")
-    return (True, "mandato %s [%s] segue: próxima ação %s %s — rode `cs-auto tick` (objetivo: %s)" % (
+    return (True, "mandato %s [%s] segue: próxima ação %s %s — rode `cs-autonomo avancar` (objetivo: %s)" % (
         m["id"], m["state"], nx[0], nx[1] or "", m.get("objetivo")))
 
 
@@ -3117,7 +3126,7 @@ def session_start(root):
         except Refused:
             pass
     L = status_brief(root)
-    return "<<DADO mandato (cs-auto status --brief)>>\n%s\n<</DADO>>\nO loop é do motor: rode `cs-auto tick` e execute só a " \
+    return "<<DADO mandato (cs-autonomo status --brief)>>\n%s\n<</DADO>>\nO loop é do motor: rode `cs-autonomo avancar` e execute só a " \
            "ação pedida." % "\n".join(L)
 
 
@@ -3139,7 +3148,7 @@ def pre_compact(root):
 
 # ================================================================ CLI
 def build_parser():
-    ap = argparse.ArgumentParser(prog="cs-auto", description="piloto do modo autônomo (mandato M5)")
+    ap = argparse.ArgumentParser(prog="cs-autonomo", description="piloto do modo autônomo (mandato M5)")
     ap.add_argument("--root")
     ap.add_argument("--actor", default=os.environ.get("CS_ACTOR", "lead"))
     sub = ap.add_subparsers(dest="cmd")
@@ -3213,7 +3222,7 @@ def build_parser():
     p.add_argument("--usd", type=float, required=True)
     p = sub.add_parser("report")
     p.add_argument("--json", action="store_true")
-    return hcore.en_metavars(ap)
+    return hcore.en_metavars(hcore.localizar(ap, "cs-auto"))
 
 
 def run(a, extras):
@@ -3275,16 +3284,16 @@ def run(a, extras):
     return None
 
 
-# tabela de alias: flags pt aceitas (depreciadas) do cs-auto; valem como a flag en, com UM aviso por chamada
-PT_FLAGS = {"--objetivo": "--objective", "--nos": "--nodes", "--criterio": "--criterion", "--regressao": "--regression",
-            "--classe": "--class", "--portao": "--gate", "--orcamento": "--budget", "--escalada": "--escalation",
-            "--tipo": "--type", "--cobre": "--covers", "--teste": "--proving-test", "--motivo": "--reason",
-            "--evidencia": "--evidence", "--texto": "--text", "--condicao": "--condition", "--no": "--node"}
+# flags pt <-> en: fonte ÚNICA é nomes.json5 (o parser aceita os dois; o en segue aceito por baixo, sem aviso)
+PT_FLAGS = nomes.flags_pt_en()
+# alias OCULTO (fora da ajuda e da tabela): `--portao` segue aceito como `--gate` (gate é termo técnico, D-73)
+ALIAS_OCULTOS = {"--portao": "--gate"}
 
 
 def main(argv=None):
     ap = build_parser()
-    argv = hcore.rewrite_pt_flags(sys.argv[1:] if argv is None else argv, PT_FLAGS, "cs-auto")
+    argv = hcore.rewrite_pt_flags(sys.argv[1:] if argv is None else argv, dict(PT_FLAGS, **ALIAS_OCULTOS),
+                                "cs-autonomo")
     a, extras = ap.parse_known_args(argv)
     if not a.cmd:
         ap.print_help(sys.stderr)
@@ -3298,13 +3307,13 @@ def main(argv=None):
     try:
         out = run(a, extras)
     except Syntax as e:
-        sys.stderr.write("cs-auto: %s\n" % e)
+        sys.stderr.write("cs-autonomo: %s\n" % e)
         return 2
     except Refused as e:
         sys.stderr.write(e.render() + "\n")
         return 1
     except StateError as e:
-        sys.stderr.write("cs-auto: ESTADO: %s\n" % e)
+        sys.stderr.write("cs-autonomo: ESTADO: %s\n" % e)
         return 2
     if out is None:
         ap.print_help(sys.stderr)

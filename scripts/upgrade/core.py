@@ -41,12 +41,12 @@ import shutil
 import subprocess
 import sys
 
-from cslib import CsError, log, paths
+from cslib import CsError, log, paths, zonas
 from stage import engine as stage_engine
 from . import version as V
 
 CS_PY = os.path.join(V.HERE, "cs.py")
-ORDER = ("rename-dir", "schema", "scan", "facts-refresh", "harness", "state-tree", "state-format", "item-status", "emit", "cards", "probes")
+ORDER = ("rename-dir", "mover-para-zonas", "schema", "scan", "facts-refresh", "harness", "state-tree", "state-format", "item-status", "emit", "cards", "probes")
 ADVISORY = ("cursor", "copilot", "codex")
 LEGACY = paths.LEGACY_STATE_DIR
 NEW = paths.STATE_DIR
@@ -59,14 +59,18 @@ RENAME_INSIDE = ("bin", "harness")
 OUTSIDE_ROOTS = (".claude", ".cursor", ".codex", ".github", "AGENTS.md", "CLAUDE.md", "Makefile", "specialists.mk",
                  os.path.join(".git", "hooks", "pre-commit"))
 VERIFY = (("harness", "selftest"), ("harness", "validate", "--strict", "--allow-empty"), ("emit", "validate"))
-PRESERVED = ("entrevista (%s/interview.jsonl)" % NEW, "roster aprovado (team-approvals.jsonl)",
-             "cartões aprovados (team.json5 card, cards/status.json5, approvals.jsonl)",
-             "memória e lições (%s/memory/)" % NEW, "board e eventos (%s/state/board.json5; log em %s/events.jsonl)" % (NEW, NEW))
+PRESERVED = ("entrevista (%s/%s)" % (NEW, zonas.pasta("interview.jsonl")),
+             "roster aprovado (%s)" % zonas.pasta("team-approvals.jsonl"),
+             "cartões aprovados (%s card, %s, %s)" % (zonas.pasta("team.json5"), zonas.pasta("cards/status.json5"),
+                                                     zonas.pasta("approvals.jsonl")),
+             "memória e lições (%s/%s/)" % (NEW, zonas.pasta("memory")),
+             "board e eventos (%s/%s; log em %s/%s)" % (NEW, zonas.pasta("state/board.json5"), NEW,
+                                                       zonas.pasta("events.jsonl")))
 CMD_TIMEOUT = 1800
 # conferidos byte a byte antes/depois: mudança sem ação explícita (schema|cards|probes|rename-dir) = falha
 PRESERVED_PATHS = ("interview.jsonl", "team-approvals.jsonl", "approvals.jsonl", os.path.join("cards", "status.json5"),
                    os.path.join("state", "board.json5"), os.path.join("state", "events.jsonl"), "memory")
-EXPLICIT_KINDS = ("schema", "cards", "probes", "rename-dir", "state-tree", "state-format")
+EXPLICIT_KINDS = ("schema", "cards", "probes", "rename-dir", "state-tree", "state-format", "mover-para-zonas")
 STATE_PY = os.path.join(V.HERE, "harness", "engine", "state.py")     # motor DA SKILL (nunca um script do alvo)
 # U-1: subetapa que instala o harness (e o pre-commit) no alvo; antes dela feita, o pre-commit não é exigido
 HARNESS_SUBSTAGE = "validate.5"
@@ -74,6 +78,22 @@ PRECOMMIT_PROBE = "pre-commit"
 # U-2: fora do backup — clones de exame (com .git) e repositórios aninhados; listados em manifest.json5 `excluded`
 BACKUP_EXCLUDE_TOP = ("tmp",)
 BACKUP_EXCLUDE_ANY = (".git",)
+# pastas do upgrade nas zonas (mapa único): os backups moram em trabalho/copias/ e o tmp em trabalho/temporario/ (nomes
+# antigos `backups`/`tmp` só em alvo ainda no layout antigo)
+BK = zonas.pasta("backups")
+TMPZ = zonas.pasta("tmp")
+BK_KEEP = ("backups", BK)                    # nunca copiados para o backup nem apagados na restauração
+TMP_EXCLUDE = ("tmp", TMPZ)                  # fora do backup, listados em `excluded`
+# mover-para-zonas: o MECANISMO do layout antigo (bin/ e harness/, exceto o config.json5) não é movido — o `harness`
+# reinstala em motor/; os dados vão pelo mapa `pastas` (cslib.zonas)
+MECANISMO_ANTIGO = ("bin", "harness")
+MECANISMO_DADO = "harness/config.json5"
+# listas do config.json5 em que cada caminho `.swarm/<antigo>` ganha o equivalente das zonas (os antigos ficam: fail-closed)
+CONFIG_LISTAS = ("protected", "frozen_paths", "lead_write_allow")
+# dados por agente cujo arquivo leva o nome do agente (pasta lógica → `reviewer.*` vira `revisor.*`)
+POR_AGENTE = ("knowledge/invariants", "playbooks", "state/memory/agents", "memory/agents")
+AGENTE_ANTIGO, AGENTE_NOVO = "reviewer", "revisor"
+_SWARM_REF = re.compile(r"(?<![A-Za-z0-9_./\-])((?:\./)?)\.swarm/([A-Za-z0-9_.\-/]*[A-Za-z0-9_])(/?)")
 # U-5: DADOS preservados que alimentam o emit (dentro da pasta). O rename-dir traduz neles SÓ o prefixo de caminho da
 # pasta legada desta skill (`.specialists/…` → `.swarm/…`) ANTES do emit; o original fica no backup do upgrade e o
 # que foi traduzido vai para o upgrade_history (`translated`).
@@ -94,11 +114,20 @@ def legacy_root(target):
     return os.path.join(target, LEGACY)
 
 
+def zp(sp, rel):
+    """Caminho de `rel` (nome LÓGICO, relativo à pasta `sp`) onde ele está HOJE: nas zonas se lá existe; senão no
+    layout antigo; nenhum dos dois existe → o das zonas (onde seria gravado)."""
+    novo, antigo = os.path.join(sp, *zonas.pasta(rel).split("/")), os.path.join(sp, *rel.split("/"))
+    return antigo if (os.path.lexists(antigo) and not os.path.lexists(novo)) else novo
+
+
 def is_legacy(target):
-    """True se o estado do alvo ainda está no diretório legado (pasta nova sem run.json5)."""
+    """True se o estado do alvo ainda está no diretório legado (pasta nova sem run.json5, antigo ou das zonas)."""
     lg = legacy_root(target)
+    sd = paths.specialists_dir(target)
     return (os.path.isdir(lg) and not os.path.islink(lg)
-            and not os.path.isfile(os.path.join(paths.specialists_dir(target), "run.json5")))
+            and not os.path.isfile(os.path.join(sd, "run.json5"))
+            and not os.path.isfile(os.path.join(sd, *zonas.pasta("run.json5").split("/"))))
 
 
 def state_root(target):
@@ -116,7 +145,7 @@ def _at(target, rel):
 
 def read_run(target):
     from cslib import json5io
-    p = os.path.join(state_root(target), "run.json5")
+    p = zp(state_root(target), "run.json5")
     return json5io.read(p) if os.path.isfile(p) else None
 
 
@@ -253,7 +282,7 @@ def emit_data_with_legacy(sp):
     """[rel] dos dados que alimentam o emit (EMIT_DATA, sob a pasta `sp`) que citam o prefixo legado."""
     out = []
     for rel in EMIT_DATA:
-        p = os.path.join(sp, rel)
+        p = zp(sp, rel)
         if not os.path.isfile(p) or os.path.islink(p):
             continue
         try:
@@ -271,7 +300,7 @@ def translate_emit_data(sp):
     alimentam o emit, sob a pasta `sp` (já renomeada). → [{path, n}] traduzidos (rel ao alvo, com o nome novo)."""
     done = []
     for rel in emit_data_with_legacy(sp):
-        p = os.path.join(sp, rel)
+        p = zp(sp, rel)
         mode = os.stat(p).st_mode & 0o7777
         with open(p, "rb") as fh:
             txt = fh.read().decode("utf-8")
@@ -316,8 +345,9 @@ def do_rename(target, say, record=None):
 
 
 def _simulate_rename(target):
-    """Cópia descartável do alvo (sem .git, vendor, backups e tmp do legado) com o rename-dir aplicado: os
-    --dry-run de harness/emit rodam nela, porque no alvo real o legado faria o install recusar. → (tmp, sim)."""
+    """Cópia descartável do alvo (sem .git, vendor, backups e tmp) com o rename-dir e o mover-para-zonas aplicados
+    (quando o alvo precisa deles): os --dry-run de harness/emit rodam nela, porque no alvo real o layout antigo faria o
+    install recusar. → (tmp, sim)."""
     import tempfile
     tmp = tempfile.mkdtemp(prefix="cs-upgrade-plan-")
     sim = os.path.join(tmp, "t")
@@ -327,22 +357,781 @@ def _simulate_rename(target):
         skip = set(n for n in names if n in paths.VENDOR_DIRS or n == "__pycache__")
         if rel == ".":
             skip.add(".git")
-        elif rel == LEGACY:
+        elif rel in (LEGACY, NEW):
             skip |= set(["backups", "tmp"])
+        elif rel == os.path.join(NEW, "trabalho"):
+            skip |= set([os.path.basename(BK), os.path.basename(TMPZ)])
         return skip & set(names)
     try:
         shutil.copytree(target, sim, symlinks=True, ignore=ignore)
         gh = os.path.join(target, ".git", "hooks", "pre-commit")
         if os.path.lexists(gh):
             _copy(gh, os.path.join(sim, ".git", "hooks", "pre-commit"))
-        _drop_own_residue(sim)
-        os.rename(os.path.join(sim, LEGACY), os.path.join(sim, NEW))
-        rewrite_legacy_refs(sim)
-        translate_emit_data(os.path.join(sim, NEW))
+        if is_legacy(sim):
+            _drop_own_residue(sim)
+            os.rename(os.path.join(sim, LEGACY), os.path.join(sim, NEW))
+            rewrite_legacy_refs(sim)
+            translate_emit_data(os.path.join(sim, NEW))
+        if layout_antigo(sim):
+            do_mover(sim, lambda _s: None)
     except Exception:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
     return tmp, sim
+
+
+# ------------------------------------------------------------------ mover-para-zonas
+
+def _entradas_antigas(sp):
+    """[nome] das entradas de topo de `sp` que o mapa de zonas leva para outro lugar (o layout de antes da 0.19.0).
+    Pasta já nova, fixa (`.engine`, `instance.json`) ou fora do mapa fica."""
+    if not os.path.isdir(sp) or os.path.islink(sp):
+        return []
+    pais = set(k.split("/")[0] for k in zonas.mapa() if "/" in k)   # `emit/manifest.json5`: o topo `emit` tem filho mapeado
+    out = []
+    for n in sorted(os.listdir(sp)):
+        if zonas.pasta(n) != n:
+            out.append(n)
+        elif n in pais and os.path.isdir(os.path.join(sp, n)) and not os.path.islink(os.path.join(sp, n)):
+            if any(zonas.pasta(rel) != rel for _, rel in _walk_items(os.path.join(sp, n), n)):
+                out.append(n)
+    return out
+
+
+def layout_antigo(target):
+    """True se a pasta de estado vigente do alvo ainda tem entradas no layout anterior às zonas."""
+    return bool(_entradas_antigas(state_root(target)))
+
+
+def _sha(p):
+    import hashlib
+    with open(p, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+def _mecanismo(rel):
+    return rel.split("/")[0] in MECANISMO_ANTIGO and rel != MECANISMO_DADO
+
+
+def _nomes_do_manifesto(texto):
+    """Texto do MANIFEST.json5 do motor antigo → set dos nomes em `files` (ilegível/ausente: vazio)."""
+    from cslib import json5io
+    try:
+        m = json5io.loads(texto) if texto is not None else {}
+    except Exception:  # manifesto ilegível: fica só com as listas da skill (o resto vira arquivo do usuário)
+        return set()
+    return set(str(k) for k in ((m.get("files") or {}) if isinstance(m, dict) else {}))
+
+
+def _manifesto_antigo(sp, target=None):
+    """→ (nomes que o motor antigo instalou, aviso | None, suspeitos). Alvo git (finding A, revisão c2): vale o
+    manifesto do HEAD; se o da árvore difere (editado sem commit), o que SÓ a versão editada lista e está commitado
+    no HEAD é arquivo do usuário (`suspeitos`, rel sob harness/) — nunca é apagado nem tem a remoção atestada. Sem
+    git (ou sem `target`): o manifesto da árvore, como antes."""
+    p = os.path.join(sp, "harness", "MANIFEST.json5")
+    try:
+        with open(p, "rb") as fh:
+            raw = fh.read()
+    except OSError:
+        raw = None
+    arvore = _nomes_do_manifesto(raw.decode("utf-8", "replace") if raw is not None else None)
+    if target is None:
+        return arvore, None, set()
+    _engine()
+    import attest
+    if attest.git_dir(target) is None:
+        return arvore, None, set()
+    rel_m = os.path.relpath(p, target).replace(os.sep, "/")
+    head = attest.head_blob(target, rel_m)
+    if raw == head:
+        return arvore, None, set()
+    do_head = _nomes_do_manifesto(head.decode("utf-8", "replace") if head is not None else None)
+    rel_h = rel_m[:-len("MANIFEST.json5")]
+    suspeitos = set("harness/" + n for n in sorted(arvore - do_head)
+                    if "/" not in n and attest.head_blob(target, rel_h + n) is not None)
+    # o que só a versão editada lista e NÃO está no HEAD segue do motor (não é arquivo commitado da Ana)
+    nomes = do_head | set(n for n in arvore - do_head if "harness/" + n not in suspeitos)
+    aviso = None
+    if suspeitos:
+        aviso = ("%s difere do HEAD (editado sem commit): vale o do HEAD; o que só a versão editada lista é "
+                 "arquivo do usuário: %s" % (rel_m, ", ".join("%s/%s" % (NEW, r) for r in sorted(suspeitos))))
+    return nomes, aviso, suspeitos
+
+
+def _listas_da_skill():
+    """→ (nomes em harness/, nomes em bin/) que a skill ATUAL instala (listas do install e binários novos de
+    nomes.json5). Não é prova do que o motor ANTIGO instalou — ver `_suspeitos_das_listas`."""
+    harness, bins = set(), set()
+    try:
+        from harness import install as hinstall
+        harness.update(hinstall.ENGINE_FILES)
+        harness.update(n for _, n in hinstall.DATA_FILES)
+        bins.update(hinstall.BINS)
+    except ImportError:
+        pass
+    bins.update(_nomes().novos("binarios"))
+    return harness, bins
+
+
+def _suspeitos_das_listas(sp, target=None):
+    """→ set de rel (sob harness/ ou bin/) que SÓ as listas da skill atual chamam de "do motor" e que estão
+    commitados no HEAD de um alvo git cujo motor antigo tem MANIFEST (no HEAD ou na árvore) — finding 1, revisão c3:
+    arquivo da Ana com nome do motor NOVO não é do motor antigo. Sem git, sem `target` ou sem manifesto antigo: vazio
+    (as listas valem, como antes)."""
+    if target is None:
+        return set()
+    _engine()
+    import attest
+    if attest.git_dir(target) is None:
+        return set()
+    p = os.path.join(sp, "harness", "MANIFEST.json5")
+    rel_m = os.path.relpath(p, target).replace(os.sep, "/")
+    if not os.path.isfile(p) and attest.head_blob(target, rel_m) is None:
+        return set()
+    antigo_h = {"MANIFEST.json5", ".gitignore"} | _manifesto_antigo(sp, target)[0]
+    antigo_b = set(_nomes().antigos("binarios"))
+    novo_h, novo_b = _listas_da_skill()
+    base = rel_m[:-len("harness/MANIFEST.json5")]
+    out = set()
+    for top, nomes in (("harness", novo_h - antigo_h), ("bin", novo_b - antigo_b)):
+        for n in sorted(nomes):
+            if attest.head_blob(target, "%s%s/%s" % (base, top, n)) is not None:
+                out.add("%s/%s" % (top, n))
+    return out
+
+
+def _instalados_pelo_motor(sp, target=None):
+    """→ (nomes em harness/, nomes em bin/) que o MOTOR (antigo ou atual) instala: o manifesto do motor antigo
+    (`harness/MANIFEST.json5`; alvo git: o do HEAD — `_manifesto_antigo`), os binários antigos e as listas do install
+    da skill atual (`_listas_da_skill`) — menos o que, no alvo git com manifesto antigo, só essas listas cobrem e está
+    commitado no HEAD (`_suspeitos_das_listas`: arquivo do usuário). O resto de bin/ e harness/ é do usuário."""
+    harness = {"MANIFEST.json5", ".gitignore"}
+    harness.update(_manifesto_antigo(sp, target)[0])
+    bins = set(_nomes().antigos("binarios"))
+    novo_h, novo_b = _listas_da_skill()
+    susp = _suspeitos_das_listas(sp, target)
+    harness.update(n for n in novo_h if "harness/" + n not in susp)
+    bins.update(n for n in novo_b if "bin/" + n not in susp)
+    return harness, bins
+
+
+def _do_motor(rel, instalados):
+    """True se `rel` (sob bin/ ou harness/, exceto o config.json5) foi instalado pelo motor."""
+    if not _mecanismo(rel):
+        return False
+    harness, bins = instalados
+    partes = rel.split("/")
+    if partes[0] == "bin":
+        return len(partes) == 2 and partes[1] in bins
+    if len(partes) == 2:
+        return partes[1] in harness
+    if partes[1] == "__pycache__":
+        return True
+    return (len(partes) == 3 and partes[1] == "adapters" and partes[2].endswith(".md")
+            and partes[2][:-3] in ADVISORY)
+
+
+def mover_plano(sp, target=None):
+    """→ {moves: [(rel antigo, rel novo)], dirs: [(top, destino)] (diretório inteiro, sem conflito possível),
+    mecanismo: n arquivos que o `harness` reinstala, removidos: [rel] desses, usuario: [rel] de arquivo do usuário em
+    bin/ ou harness/ (vai para a zona), restos: [rel] sem entrada no mapa, conflitos: [texto], manifesto: aviso | None
+    e suspeitos: [rel] (manifesto antigo editado sem commit — `_manifesto_antigo`), suspeitos_listas: [rel] (nome que
+    só o motor atual instala, commitado no HEAD — `_suspeitos_das_listas`: o destino na zona é o que o `harness`
+    reinstala, então vira conflito e o upgrade recusa sem escrever)}. Só leitura."""
+    mapa = zonas.mapa()
+    plano = {"moves": [], "dirs": [], "mecanismo": 0, "removidos": [], "usuario": [], "restos": [], "conflitos": [],
+             "manifesto": None, "suspeitos": [], "suspeitos_listas": []}
+    instalados = None
+    for top in _entradas_antigas(sp):
+        base = os.path.join(sp, top)
+        if top in MECANISMO_ANTIGO:
+            if instalados is None:
+                instalados = _instalados_pelo_motor(sp, target)
+                _, plano["manifesto"], susp = _manifesto_antigo(sp, target)
+                plano["suspeitos"] = sorted(susp)
+                plano["suspeitos_listas"] = sorted(_suspeitos_das_listas(sp, target))
+            for p, rel in _walk_items(base, top):
+                if _do_motor(rel, instalados):
+                    plano["mecanismo"] += 1
+                    plano["removidos"].append(rel)
+                elif rel in plano["suspeitos_listas"]:
+                    # finding 1 (revisão c3): arquivo commitado da Ana com nome do motor NOVO — não é do motor antigo
+                    # (nunca apagado) e não cabe na zona: o `harness` reinstala exatamente esse caminho
+                    plano["conflitos"].append(
+                        "%s/%s é arquivo commitado do usuário (fora do MANIFEST.json5 do HEAD e dos binários antigos) "
+                        "com o nome que o motor atual instala em %s/%s" % (NEW, rel, NEW, zonas.pasta(rel)))
+                else:
+                    if rel != MECANISMO_DADO:
+                        plano["usuario"].append(rel)
+                    _plano_item(sp, plano, rel)
+            continue
+        dest = zonas.pasta(top)
+        if (os.path.isdir(base) and not os.path.islink(base) and not os.path.lexists(os.path.join(sp, dest))
+                and not any(k.startswith(top + "/") for k in mapa)):
+            plano["dirs"].append((top, dest))
+            continue
+        for p, rel in _walk_items(base, top):
+            _plano_item(sp, plano, rel)
+    return plano
+
+
+def _plano_item(sp, plano, rel):
+    dest = zonas.pasta(rel)
+    if dest == rel:
+        plano["restos"].append(rel)
+        return
+    d = os.path.join(sp, *dest.split("/"))
+    if os.path.lexists(d):
+        s = os.path.join(sp, *rel.split("/"))
+        if (os.path.isfile(s) and os.path.isfile(d) and not os.path.islink(s) and not os.path.islink(d)
+                and _sha(s) == _sha(d)):
+            plano["moves"].append((rel, dest))           # idêntico: a cópia antiga é descartada
+        else:
+            plano["conflitos"].append("%s/%s e %s/%s existem e diferem" % (NEW, rel, NEW, dest))
+        return
+    plano["moves"].append((rel, dest))
+
+
+def mover_conflito(target):
+    """→ motivo (str) se o mover-para-zonas não pode mover sem sobrescrever dado; None se pode."""
+    sp = state_root(target)
+    if not _entradas_antigas(sp):
+        return None
+    why = agente_conflito(sp)
+    if why:
+        return "mover-para-zonas: " + why
+    c = mover_plano(sp, target)["conflitos"]
+    if c:
+        return "mover-para-zonas: %s (o upgrade não sobrescreve dado; resolva à mão)" % "; ".join(c[:4])
+    return None
+
+
+def mover_linhas(target):
+    """Linhas do plano (dentro da pasta gerada) para o mover-para-zonas, pelo mapa."""
+    sp = state_root(target)
+    plano = mover_plano(sp, target)
+    out, vistos = [], set()
+    for rel, dest in list(plano["dirs"]) + plano["moves"]:
+        top = rel.split("/")[0]
+        if top in MECANISMO_ANTIGO:
+            continue
+        partes = rel.split("/")
+        # um item por pasta lógica (2 níveis nas pastas que o mapa divide); o resto vai pelo mesmo mapa. Item cujo
+        # destino real não fica sob o destino da pasta (ex.: emit/manifest.json5, facts/inventory.json5) sai sozinho,
+        # com o destino real.
+        chave = "/".join(partes[:2]) if len(partes) > 2 and top in ("state", "facts") else top
+        zc = zonas.pasta(chave)
+        if zc == chave or not (dest == zc or dest.startswith(zc + "/")):
+            chave, zc = rel, dest
+        if chave in vistos:
+            continue
+        vistos.add(chave)
+        out.append("%s/%s → %s/%s (move; bytes intactos)" % (NEW, chave, NEW, zc))
+    if plano["mecanismo"]:
+        out.append("%s/{%s}/ (mecanismo antigo, %d arquivo(s) instalados pelo motor): removido — o `harness` "
+                   "reinstala em %s/motor/ (cópia no backup)" % (NEW, ",".join(MECANISMO_ANTIGO), plano["mecanismo"],
+                                                                 NEW))
+    for r in plano["usuario"]:
+        out.append("%s/%s → %s/%s (arquivo do usuário, não instalado pelo motor: vai para a zona, bytes intactos)"
+                   % (NEW, r, NEW, zonas.pasta(r)))
+    if plano["manifesto"]:
+        out.append("AVISO: %s (a remoção do caminho antigo não é atestada)" % plano["manifesto"])
+    if _roster_com_agente_antigo(sp):
+        out.append("%s/%s: agente `%s` → `%s` — AVISO: o roster muda e precisa de `cs.py team approve` de novo "
+                   "(o registro humano antigo fica byte a byte)" % (NEW, zonas.pasta("team.json5"), AGENTE_ANTIGO,
+                                                                   AGENTE_NOVO))
+    for r in plano["restos"]:
+        out.append("%s/%s (sem entrada no mapa de zonas: fica onde está)" % (NEW, r))
+    if os.path.isfile(zp(sp, MECANISMO_DADO)):
+        out.append("%s/%s → %s/%s (acrescenta os caminhos das zonas ao lado dos antigos e o protegido do motor atual "
+                   "que faltar; atestado só se o de antes era o do HEAD)" % (NEW, MECANISMO_DADO, NEW,
+                                                                            zonas.pasta(MECANISMO_DADO)))
+    return out
+
+
+_ROSTER_RX = re.compile(r"""(?m)^(\s*["']?name["']?\s*:\s*)(["'])%s\2""" % AGENTE_ANTIGO)
+
+
+def _roster_com_agente_antigo(sp):
+    """True se o roster (team.json5|team.json, zonas ou layout antigo) ainda tem o agente `reviewer`."""
+    for rel in ("team.json5", "team.json"):
+        p = zp(sp, rel)
+        if os.path.isfile(p) and not os.path.islink(p):
+            try:
+                with open(p, "rb") as fh:
+                    if _ROSTER_RX.search(fh.read().decode("utf-8")):
+                        return True
+            except (OSError, UnicodeDecodeError):
+                continue
+    return False
+
+
+_NOME_RX = re.compile(r"""["']?name["']?\s*:\s*(["'])([^"'\n]+)\1""")
+
+
+def agente_conflito(sp):
+    """→ motivo (str) se o roster (team.json5|team.json, zonas ou layout antigo) declara o nome ANTIGO e o NOVO de um
+    mesmo agente da tabela `agentes` de nomes.json5 (ex.: `reviewer` e `revisor`, dois gates distintos); None se não.
+    Renomear daria um roster com nome duplicado, e o veredito histórico do antigo passaria a valer como o do novo
+    (RNF-02: o FAIL de um seria apagado pelo PASS do outro). O upgrade não decide qual dos dois é qual: recusa."""
+    pares = dict(_nomes()._en_pt("agentes")) or {AGENTE_ANTIGO: AGENTE_NOVO}
+    for rel in ("team.json5", "team.json"):
+        p = zp(sp, rel)
+        if not os.path.isfile(p) or os.path.islink(p):
+            continue
+        try:
+            with open(p, "rb") as fh:
+                nomes_ = set(m.group(2) for m in _NOME_RX.finditer(fh.read().decode("utf-8")))
+        except (OSError, UnicodeDecodeError):
+            continue
+        for antigo, novo in sorted(pares.items()):
+            if antigo in nomes_ and novo in nomes_:
+                return ("o roster %s/%s declara os agentes `%s` e `%s`: renomear `%s` → `%s` deixaria dois `%s` "
+                        "(e o veredito histórico de `%s` valeria como o do outro gate); renomeie um deles no roster "
+                        "(ex.: `%s` → outro nome, e os registros desse agente) e rode o upgrade de novo"
+                        % (NEW, os.path.relpath(p, sp).replace(os.sep, "/"), antigo, novo, antigo, novo, novo,
+                           antigo, novo))
+    return None
+
+
+def _agente_files(sp):
+    """[(abs antigo, abs novo)] dos arquivos por agente do `reviewer` (já nas zonas ou ainda no layout antigo)."""
+    out = []
+    for logical in POR_AGENTE:
+        d = zp(sp, logical)
+        if not os.path.isdir(d):
+            continue
+        for n in sorted(os.listdir(d)):
+            if n.split(".")[0] == AGENTE_ANTIGO:
+                novo = os.path.join(d, AGENTE_NOVO + n[len(AGENTE_ANTIGO):])
+                if not os.path.lexists(novo):
+                    out.append((os.path.join(d, n), novo))
+    return out
+
+
+def _nomes():
+    eng = os.path.join(V.HERE, "harness", "engine")
+    if eng not in sys.path:
+        sys.path.insert(0, eng)
+    import nomes
+    return nomes
+
+
+def _nome_antigo(rel):
+    """True se o emitido `rel` (manifesto antigo) leva um nome que a 0.19.0 trocou: skill (inclusive a por agente e as
+    removidas), arquivo fixo ou agente — tudo pela tabela única `nomes.json5`."""
+    nm = _nomes()
+    partes = rel.replace("\\", "/").split("/")
+    if len(partes) >= 3 and partes[-1] == "SKILL.md" and partes[-3] == "skills":
+        n = partes[-2]
+        return nm.skill_removida(n) or nm.skill_pt(n) not in (None, n)
+    if nm.arquivo_pt(rel) not in (None, rel):
+        return True
+    if len(partes) >= 2 and partes[-2] == "agents":
+        return nm.agente_pt(partes[-1].split(".")[0]) is not None
+    return False
+
+
+def antigos_do_manifesto(target):
+    """→ (apagar, editados): emitidos do manifesto antigo com nome antigo — `apagar` (gerados e intactos: o sha bate) e
+    `editados` (mudados à mão: ficam, e o emit os acusa como órfãos para o humano decidir)."""
+    apagar, editados = [], []
+    for f in _emit_manifest_files(target):
+        rel = f["path"]
+        if not _nome_antigo(rel):
+            continue
+        p = os.path.join(target, rel)
+        if not os.path.isfile(p) or os.path.islink(p):
+            continue
+        if f.get("mode") == "owned" and f.get("sha256") == _sha(p):
+            apagar.append(rel)
+        else:
+            editados.append(rel)
+    return apagar, editados
+
+
+def _apaga_antigos(target, say):
+    apagar, editados = antigos_do_manifesto(target)
+    for rel in apagar:
+        p = os.path.join(target, rel)
+        os.unlink(p)
+        d = os.path.dirname(p)
+        while d != target and os.path.isdir(d) and not os.listdir(d):
+            os.rmdir(d)
+            d = os.path.dirname(d)
+    if apagar:
+        say("    mover-para-zonas: %d emitido(s) com nome antigo apagado(s) pelo manifesto antigo (skills, kernel, "
+            "agente); o emit gera os novos" % len(apagar))
+    for rel in editados:
+        say("    AVISO: %s tem nome antigo mas foi editado à mão: ficou (o emit o acusa; apague ou migre à mão)" % rel)
+    return apagar
+
+
+def agente_outside(target):
+    """[rel] fora da pasta gerada que o mover renomeia (caderno do agente `reviewer` → `revisor`)."""
+    old = os.path.join(target, ".claude", "agent-memory", AGENTE_ANTIGO)
+    new = os.path.join(target, ".claude", "agent-memory", AGENTE_NOVO)
+    return [".claude/agent-memory/%s" % AGENTE_ANTIGO] if os.path.isdir(old) and not os.path.lexists(new) else []
+
+
+def _prune_empty(base):
+    if not os.path.isdir(base) or os.path.islink(base):
+        return
+    for d, dirs, files in os.walk(base, topdown=False):
+        if not os.listdir(d):
+            os.rmdir(d)
+
+
+def _refs_para_zonas(txt):
+    """Troca `.swarm/<caminho antigo>` pelo das zonas (mapa único; o mais longo vence). → (texto, n)."""
+    n = [0]
+
+    def sub(m):
+        rel = m.group(2)
+        novo = zonas.pasta(rel)
+        if novo == rel:
+            return m.group(0)
+        n[0] += 1
+        return "%s%s/%s%s" % (m.group(1), NEW, novo, m.group(3))
+    return _SWARM_REF.sub(sub, txt), n[0]
+
+
+def _escreve_texto(p, txt):
+    mode = os.stat(p).st_mode & 0o7777
+    tmp = p + ".cs-zonas.tmp"
+    with open(tmp, "wb") as fh:
+        fh.write(txt.encode("utf-8"))
+    os.chmod(tmp, mode)
+    os.replace(tmp, p)
+
+
+def _sanitize():
+    from sanitize import core as sanitize_core
+    return sanitize_core
+
+
+def gitignore_zonas(sp):
+    """O `.gitignore` interno da pasta gerada (o que o sanitize grava) acompanha as zonas. → dict {path, texto (atual |
+    None), novo (texto final | None = nada muda), trocadas [(antiga, nova)], faltam [entrada], pula (link/dir: não
+    mexe)}. Uma linha é trocada só se o mapa único a leva para uma entrada de `sanitize.core.GITIGNORE_ENTRIES`
+    (`tmp/` → `trabalho/temporario/`, `memory/index/` → ..., `backups/` → ...) — sem tabela própria de caminhos; toda
+    outra linha (do usuário, comentário, negação) fica byte a byte e na ordem. Só leitura."""
+    S = _sanitize()
+    entradas = tuple(S.GITIGNORE_ENTRIES)
+    p = os.path.join(sp, ".gitignore")
+    info = {"path": p, "texto": None, "novo": None, "trocadas": [], "faltam": [], "pula": False}
+    if os.path.islink(p) or (os.path.lexists(p) and not os.path.isfile(p)):
+        info["pula"] = True
+        return info
+    if not os.path.isfile(p):
+        info["faltam"] = list(entradas)
+        return info
+    with open(p, "rb") as fh:
+        texto = fh.read().decode("utf-8", "surrogateescape")     # bytes do usuário voltam idênticos
+    info["texto"] = texto
+    linhas = texto.splitlines(True)
+
+    def chave(s):
+        return s.strip().strip("/")
+    presentes = set(chave(l) for l in linhas if chave(l) and not l.strip().startswith(("#", "!")))
+    out = []
+    for l in linhas:
+        s = l.strip()
+        if not s or s.startswith(("#", "!")) or "*" in s:
+            out.append(l)
+            continue
+        velho = s.strip("/")
+        novo = zonas.pasta(velho)
+        if novo == velho or novo + "/" not in entradas:
+            out.append(l)
+            continue
+        info["trocadas"].append((s, novo + "/"))
+        if novo in presentes:                     # a nova já está no arquivo: a antiga só sai (sem duplicar)
+            continue
+        presentes.add(novo)
+        eol = l[len(l.rstrip("\r\n")):]
+        out.append(("/" if s.startswith("/") else "") + novo + "/" + (eol or "\n"))
+    corpo = "".join(out)
+    info["faltam"] = [e for e in entradas if e.rstrip("/") not in presentes]
+    if info["faltam"]:
+        if corpo and not corpo.endswith("\n"):
+            corpo += "\n"
+        corpo += "".join(e + "\n" for e in info["faltam"])
+    if corpo != texto:
+        info["novo"] = corpo
+    return info
+
+
+def gitignore_linhas(sp):
+    """Linha do plano ("muda dentro de .swarm/") para o `.gitignore` interno; [] se nada muda."""
+    g = gitignore_zonas(sp)
+    rel = "%s/.gitignore" % NEW
+    if g["pula"]:
+        return ["%s: não é arquivo comum (link/pasta): fica como está — AVISO: confira que %s/ e %s/ ficam fora do "
+                "commit" % (rel, BK, TMPZ)]
+    if g["texto"] is None:
+        return ["%s: criado com as entradas locais das zonas (%s) — o backup do upgrade e o rascunho não entram no "
+                "commit" % (rel, ", ".join(g["faltam"]))]
+    if g["novo"] is None:
+        return []
+    partes = ["%s → %s" % (a, n) for a, n in g["trocadas"]] + ["+ %s" % e for e in g["faltam"]]
+    return ["%s: acompanha as zonas (%s); as outras linhas ficam byte a byte" % (rel, "; ".join(partes))]
+
+
+def aplica_gitignore_zonas(target, sp, say):
+    """Grava o `.gitignore` interno nas zonas (idempotente). → True se escreveu."""
+    g = gitignore_zonas(sp)
+    rel = "%s/.gitignore" % NEW
+    if g["pula"]:
+        say("    AVISO: %s não é arquivo comum (link/pasta): não foi tocado; confira que %s/ e %s/ ficam fora do "
+            "commit" % (rel, BK, TMPZ))
+        return False
+    if g["texto"] is None:
+        _sanitize()._write_gitignore(target, g["path"], None, g["faltam"])
+    elif g["novo"] is not None:
+        from cslib import jsonio
+        mode = os.stat(g["path"]).st_mode & 0o7777
+        jsonio.write_bytes_atomic(g["path"], g["novo"].encode("utf-8", "surrogateescape"), target=target)
+        os.chmod(g["path"], mode)
+    else:
+        return False
+    say("    mover-para-zonas: %s %s (%s)" % (rel, "criado" if g["texto"] is None else "acompanha as zonas",
+                                          ", ".join(["%s → %s" % t for t in g["trocadas"]]
+                                                    + ["+ %s" % e for e in g["faltam"]])))
+    return True
+
+
+def _engine():
+    eng = os.path.join(V.HERE, "harness", "engine")
+    if eng not in sys.path:
+        sys.path.insert(0, eng)
+
+
+def _default_protected():
+    _engine()
+    import hcore
+    return [x for x in hcore.DEFAULT_CONFIG.get("protected") or [] if isinstance(x, str)]
+
+
+def _migra_config(sp, target):
+    """config.json5 do harness: cada caminho `.swarm/<antigo>` das listas ganha o equivalente das zonas (os antigos
+    ficam: o que o alvo protegia segue protegido). → n de caminhos acrescentados."""
+    from cslib import json5io
+    p = os.path.join(sp, *zonas.pasta(MECANISMO_DADO).split("/"))
+    if not os.path.isfile(p) or os.path.islink(p):
+        return 0
+    cfg = json5io.read(p)
+    if not isinstance(cfg, dict):
+        return 0
+    add = 0
+    pref = NEW + "/"
+    for chave in CONFIG_LISTAS:
+        lst = cfg.get(chave)
+        if not isinstance(lst, list):
+            continue
+        novo = []
+        for it in lst:
+            novo.append(it)
+            if isinstance(it, str) and it.startswith(pref) and it != pref:
+                eq = pref + zonas.pasta(it[len(pref):].rstrip("/")) + ("/" if it.endswith("/") else "")
+                if eq != it and eq not in lst and eq not in novo:
+                    novo.append(eq)
+                    add += 1
+        cfg[chave] = novo
+    # o protegido do motor ATUAL que faltar (ex.: projeto/aprovacoes/, motor/): lido do DEFAULT_CONFIG do motor da
+    # skill, só na lista que RESTRINGE (protected) — nunca nas que dão permissão
+    if isinstance(cfg.get("protected"), list):
+        for it in _default_protected():
+            if it not in cfg["protected"]:
+                cfg["protected"].append(it)
+                add += 1
+    if add:
+        json5io.dump(cfg, p, "config.json5 do harness (protegido: só reinstalação ou edição humana fora do agente)",
+                     target=target)
+    return add
+
+
+def _migra_agente(sp, target, record):
+    """`reviewer` → `revisor`: o nome do agente no roster e os arquivos por agente. O registro humano do roster NÃO
+    é reescrito: com o nome novo ele só vale de novo depois de `cs.py team approve`."""
+    done = []
+    if agente_conflito(sp):                 # roster já declara `revisor`: nunca produz nome duplicado (RNF-02)
+        return done
+    rx = _ROSTER_RX
+    for rel in ("team.json5", "team.json"):
+        p = zp(sp, rel)
+        if os.path.isfile(p) and not os.path.islink(p):
+            with open(p, "rb") as fh:
+                txt = fh.read().decode("utf-8")
+            new, n = rx.subn(lambda m: "%s%s%s%s" % (m.group(1), m.group(2), AGENTE_NOVO, m.group(2)), txt)
+            if n:
+                _escreve_texto(p, new)
+                done.append("%s/%s (%d)" % (NEW, os.path.relpath(p, sp).replace(os.sep, "/"), n))
+    for src, dst in _agente_files(sp):
+        os.rename(src, dst)
+        done.append("%s/%s" % (NEW, os.path.relpath(dst, sp).replace(os.sep, "/")))
+    for rel in agente_outside(target):
+        os.rename(os.path.join(target, rel), os.path.join(target, ".claude", "agent-memory", AGENTE_NOVO))
+        done.append(rel)
+    if done:
+        record["agente"] = done
+    return done
+
+
+def do_mover(target, say, record=None):
+    """Ação mover-para-zonas: leva o layout antigo da pasta gerada para as zonas pelo mapa único (`cslib.zonas`).
+    Dados vão por rename (bytes intactos, conferidos por sha depois); o mecanismo antigo (bin/, harness/) sai e o
+    `harness` reinstala; refs de caminho nos dados do emit e o config.json5 são migrados; `reviewer` → `revisor`.
+    Idempotente: sem entrada antiga, não faz nada."""
+    sp = state_root(target)
+    if not _entradas_antigas(sp):
+        say("    mover-para-zonas: nada a mover (a pasta já segue as zonas)")
+        aplica_gitignore_zonas(target, sp, say)
+        return True, ""
+    why = mover_conflito(target)
+    if why:
+        return False, why
+    plano = mover_plano(sp, target)
+    tops_antigos = _entradas_antigas(sp)
+    antes = {}
+    for rel, dest in plano["moves"]:
+        p = os.path.join(sp, *rel.split("/"))
+        if os.path.isfile(p) and not os.path.islink(p):
+            antes[dest] = _sha(p)
+    # atestado (finding 1): só o que veio de origem INTACTA contra o HEAD do alvo; lido ANTES de mover
+    pares = [(NEW + "/" + rel, NEW + "/" + dest) for rel, dest in plano["moves"]]
+    for top, dest in plano["dirs"]:
+        for _, rel in _walk_items(os.path.join(sp, top), top):
+            pares.append((NEW + "/" + rel, NEW + "/" + dest + rel[len(top):]))
+    for rel in agente_outside(target):
+        base = os.path.join(target, *rel.split("/"))
+        novo = rel[:-len(AGENTE_ANTIGO)] + AGENTE_NOVO
+        for _, r in _walk_items(base, rel):
+            pares.append((r, novo + r[len(rel):]))
+    atest = _origens_intactas(target, pares)
+    # finding A (revisão c2): arquivo commitado que só o manifesto editado chama de "do motor" vai para a zona e a
+    # remoção dele NÃO é atestada (o pre-commit segue recusando sem revisão humana)
+    susp = set(NEW + "/" + r for r in plano["suspeitos"])
+    atest["suspeitos"] = [(o, d) for o, d in atest["ok"] + atest["nao"] if o in susp]
+    atest["ok"] = [(o, d) for o, d in atest["ok"] if o not in susp]
+    atest["nao"] = [(o, d) for o, d in atest["nao"] if o not in susp]
+    n = 0
+    for top, dest in plano["dirs"]:
+        os.makedirs(os.path.dirname(os.path.join(sp, *dest.split("/"))), exist_ok=True)
+        os.rename(os.path.join(sp, top), os.path.join(sp, *dest.split("/")))
+        n += 1
+    for rel, dest in plano["moves"]:
+        s, d = os.path.join(sp, *rel.split("/")), os.path.join(sp, *dest.split("/"))
+        if os.path.lexists(d):
+            os.unlink(s)                                  # idêntico (conferido no plano)
+        else:
+            os.makedirs(os.path.dirname(d), exist_ok=True)
+            os.rename(s, d)
+        n += 1
+    # mecanismo: só o que o motor instalou sai (finding 4); arquivo do usuário já foi para a zona acima
+    for rel in plano["removidos"]:
+        p = os.path.join(sp, *rel.split("/"))
+        if os.path.lexists(p):
+            _remove(p)
+    for top in MECANISMO_ANTIGO:
+        b = os.path.join(sp, top)
+        if os.path.isdir(b) and not os.path.islink(b):
+            for d, dirs, _ in os.walk(b):
+                for x in [x for x in dirs if x == "__pycache__"]:
+                    shutil.rmtree(os.path.join(d, x), ignore_errors=True)
+                dirs[:] = [x for x in dirs if x != "__pycache__"]
+    for top in tops_antigos:
+        if not os.path.lexists(os.path.join(sp, top)):
+            continue
+        _prune_empty(os.path.join(sp, top))
+        if os.path.isdir(os.path.join(sp, top)) and not os.listdir(os.path.join(sp, top)):
+            os.rmdir(os.path.join(sp, top))
+    ruins = [d for d, h in antes.items() if not os.path.isfile(os.path.join(sp, *d.split("/")))
+             or _sha(os.path.join(sp, *d.split("/"))) != h]
+    if ruins:
+        return False, "mover-para-zonas: conteúdo mudou ao mover: %s" % ", ".join(ruins[:5])
+    for r in plano["restos"]:
+        say("    mover-para-zonas: sem entrada no mapa, ficou: %s/%s" % (NEW, r))
+    for r in plano["usuario"]:
+        say("    AVISO: %s/%s não foi instalado pelo motor (arquivo do usuário): movido para %s/%s, bytes intactos"
+            % (NEW, r, NEW, zonas.pasta(r)))
+    say("    mover-para-zonas: %d item(ns) movido(s) para as zonas (bytes conferidos); mecanismo antigo removido "
+        "(%d arquivo(s) instalados pelo motor; o harness reinstala)" % (n, plano["mecanismo"]))
+    refs = []
+    for rel in EMIT_DATA:
+        p = zp(sp, rel)
+        if os.path.isfile(p) and not os.path.islink(p):
+            try:
+                with open(p, "rb") as fh:
+                    txt = fh.read().decode("utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            new, k = _refs_para_zonas(txt)
+            if k:
+                _escreve_texto(p, new)
+                refs.append({"path": "%s/%s" % (NEW, os.path.relpath(p, sp).replace(os.sep, "/")), "n": k})
+    if refs:
+        say("    mover-para-zonas: caminhos antigos traduzidos nos dados do emit: %s"
+            % ", ".join("%s (%d)" % (r["path"], r["n"]) for r in refs))
+    # o .gitignore interno acompanha as zonas: o backup deste upgrade (trabalho/copias/), o rascunho e o índice da
+    # memória continuam fora do `git add` do usuário (D-66); a restauração do backup devolve o de antes
+    aplica_gitignore_zonas(target, sp, say)
+    cfg = _migra_config(sp, target)
+    if cfg:
+        say("    mover-para-zonas: config.json5 ganhou %d caminho(s) (equivalentes das zonas e protegido do motor "
+            "atual; os antigos ficam)" % cfg)
+    rec = record if record is not None else {}
+    apagados = _apaga_antigos(target, say)
+    if apagados:
+        rec["apagados"] = len(apagados)
+    roster = _roster_com_agente_antigo(sp)
+    ag = _migra_agente(sp, target, rec)
+    if ag:
+        say("    mover-para-zonas: %s → %s nos dados por agente: %s" % (AGENTE_ANTIGO, AGENTE_NOVO, ", ".join(ag)))
+    if roster:
+        say("    AVISO: o roster (%s/%s) trocou o agente `%s` por `%s`: rode `cs.py team approve` de novo (o registro "
+            "humano antigo ficou byte a byte e não vale para o roster novo)" % (NEW, zonas.pasta("team.json5"),
+                                                                             AGENTE_ANTIGO, AGENTE_NOVO))
+    if refs:
+        rec["refs"] = refs
+    if record is not None:
+        # remoções e escritas que o pre-commit precisa ver atestadas (finding 3); origem editada à mão: nada
+        record["mover_removidos"] = ([NEW + "/" + r for r in plano["removidos"]] + list(apagados)
+                                     + [o for o, _ in atest["ok"]])
+        record["mover_escritos"] = [d for _, d in atest["ok"]]
+        record["mover_nao_atestados"] = atest["nao"] + atest["suspeitos"]
+    if plano["manifesto"]:
+        say("    AVISO: %s" % plano["manifesto"])
+    for o, d in atest["suspeitos"]:
+        say("    AVISO: %s não atestado — commitado no HEAD e listado só pelo MANIFEST.json5 antigo editado sem commit: "
+            "movido para %s com bytes intactos; o pre-commit não libera a remoção até um humano revisar" % (o, d))
+    for o, d in atest["nao"]:
+        say("    AVISO: %s não atestado — difere do HEAD (editado à mão e não commitado): o pre-commit não o "
+            "libera por atestado (%s) até um humano revisar e commitar" % (o, d))
+    return True, ""
+
+
+def _origens_intactas(target, pares):
+    """[(rel antigo, rel novo)] (relativos ao alvo) → {ok: [pares cuja origem é a do HEAD], nao: [pares atestáveis
+    com origem editada à mão]}. Sem git no alvo: nada a atestar (o pre-commit não existe)."""
+    out = {"ok": [], "nao": []}
+    _engine()
+    import attest
+    if not attest.attest_path(target):
+        return out
+    for o, d in pares:
+        if not (attest.attestable(o) or attest.attestable(d)):
+            continue
+        p = os.path.join(target, *o.split("/"))
+        if not os.path.isfile(p) or os.path.islink(p):
+            continue
+        with open(p, "rb") as fh:
+            data = fh.read()
+        if attest.pristine(target, o, data):
+            out["ok"].append((o, d))
+        else:
+            out["nao"].append((o, d))
+    return out
 
 
 # ------------------------------------------------------------------ utilitários
@@ -418,9 +1207,37 @@ def _copy(src, dst, ignore=None):
     if os.path.islink(src):
         os.symlink(os.readlink(src), dst)
     elif os.path.isdir(src):
-        shutil.copytree(src, dst, symlinks=True, ignore=ignore)
+        shutil.copytree(src, dst, symlinks=True, ignore=ignore, dirs_exist_ok=True)
     else:
         shutil.copy2(src, dst, follow_symlinks=False)
+
+
+def _wipe(sp, d=None):
+    """Apaga o conteúdo de `sp`, menos os backups (BK_KEEP: `backups/` antigo e `trabalho/copias/`)."""
+    d = d or sp
+    for name in os.listdir(d):
+        full = os.path.join(d, name)
+        rsp = os.path.relpath(full, sp).replace(os.sep, "/")
+        if rsp in BK_KEEP:
+            continue
+        if any(k.startswith(rsp + "/") for k in BK_KEEP) and os.path.isdir(full) and not os.path.islink(full):
+            _wipe(sp, full)
+        else:
+            _remove(full)
+
+
+def _devolve_backups(sp, atual):
+    """Layout antigo restaurado: os backups de antes que o mover levou para trabalho/copias/ voltam para backups/."""
+    bk = os.path.join(sp, *BK.split("/"))
+    if not os.path.isdir(bk):
+        return
+    for name in os.listdir(bk):
+        if name == atual or name.startswith(".restore-stash-"):
+            continue
+        dst = os.path.join(sp, "backups")
+        os.makedirs(dst, exist_ok=True)
+        if not os.path.lexists(os.path.join(dst, name)):
+            os.rename(os.path.join(bk, name), os.path.join(dst, name))
 
 
 def _dedupe_roots(rels):
@@ -434,10 +1251,14 @@ def _dedupe_roots(rels):
     return out
 
 
-def _emit_manifest_paths(target):
+def _emit_manifest_files(target):
     from cslib import json5io
-    m = json5io.read(os.path.join(state_root(target), "emit", "manifest.json5"), required=False) or {}
-    return [f.get("path") for f in m.get("files") or [] if isinstance(f, dict) and f.get("path")]
+    m = json5io.read(zp(state_root(target), "emit/manifest.json5"), required=False) or {}
+    return [f for f in m.get("files") or [] if isinstance(f, dict) and f.get("path")]
+
+
+def _emit_manifest_paths(target):
+    return [f.get("path") for f in _emit_manifest_files(target)]
 
 
 # ------------------------------------------------------------------ plano
@@ -458,6 +1279,8 @@ def consolidate(migrations):
                 cur = acts.setdefault(k, {"kind": k, "layers": []})
                 lay = a.get("layers") or ["L%d" % i for i in range(11)]
                 cur["layers"] = sorted(set(cur["layers"]) | set(lay), key=lambda x: int(x[1:]))
+            elif k == "mover-para-zonas":   # UM só, sem parâmetros (validado em version.py)
+                acts.setdefault(k, {"kind": k})
             elif k == "rename-dir":   # só existe UM rename (LEGACY → NEW): parâmetros validados antes
                 acts.setdefault(k, check_rename_action(a))
             else:   # schema, cards, probes: uma por entrada distinta
@@ -512,6 +1335,12 @@ def describe(a):
         return "schema: conversor idempotente %s" % a["script"]
     if k in V.REEXAM_KINDS:
         return "%s: %s — AVISO: haverá reexame (sonda de maestria)" % (k, " ".join(a.get("argv") or []) or "(sem comando)")
+    if k == "mover-para-zonas":
+        return ("mover-para-zonas: leva a pasta %s/ do layout antigo para as zonas (motor/ projeto/ trabalho/ "
+                "regeneracao/) pelo mapa único de nomes.json5; dados vão intactos (sha conferido), eventos.jsonl e "
+                "registros humanos byte a byte; o mecanismo antigo sai e o `harness` reinstala (hook do git, include "
+                "do Makefile, skills e agente com nome antigo saem pelo manifesto antigo no `emit`); config.json5 "
+                "migrado; `reviewer` → `revisor`" % NEW)
     if k == "rename-dir":
         return ("rename-dir: move %s/ → %s/ e reescreve os caminhos do mecanismo (hooks, settings, Makefile, "
                 "emitidos, %s/bin, %s/harness); dados e histórico vão intactos" % (LEGACY, NEW, NEW, NEW))
@@ -526,6 +1355,23 @@ def describe(a):
         return ("state-tree: converte o board plano legado (%s/state/board.json5) em árvore de pastas "
                 "(`cs-state migrate state-tree`; idempotente, backup do board/events em %s/backups/)" % (NEW, NEW))
     return "%s: reservado (ainda sem implementação)" % k
+
+
+KIND_ZONAS = "mover-para-zonas"
+
+
+def _gitignore_conflito(target):
+    """CA-11: alvo git cujo .gitignore (ou exclude) esconderia algo da .swarm/ → texto da recusa (cita a regra e o
+    caminho); None se não esconde ou se o alvo não tem git. Usa a MESMA checagem do `harness install`."""
+    try:
+        from harness import install as hinstall
+    except ImportError:
+        return None
+    try:
+        hinstall.checar_gitignore(target)
+    except hinstall.GitignoreRefused as e:
+        return str(e)
+    return None
 
 
 def _dry_runs(plan, root, run, kinds):
@@ -548,6 +1394,25 @@ def _dry_runs(plan, root, run, kinds):
         plan["outside"] += [("emit", act, p) for act, p in _outside_block(out)[1]]
 
 
+def _com_mover_se_layout_antigo(cat, migs, to_v, target):
+    """D-85 (F2): a pasta gerada no layout anterior às zonas precisa do mover-para-zonas MESMO que a versão gravada no
+    run já seja a da skill (run editado à mão, ou o run das zonas criado por um comando cego ao layout antigo): sem
+    isso o plano diria "nada a fazer" e o alvo ficaria num beco (install/emit recusam e mandam rodar o upgrade).
+    Se o intervalo não traz o mover e o alvo tem entradas antigas, entra a migração MAIS RECENTE do catálogo (≤ a
+    versão da skill) que o traz — com as ações dela (harness/emit), que o mover exige. → (migs, forçado?)."""
+    if any(a.get("kind") == KIND_ZONAS for m in migs for a in (m.get("actions") or [])):
+        return migs, False
+    if not layout_antigo(target):
+        return migs, False
+    hi = V.parse(to_v)
+    com = [m for m in cat.get("migrations") or [] if V.parse(m["to"]) <= hi
+           and any(a.get("kind") == KIND_ZONAS for a in (m.get("actions") or []))]
+    if not com:
+        return migs, False
+    extra = max(com, key=lambda m: V.parse(m["to"]))
+    return sorted(list(migs) + [extra], key=lambda m: V.parse(m["to"])), True
+
+
 def build_plan(target):
     run = read_run(target)
     if run is None:
@@ -561,14 +1426,17 @@ def build_plan(target):
         raise CsError("alvo na versão %s, mais nova que a skill (%s)" % (from_v, to_v),
                       "atualize a skill antes; upgrade não faz downgrade")
     migs = V.pending(cat, from_v, to_v)
+    migs, zonas_forcado = _com_mover_se_layout_antigo(cat, migs, to_v, target)
     for m in migs:                       # rename-dir com outra pasta: recusa ANTES de qualquer escrita (exit 2)
         for a in m.get("actions") or []:
             if a.get("kind") == "rename-dir":
                 check_rename_action(a)
     layout_legacy = is_legacy(target)
+    layout_old = layout_antigo(target)
     plan = {"target": target, "from": from_v, "to": to_v, "legacy": legacy, "migrations": migs,
             "actions": consolidate(migs), "run": run, "inside": [], "outside": [], "conflict": None,
-            "reexam": False, "dry": {}, "layout_legacy": layout_legacy, "renaming": False}
+            "reexam": False, "dry": {}, "layout_legacy": layout_legacy, "renaming": False,
+            "layout_old": layout_old, "zonas_forcado": zonas_forcado}
     for a in plan["actions"]:
         if a["kind"] in V.RESERVED_KINDS:
             raise CsError("ação %s ainda não implementada (migração %s)" % (a["kind"], to_v),
@@ -583,12 +1451,35 @@ def build_plan(target):
         plan["conflict"] = ("o alvo está no diretório legado %s/ e nenhuma migração no intervalo tem rename-dir "
                             "(o mecanismo atual só opera em %s/)" % (LEGACY, NEW))
         return plan
+    if layout_old and KIND_ZONAS not in kinds:
+        plan["conflict"] = ("a pasta %s/ está no layout anterior às zonas e nenhuma migração no intervalo tem %s "
+                            "(o mecanismo atual só opera nas zonas)" % (NEW, KIND_ZONAS))
+        return plan
+    if "harness" in kinds or KIND_ZONAS in kinds:
+        why = _gitignore_conflito(target)
+        if why:
+            plan["conflict"] = why
+            return plan
+    if KIND_ZONAS in kinds and (layout_old or layout_legacy):
+        why = agente_conflito(state_root(target))
+        if why:
+            plan["conflict"] = "mover-para-zonas: " + why
+            plan["recusa"] = True           # o plano (sem --apply) também sai com rc 3
+            return plan
+    stuck_na_sim = False
     if any(str(m.get("to")) == "0.13.0" for m in migs):
         if layout_legacy:
             plan["stuck_deferred"] = True
+        elif layout_old and KIND_ZONAS in kinds:
+            stuck_na_sim = True      # o motor novo só lê as zonas: levanta sobre a simulação já movida (abaixo)
         else:
             plan["stuck"] = stuck_items(target)
     sim_tmp, root = None, target
+    if KIND_ZONAS in kinds and layout_old and not layout_legacy:
+        why = mover_conflito(target)
+        if why:
+            plan["conflict"] = why
+            return plan
     if layout_legacy:
         plan["renaming"] = True
         why = rename_conflict(target)
@@ -606,7 +1497,19 @@ def build_plan(target):
         plan["outside"] += [("rename-dir", "update", rel) for _, rel in rename_targets(target)
                             if not rel.startswith(NEW + "/")]
         sim_tmp, root = _simulate_rename(target)
+    elif KIND_ZONAS in kinds and layout_old:
+        sim_tmp, root = _simulate_rename(target)
+    if KIND_ZONAS in kinds and layout_old:
+        plan["inside"] += mover_linhas(target) if not layout_legacy else ["(layout antigo movido para as zonas logo "
+                                                                          "depois do rename-dir)"]
+        plan["outside"] += [(KIND_ZONAS, "rename", r) for r in agente_outside(target)]
+        if not layout_legacy:
+            plan["outside"] += [(KIND_ZONAS, "delete", r) for r in antigos_do_manifesto(target)[0]]
+    if KIND_ZONAS in kinds:
+        plan["inside"] += gitignore_linhas(state_root(target))
     try:
+        if stuck_na_sim:
+            plan["stuck"] = stuck_items(root)    # root = cópia descartável com o mover aplicado (só leitura)
         _dry_runs(plan, root, run, kinds)
         sf_lines = _plan_state_format(plan, root, kinds) if "state-format" in kinds else []
         is_lines = _plan_item_status(plan, root, kinds) if "item-status" in kinds else []
@@ -619,9 +1522,9 @@ def build_plan(target):
         elif a["kind"] == "item-status":
             plan["inside"] += is_lines
         elif a["kind"] == "scan":
-            plan["inside"] += ["%s/facts/<camadas %s>.json5 + index.json5" % (NEW, ",".join(a["layers"]))]
+            plan["inside"] += ["%s/%s/<camadas %s>.json5 + index.json5" % (NEW, zonas.pasta("facts"), ",".join(a["layers"]))]
         elif a["kind"] == "schema":
-            plan["inside"] += ["%s/team.json5 / state (conversor %s)" % (NEW, a["script"])]
+            plan["inside"] += ["%s/%s / state (conversor %s)" % (NEW, zonas.pasta("team.json5"), a["script"])]
         elif a["kind"] == "state-tree":
             plan["inside"] += ["%s/state/board.json5 → %s/{backlog,state,archive}/ + %s/events.jsonl "
                                "(migrate state-tree; legado em %s/backups/)" % (NEW, NEW, NEW, NEW)]
@@ -713,10 +1616,10 @@ def render_stuck(stuck):
     for x in stuck:
         L.append("    %s (%s) %s" % (x["id"], x.get("tipo") or x["kind"], x.get("title") or ""))
         if x["kind"] == "sprint":
-            L.append("      descartar: cs-state drop %s --reason '<motivo>'" % x["id"])
+            L.append("      descartar: cs-estado descartar %s --motivo '<motivo>'" % x["id"])
         else:
-            L.append("      descartar: cs-state drop %s --reason '<motivo>'  |  emendar: cs-state amend %s "
-                     "--field <campo> --after '<valor>' --reason '<motivo>'" % (x["id"], x["id"]))
+            L.append("      descartar: cs-estado descartar %s --motivo '<motivo>'  |  emendar: cs-estado emendar %s "
+                     "--campo <campo> --depois '<valor>' --motivo '<motivo>'" % (x["id"], x["id"]))
         for pr in x["problems"]:
             L.append("      - %s" % pr)
     return L
@@ -731,6 +1634,9 @@ def render_plan(plan):
     if not plan["migrations"]:
         L.append("  nada a fazer: o alvo já está na versão da skill")
         return "\n".join(L)
+    if plan.get("zonas_forcado"):
+        L.append("  layout: a pasta %s/ ainda está no layout anterior às zonas, embora a versão gravada já seja a da "
+                 "skill — o mover-para-zonas (e o que ele exige) entra no plano" % NEW)
     L.append("  migrações no intervalo (%d):" % len(plan["migrations"]))
     for m in plan["migrations"]:
         L.append("    %s — %s" % (m["to"], m["why"]))
@@ -766,7 +1672,7 @@ def render_plan(plan):
 
 def backup_rel(target, from_v, to_v):
     """Rel do backup com o nome NOVO da pasta (no legado, ele nasce lá e o rename-dir o leva junto)."""
-    base = os.path.join(paths.SPECIALISTS_DIRNAME, "backups", "upgrade-%s-%s" % (from_v, to_v))
+    base = os.path.join(paths.SPECIALISTS_DIRNAME, *BK.split("/"), "upgrade-%s-%s" % (from_v, to_v))
     rel, i = base, 2
     while os.path.lexists(_at(target, rel)) or os.path.lexists(os.path.join(target, rel)):
         rel, i = "%s-%d" % (base, i), i + 1
@@ -789,12 +1695,25 @@ def _nested_git(base, rel_base):
     return sorted(out)
 
 
-def _excluding(base, rel_base, excluded):
-    """ignore do copytree: pula `.git` aninhado e registra em `excluded` (rel ao alvo)."""
+def _excluding(base, rel_base, excluded, sp=None):
+    """ignore do copytree: pula `.git` aninhado e registra em `excluded` (rel ao alvo). Com `sp` (a pasta gerada):
+    pula em silêncio os backups (BK_KEEP) e exclui o tmp das zonas (TMP_EXCLUDE), listando-o em `excluded`."""
     def ignore(d, names):
         skip = [n for n in names if n in BACKUP_EXCLUDE_ANY]
         for n in skip:
             excluded.append(rel_base + "/" + os.path.relpath(os.path.join(d, n), base).replace(os.sep, "/"))
+        if sp:
+            for n in names:
+                full = os.path.join(d, n)
+                rsp = os.path.relpath(full, sp).replace(os.sep, "/")
+                if rsp in BK_KEEP:
+                    skip.append(n)
+                elif rsp in TMP_EXCLUDE:
+                    skip.append(n)
+                    rb = rel_base + "/" + os.path.relpath(full, base).replace(os.sep, "/")
+                    excluded.append(rb)
+                    if os.path.isdir(full) and not os.path.islink(full):
+                        excluded.extend(_nested_git(full, rb))
         return set(skip)
     return ignore
 
@@ -818,7 +1737,7 @@ def make_backup(target, rel, outside_paths):
             if os.path.isdir(src) and not os.path.islink(src):
                 excluded += _nested_git(src, rb)
             continue
-        _copy(src, os.path.join(dest, "specialists", name), ignore=_excluding(src, rb, excluded))
+        _copy(src, os.path.join(dest, "specialists", name), ignore=_excluding(src, rb, excluded, sp=sp))
     roots = _dedupe_roots(list(OUTSIDE_ROOTS) + list(RENAME_ROOTS) + list(outside_paths)
                           + _emit_manifest_paths(target))
     manifest, stored = {}, {}
@@ -858,15 +1777,23 @@ def _stash_excluded(target, sp, excluded):
         parts = e.split("/")
         if parts[0] in (sp_name, LEGACY, NEW):
             cur = os.path.join(sp, *parts[1:])
+            # o mover-para-zonas pode ter levado o excluído (tmp/, .git aninhado) para a zona: acha lá e devolve ao
+            # caminho de antes (o que o backup restaura é o layout de antes)
+            na_zona = os.path.join(sp, *zonas.pasta("/".join(parts[1:])).split("/")) if len(parts) > 1 else cur
         else:
-            cur = os.path.join(target, *parts)
+            cur = na_zona = os.path.join(target, *parts)
         if not os.path.lexists(cur):
-            continue
+            if na_zona == cur or not os.path.lexists(na_zona):
+                continue
+            src = na_zona
+        else:
+            src = cur
         if stash_root is None:
-            os.makedirs(os.path.join(sp, "backups"), exist_ok=True)
-            stash_root = tempfile.mkdtemp(prefix=".restore-stash-", dir=os.path.join(sp, "backups"))
+            bkd = os.path.join(sp, *BK.split("/"))
+            os.makedirs(bkd, exist_ok=True)
+            stash_root = tempfile.mkdtemp(prefix=".restore-stash-", dir=bkd)
         st = os.path.join(stash_root, str(len(moved)))
-        os.rename(cur, st)
+        os.rename(src, st)
         moved.append((st, cur))
     return stash_root, moved
 
@@ -889,7 +1816,7 @@ def restore_backup(target, rel, manifest, layout_legacy=False):
         if not os.path.lexists(sp):
             os.rename(new, sp)
         else:
-            nb, ob = os.path.join(new, "backups"), os.path.join(sp, "backups")
+            nb, ob = os.path.join(new, *BK.split("/")), os.path.join(sp, *BK.split("/"))
             if os.path.isdir(nb):
                 os.makedirs(ob, exist_ok=True)
                 for name in os.listdir(nb):
@@ -902,11 +1829,11 @@ def restore_backup(target, rel, manifest, layout_legacy=False):
     stored = meta.get("stored_as") or {}
     stash_root, moved = _stash_excluded(target, sp, meta.get("excluded") or [])
     try:
-        for name in os.listdir(sp):
-            if name != "backups":
-                _remove(os.path.join(sp, name))
+        _wipe(sp)
         for name in sorted(os.listdir(os.path.join(src, "specialists"))):
             _copy(os.path.join(src, "specialists", name), os.path.join(sp, name))
+        if [n for n in _entradas_antigas(sp) if n != "backups"]:
+            _devolve_backups(sp, os.path.basename(rel))
         for r, existed in sorted(manifest.items()):
             cur = os.path.join(target, r)
             if os.path.lexists(cur):
@@ -929,14 +1856,15 @@ def preserved_snapshot(target):
     sp = state_root(target)
     out = {}
     for rel in PRESERVED_PATHS:
-        p = os.path.join(sp, rel)
+        p = zp(sp, rel)                      # onde está hoje (zonas ou layout antigo); a chave é o nome LÓGICO
         files = [p] if os.path.isfile(p) else []
         if os.path.isdir(p):
             for d, _, fs in os.walk(p):
                 files += [os.path.join(d, f) for f in fs]
         for f in files:
             with open(f, "rb") as fh:
-                out[os.path.relpath(f, sp)] = hashlib.sha256(fh.read()).hexdigest()
+                key = os.path.join(rel, os.path.relpath(f, p)) if os.path.isdir(p) else rel
+                out[key] = hashlib.sha256(fh.read()).hexdigest()
     return out
 
 
@@ -947,7 +1875,7 @@ def preserved_violations(before, after):
 def events_snapshot(target):
     """(tamanho, sha256) dos bytes de events.jsonl da árvore (pasta VIGENTE); None se não existe."""
     import hashlib
-    p = os.path.join(state_root(target), "events.jsonl")
+    p = zp(state_root(target), "events.jsonl")
     if not os.path.isfile(p):
         return None
     with open(p, "rb") as fh:
@@ -961,14 +1889,14 @@ def events_append_violation(before, target):
     import hashlib
     if before is None:
         return None
-    p = os.path.join(state_root(target), "events.jsonl")
+    p = zp(state_root(target), "events.jsonl")
     if not os.path.isfile(p):
-        return "%s/events.jsonl sumiu" % os.path.basename(state_root(target))
+        return "%s/%s sumiu" % (os.path.basename(state_root(target)), zonas.pasta("events.jsonl"))
     with open(p, "rb") as fh:
         data = fh.read()
     if len(data) < before[0] or hashlib.sha256(data[:before[0]]).hexdigest() != before[1]:
-        return "%s/events.jsonl: eventos antigos reescritos (a migração só pode ANEXAR)" % (
-            os.path.basename(state_root(target)))
+        return "%s/%s: eventos antigos reescritos (a migração só pode ANEXAR)" % (
+            os.path.basename(state_root(target)), zonas.pasta("events.jsonl"))
     return None
 
 
@@ -978,10 +1906,10 @@ def do_state_tree(target, say):
     """Ação state-tree: orquestra `cs-state migrate state-tree` do motor (o motor converte, faz backup e é
     idempotente). Sem board legado e sem árvore (alvo pausado antes do harness, nada para converter) → nada a fazer."""
     sd = paths.specialists_dir(target)
-    has_board = os.path.isfile(os.path.join(sd, "state", "board.json5"))
-    has_tree = os.path.isfile(os.path.join(sd, "events.jsonl"))
+    has_board = os.path.isfile(zp(sd, "state/board.json5"))
+    has_tree = os.path.isfile(zp(sd, "events.jsonl"))
     if not has_board and not has_tree:
-        say("    state-tree: nada a migrar (sem %s/state/board.json5)" % NEW)
+        say("    state-tree: nada a migrar (sem %s/%s)" % (NEW, zonas.pasta("state/board.json5")))
         return True, ""
     env = dict(os.environ, CLAUDE_PROJECT_DIR=target)
     env.pop("CS_GUARD_OFF", None)
@@ -1017,7 +1945,7 @@ def _state_format_cmd(root, dry):
 def _plan_state_format(plan, root, kinds):
     """Linhas do plano para a ação state-format, pelo --dry-run do motor (não escreve). Define plan['conflict']
     se o motor recusa (validate reprovado)."""
-    if "state-tree" in kinds and not os.path.isfile(os.path.join(paths.specialists_dir(root), "events.jsonl")):
+    if "state-tree" in kinds and not os.path.isfile(zp(paths.specialists_dir(root), "events.jsonl")):
         return ["state-format: depois do state-tree (que já grava o estado em .json) o que sobrar em .json5 vira "
                 ".json; a lista exata sai na aplicação"]
     rc, out, err = _state_format_cmd(root, True)
@@ -1061,7 +1989,7 @@ def _item_status_cmd(root, dry):
 
 def _plan_item_status(plan, root, kinds):
     """Linhas do plano para a ação item-status, pelo --dry-run do motor (não escreve)."""
-    has_tree = os.path.isfile(os.path.join(paths.specialists_dir(root), "events.jsonl"))
+    has_tree = os.path.isfile(zp(paths.specialists_dir(root), "events.jsonl"))
     if not has_tree:
         return ["item-status: sem estado em árvore ainda; nada a regravar (o que o state-tree/state-format criar já "
                 "nasce com `status`)"]
@@ -1095,6 +2023,8 @@ def _run_action(target, run, a, allow_outside, say, record=None):
     k = a["kind"]
     if k == "rename-dir":
         return do_rename(target, say, record)
+    if k == KIND_ZONAS:
+        return do_mover(target, say, record)
     if k == "state-tree":
         return do_state_tree(target, say)
     if k == "state-format":
@@ -1173,6 +2103,33 @@ def _reemit_if_legacy(target, plan, allow_outside, say):
     return True, ""
 
 
+def atesta_mover(target, record, say):
+    """O pre-commit só libera mudança em área protegida que a FERRAMENTA atestou. O que o mover mexeu fora do `install`
+    e do `emit` (mecanismo antigo removido, aprovações e config movidos/migrados) é atestado aqui, com o conteúdo que
+    ficou no disco (remoção = None). Sem git no alvo: nada a atestar."""
+    escritos, removidos = record.get("mover_escritos") or [], record.get("mover_removidos") or []
+    if not escritos and not removidos:
+        return True, ""
+    eng = os.path.join(V.HERE, "harness", "engine")
+    if eng not in sys.path:
+        sys.path.insert(0, eng)
+    import attest
+    ws = {}
+    for rel in escritos:
+        p = os.path.join(target, rel)
+        if os.path.isfile(p) and not os.path.islink(p) and attest.attestable(rel):
+            with open(p, "rb") as fh:
+                ws[rel] = fh.read()
+    for rel in removidos:
+        if not os.path.lexists(os.path.join(target, rel)) and attest.attestable(rel):
+            ws[rel] = None
+    _, prob = attest.record(target, ws, "upgrade", V.current_version())
+    if prob:
+        return False, "mover-para-zonas: " + prob
+    say("    atestado do pre-commit: %d caminho(s) do mover-para-zonas" % len(ws))
+    return True, ""
+
+
 def harness_stage_pending(run):
     """U-1: o alvo parou ANTES da subetapa que instala o harness (validate.5 não feita e run não finalizado)?"""
     run = run or {}
@@ -1213,7 +2170,7 @@ def regenerate_notebooks(target, say):
     `.claude/agent-memory/<agente>/MEMORY.md` a partir das lições EXISTENTES pelo cs-mem instalado (`cs-mem notebook`):
     o bloco no topo é o do cs-mem (o pre-commit aceita), a área livre do agente é preservada byte a byte. Sem o cs-mem
     instalado (layout antigo) não há o que gerar. Idempotente: mesmo bloco ⇒ mesmos bytes."""
-    mem = os.path.join(state_root(target), "harness", "mem.py")
+    mem = zp(state_root(target), "harness/mem.py")
     if not os.path.isfile(mem):
         return True, ""
     env = dict(os.environ, CLAUDE_PROJECT_DIR=target)
@@ -1242,7 +2199,16 @@ def apply(target, allow_outside=False, out=None):
                          % (len(plan["outside"]), LEGACY if plan["layout_legacy"] else NEW))
         return 3
     if "state-format" in [a["kind"] for a in plan["actions"]] and not plan["layout_legacy"]:
-        rc, vout, verr = run_cs(target, ["harness", "validate", "--strict", "--allow-empty"])
+        if plan.get("layout_old"):
+            # alvo ainda no layout antigo da .swarm: o motor novo só lê as zonas. A pré-condição roda sobre o estado
+            # JÁ nas zonas — a mesma simulação descartável do plano (_simulate_rename); o alvo real não é tocado.
+            tmp, sim = _simulate_rename(target)
+            try:
+                rc, vout, verr = run_cs(sim, ["harness", "validate", "--strict", "--allow-empty"])
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+        else:
+            rc, vout, verr = run_cs(target, ["harness", "validate", "--strict", "--allow-empty"])
         if rc != 0:
             sys.stderr.write("upgrade recusado (nada escrito): o estado do alvo não passa em `harness validate "
                              "--strict` ANTES da migração de formato (state-format); corrija e rode de novo:\n%s\n"
@@ -1277,6 +2243,8 @@ def apply(target, allow_outside=False, out=None):
             ok, why = False, "rename-dir (resíduo): %s" % exc
     if ok and "harness" in kinds_now:
         ok, why = regenerate_notebooks(target, say)
+    if ok and KIND_ZONAS in kinds_now:
+        ok, why = atesta_mover(target, record, say)
     if ok:
         say("verificando:")
         ok, why = verify(target, say, run=plan["run"], hook_before=hook_before)
@@ -1307,6 +2275,12 @@ def apply(target, allow_outside=False, out=None):
              "reexam_required": plan["reexam"]}
     if record.get("translated"):
         entry["translated"] = record["translated"]
+    if record.get("refs"):
+        entry["refs"] = record["refs"]
+    if record.get("apagados"):
+        entry["apagados"] = record["apagados"]
+    if record.get("agente"):
+        entry["agente"] = record["agente"]
     if record.get("dropped_residue"):
         entry["dropped_residue"] = record["dropped_residue"]
     hist.append(entry)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""session — cs-session save|load (ARCHITECTURE §8-quater, G9). O modelo passa 1 linha; o script coleta o resto.
+"""session — cs-sessao salvar|load (ARCHITECTURE §8-quater, G9). O modelo passa 1 linha; o script coleta o resto.
 
 save: grava .swarm/session/resume.json5 com carimbo = sha256(board + hash do último evento + HEAD + fase).
 load: carimbo bate (ou HEAD avançou só com commits de estado) → briefing curto (≤30 linhas, ≤2.000 tokens
@@ -18,6 +18,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import hcore  # noqa: E402
+import nomes  # noqa: E402
 import j5  # noqa: E402
 
 MAX_LINES, MAX_TOKENS = 30, 2000
@@ -78,7 +79,7 @@ def collect(root):
     sess = [s for s in board["sessions"] if s["state"] != "IDLE"]
     gates = {}
     p = hcore.state_paths(root)
-    for name, f in (("selftest", p["selftest"]), ("acceptance", os.path.join(p["specialists"], "acceptance.json5"))):
+    for name, f in (("selftest", p["selftest"]), ("acceptance", hcore.zpath(root, "acceptance.json5"))):
         if os.path.isfile(f):
             try:
                 d = j5.load(f)
@@ -115,7 +116,7 @@ def _one_line(s, name):
         return None
     s = " ".join(str(s).split())
     if len(s) > 240:
-        raise hcore.Refused("--%s deve ter 1 linha (≤240 caracteres)" % name)
+        raise hcore.Refused("--%s deve ter 1 linha (≤240 caracteres)" % ({"did": "feito", "next": "proximo"}.get(name, name)))
     return s
 
 
@@ -124,16 +125,16 @@ def _next_cmd(root, board):
         import engine
         import views
         L = views.next_lines(engine.Ctx(root, board))
-        return L[-1] if L else "cs-state next"
+        return L[-1] if L else "cs-estado proximo"
     except Exception:
-        return "cs-state next"
+        return "cs-estado proximo"
 
 
 def save(root, did, next_, blocked=None, decision=None, commit=False, auto=False):
     did, next_ = _one_line(did, "did"), _one_line(next_, "next")
     blocked, decision = _one_line(blocked, "blocked"), _one_line(decision, "decision")
     if not did or not next_:
-        raise hcore.Refused("save exige --did e --next (1 linha cada)")
+        raise hcore.Refused("save exige --feito e --proximo (1 linha cada)")
     board, info = collect(root)
     prev = None
     if os.path.isfile(resume_path(root)):
@@ -159,7 +160,7 @@ def save(root, did, next_, blocked=None, decision=None, commit=False, auto=False
     except Exception:
         pass
     if commit:
-        paths = [hcore.STATE_DIR + "/session", hcore.STATE_DIR + "/state"]
+        paths = [hcore.STATE_DIR + "/" + hcore.zrel(root, "session"), hcore.STATE_DIR + "/" + hcore.zrel(root, "state")]
         _git(root, ["add", "--"] + paths)
         code, out = _git(root, ["commit", "-m", "chore(session): save %s" % info["stamp"][:12], "--"] + paths)
         info["commit"] = code == 0
@@ -167,24 +168,24 @@ def save(root, did, next_, blocked=None, decision=None, commit=False, auto=False
 
 
 def check_saved(root):
-    """`cs-session save --check`: existe save e o carimbo bate com o estado atual."""
+    """`cs-sessao salvar --check`: existe save e o carimbo bate com o estado atual."""
     if not os.path.isfile(resume_path(root)):
-        return False, "nenhuma sessão salva (cs-session save --did ... --next ...)"
+        return False, "nenhuma sessão salva (cs-sessao salvar --feito ... --proximo ...)"
     prev = j5.load(resume_path(root))
     match, _ = _matches(root, prev)
     if not match:
-        return False, "estado mudou desde o save: rode cs-session save"
+        return False, "estado mudou desde o save: rode cs-sessao salvar"
     last = _last_approval_ts(root)
     if last and str(prev.get("saved_at") or "")[:19] < str(last)[:19]:
         # approve.3 (efeito): congelar o baseline DEPOIS da decisão do founder — save anterior não congela nada
-        return False, "save (%s) é anterior à decisão do founder (%s): rode cs-session save de novo" % (
+        return False, "save (%s) é anterior à decisão do founder (%s): rode cs-sessao salvar de novo" % (
             prev.get("saved_at"), last)
     return True, "carimbo bate"
 
 
 def _last_approval_ts(root):
     """ts da última decisão em .swarm/approvals.jsonl (cs.py approve), se houver."""
-    p = os.path.join(root, hcore.STATE_DIR, "approvals.jsonl")
+    p = hcore.zpath(root, "approvals.jsonl")
     last = None
     try:
         with open(p, "r", encoding="utf-8") as fh:
@@ -239,7 +240,7 @@ def load(root, brief=False):
     if hcore.tree_mode(root):
         return tree_load(root)
     if not os.path.isfile(resume_path(root)):
-        out = ["nenhuma sessão salva.", "próximo passo: cs-state next"]
+        out = ["nenhuma sessão salva.", "próximo passo: cs-estado proximo"]
         return "\n".join(out), False
     prev = j5.load(resume_path(root))
     match, board = _matches(root, prev)
@@ -275,7 +276,7 @@ def load(root, brief=False):
         L.append("briefing anterior:")
         L += ["  " + x for x in _briefing(prev)[1:6]]
     nxt = prev.get("next")
-    cmd = _next_cmd(root, board) if not match else (prev.get("next_cmd") or "cs-state next")
+    cmd = _next_cmd(root, board) if not match else (prev.get("next_cmd") or "cs-estado proximo")
     L.append("próximo passo: %s" % nxt)
     L.append("comando: %s" % cmd)
     L = L[:MAX_LINES - 2] + L[-2:] if len(L) > MAX_LINES else L
@@ -290,12 +291,12 @@ def load(root, brief=False):
 # ================================================================ estado em árvore: carimbo de 8 blocos
 TITLES = ("Fechado nesta sessão", "Frente atual", "Tasks da frente atual", "Em andamento", "Próximos passos",
           "Backlog imediato", "Decisões e pendências humanas", "Integridade")
-STEP_TOOLS = ("cs-state", "cs-session")
+STEP_TOOLS = ("cs-estado", "cs-sessao", "cs-state", "cs-session")  # o novo; o antigo segue aceito (carimbos já gravados)
 MAX_BLOCK_LINES = 12
 
 
 def sessoes_dir(root):
-    return os.path.join(root, hcore.STATE_DIR, "state", "sessoes")
+    return hcore.zpath(root, "state/sessoes")
 
 
 def last_stamp(root):
@@ -315,12 +316,12 @@ def last_stamp(root):
 def _trim(lines, n=MAX_BLOCK_LINES):
     lines = [" ".join(str(x).split())[:220] for x in lines if str(x).strip()]
     if len(lines) > n:
-        lines = lines[:n - 1] + ["(+%d — cs-state board)" % (len(lines) - n + 1)]
+        lines = lines[:n - 1] + ["(+%d — cs-estado quadro)" % (len(lines) - n + 1)]
     return lines
 
 
 def _steps(tv):
-    """Passos prontos: `cs-state …` executável como está (sem placeholder), na ordem do pipeline."""
+    """Passos prontos: `cs-estado …` executável como está (sem placeholder), na ordem do pipeline."""
     import engine
     import tree
     tasks = sorted([it for it in tv.items.values() if it["kind"] == "task" and tree.zone_of(it["path"]) == "state"],
@@ -343,33 +344,33 @@ def _steps(tv):
             by[d["state"]].append((it, t, d))
     S = []
     for it, t, d in by["RETURNED"]:
-        S.append(("cs-state verify %s" % it["id"], "verificar a entrega de %s (%s)" % (it["id"], it.get("agent"))))
+        S.append(("cs-estado verificar %s" % it["id"], "verificar a entrega de %s (%s)" % (it["id"], it.get("agent"))))
     for it, t, d in by["VERIFIED"]:
         if not engine.GUARDS["reviews_satisfy_class"](tv.ctx, "deleg", d, {}):
-            S.append(("cs-state accept %s" % it["id"], "aceitar %s (verify e review por gate ok)" % it["id"]))
+            S.append(("cs-estado aceitar %s" % it["id"], "aceitar %s (verify e review por gate ok)" % it["id"]))
         else:
-            S.append(("cs-state brief %s --phase review" % it["id"], "review por gate de %s (pacote de revisão)" % it["id"]))
+            S.append(("cs-estado instruir %s --fase review" % it["id"], "review por gate de %s (pacote de revisão)" % it["id"]))
     for it, t, d in by["ACCEPTED"]:
-        S.append(('cs-state close %s --summary "entregue"' % it["id"], "fechar %s (vai para archive/)" % it["id"]))
+        S.append(('cs-estado fechar %s --resumo "entregue"' % it["id"], "fechar %s (vai para archive/)" % it["id"]))
     for it, t, d in by["REJECTED"]:
-        S.append(("cs-state retry %s" % it["id"], "nova tentativa de %s com os achados da rejeição" % it["id"]))
+        S.append(("cs-estado repetir %s" % it["id"], "nova tentativa de %s com os achados da rejeição" % it["id"]))
     for it, t, d in by["BRIEFED"]:
         m = ((d or {}).get("route") or {}).get("model") or "sonnet"
-        S.append(("cs-state brief %s" % it["id"], "despachar %s para %s (model %s) pela ferramenta Agent" % (
+        S.append(("cs-estado instruir %s" % it["id"], "despachar %s para %s (model %s) pela ferramenta Agent" % (
             it["id"], it.get("agent"), m)))
     for it, t, d in by["NEW"][:3]:
-        S.append(("cs-state start %s" % it["id"], "iniciar %s (%s, %s)" % (it["id"], it.get("type"), it.get("agent"))))
+        S.append(("cs-estado iniciar %s" % it["id"], "iniciar %s (%s, %s)" % (it["id"], it.get("type"), it.get("agent"))))
     if by["DISPATCHED"]:
         ids = ", ".join(it["id"] for it, _, _ in by["DISPATCHED"])
-        S.append(("cs-state board", "aguardar o retorno de %s (subagente em voo)" % ids))
+        S.append(("cs-estado quadro", "aguardar o retorno de %s (subagente em voo)" % ids))
     if front and not tasks and not [x for x in tv.descendants(front) if not x.get("closed")]:
-        S.append(('cs-state close %s --summary "feature entregue"' % front["id"], "fechar a feature %s" % front["id"]))
+        S.append(('cs-estado fechar %s --resumo "feature entregue"' % front["id"], "fechar a feature %s" % front["id"]))
     for k in ("story", "feature", "sprint", "epic"):  # CA-02: o que já está pronto para fechar (a mesma guarda do close)
         for x in tv.by_kind(k, "state"):
-            if tree.ready_to_close(tv, x) and not any(c.startswith("cs-state close %s " % x["id"]) for c, _ in S):
-                S.append(('cs-state close %s --summary "entregue"' % x["id"], "fechar %s %s (sem filho aberto)" % (k, x["id"])))
+            if tree.ready_to_close(tv, x) and not any(c.startswith("cs-estado fechar %s " % x["id"]) for c, _ in S):
+                S.append(('cs-estado fechar %s --resumo "entregue"' % x["id"], "fechar %s %s (sem filho aberto)" % (k, x["id"])))
     if not S:
-        S.append(("cs-state board", "nada em execução: escolher a próxima frente no backlog"))
+        S.append(("cs-estado quadro", "nada em execução: escolher a próxima frente no backlog"))
     seen, out = set(), []
     for cmd, why in S:
         if cmd in seen:
@@ -400,7 +401,7 @@ def tree_blocks(root, since_seq=None):
     for cid in closed:
         it = tv.get(cid)
         if it and tree.zone_of(it["path"]) == "archive":
-            L.append("%s %s → %s" % (it["id"], it.get("title") or "", tree.sd_rel(it["path"])))
+            L.append("%s %s → %s" % (it["id"], it.get("title") or "", tree.sd_rel(it["path"], tv.root)))
     B[1] = L or ["nenhum"]
     sp, front = tree.front(tv)
     head_it = front or sp
@@ -427,7 +428,7 @@ def tree_blocks(root, since_seq=None):
                                                               ((d.get("model") or {}).get("name") or
                                                                (d.get("route") or {}).get("model") or "?"), t.get("attempts")))
         if d["state"] in ("ESCALATED", "ABSTAINED"):
-            H.append("%s %s — %s (decisão humana: retry --decision, reroute ou drop)" % (
+            H.append("%s %s — %s (decisão humana: retry --decisao, reroute ou drop)" % (
                 it["id"], d["state"], t.get("block_reason") or t.get("reject_reason") or "aguarda decisão"))
     B[4] = L or ["nenhum"]
     B[5] = _steps(tv)
@@ -459,7 +460,7 @@ def _tree_fields(did, next_, blocked, decision):
     did, next_ = _one_line(did, "did"), _one_line(next_, "next")
     blocked, decision = _one_line(blocked, "blocked"), _one_line(decision, "decision")
     if not did or not next_:
-        raise hcore.Refused("save exige --did e --next (1 linha cada)")
+        raise hcore.Refused("save exige --feito e --proximo (1 linha cada)")
     f = {"did": did, "next": next_}
     if blocked:
         f["blocked"] = blocked
@@ -541,7 +542,7 @@ def check_blocks(blocks):
                 except ValueError:
                     tool = ""
                 if not STEP_RE.match(ln) or tool not in STEP_TOOLS or "<" in cmd or "..." in cmd:
-                    P.append("%d. %s: passo sem comando pronto entre crases (`cs-state …`/`cs-session …`, sem "
+                    P.append("%d. %s: passo sem comando pronto entre crases (`cs-estado …`/`cs-sessao …`, sem "
                              "placeholder): %r" % (i + 1, title, ln[:120]))
     return P
 
@@ -549,27 +550,27 @@ def check_blocks(blocks):
 def tree_check(root):
     path, rec = last_stamp(root)
     if not path:
-        return ["nenhum carimbo salvo (cs-session save)"]
+        return ["nenhum carimbo salvo (cs-sessao salvar)"]
     if not isinstance(rec, dict):
         return ["carimbo ilegível: %s" % path]
     probs = list(check_blocks(rec.get("blocks")) or [])
     last = _last_approval_ts(root)
     if last and str(rec.get("saved_at") or "")[:19] < str(last)[:19]:
         # approve.3 (efeito), igual a check_saved: o carimbo tem de ser DEPOIS da decisão do founder
-        probs.append("carimbo (%s) é anterior à decisão do founder (%s): rode cs-session save de novo"
+        probs.append("carimbo (%s) é anterior à decisão do founder (%s): rode cs-sessao salvar de novo"
                      % (rec.get("saved_at"), last))
     return probs
 
 
 def tree_session_lines(root):
-    """`cs-state next` em árvore: orientação da sessão M1 (paridade com views.next_lines do caminho plano)."""
+    """`cs-estado proximo` em árvore: orientação da sessão M1 (paridade com views.next_lines do caminho plano)."""
     try:
         board = hcore.load_board(root)
     except hcore.StateError:
         return []
     sess = [s for s in board.get("sessions") or [] if s.get("state") != "IDLE"]
     if not sess:
-        return ["sem sessão ativa → cs-state session start --request '<pedido do usuário>'"]
+        return ["sem sessão ativa → cs-estado sessao iniciar --pedido '<pedido do usuário>'"]
     s = sess[-1]
     return ["sessão %s [%s] classe=%s" % (s["id"], s["state"], s.get("class") or "?")]
 
@@ -579,7 +580,7 @@ def tree_load(root):
     L = []
     if not rec:
         blocos, _ = tree_blocks(root, since_seq=0)
-        L.append("nenhum carimbo salvo — estado atual (cs-session save grava o carimbo):")
+        L.append("nenhum carimbo salvo — estado atual (cs-sessao salvar grava o carimbo):")
         return "\n".join(L) + "\n\n" + render_blocks(blocos), False
     p = hcore.state_paths(root)
     events, _, lh = hcore.read_chain(p["events"])
@@ -592,7 +593,7 @@ def tree_load(root):
         new = events[int(rec.get("event_count") or 0):]
         L.append("DELTA desde o carimbo — %d evento(s) novo(s):" % len(new))
         L += ["  %s %s" % (e.get("type"), e.get("entity") or "") for e in new[-12:]]
-        L.append("(o carimbo abaixo é anterior ao delta: rode cs-session save para atualizar)")
+        L.append("(o carimbo abaixo é anterior ao delta: rode cs-sessao salvar para atualizar)")
     return "\n".join(L) + "\n\n" + render_blocks(rec.get("blocks") or []), match
 
 
@@ -601,7 +602,7 @@ def estimate_tokens(text):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="cs-session")
+    ap = argparse.ArgumentParser(prog="cs-sessao")
     ap.add_argument("--root")
     sub = ap.add_subparsers(dest="cmd")
     s = sub.add_parser("save")
@@ -613,7 +614,8 @@ def main(argv=None):
     s.add_argument("--check", action="store_true", help="só confere se o save existe e o carimbo bate (exit 0/1)")
     l = sub.add_parser("load")
     l.add_argument("--brief", action="store_true", help="saída JSON para o hook SessionStart")
-    a = ap.parse_args(argv)
+    hcore.localizar(ap, "cs-session")
+    a = ap.parse_args(hcore.rewrite_pt_flags(sys.argv[1:] if argv is None else argv))
     try:
         root = hcore.resolve_root(a.root)
         if hcore.tree_mode(root) and a.cmd in ("save", "load"):
@@ -658,7 +660,7 @@ def main(argv=None):
         sys.stderr.write(e.render() + "\n")
         return 1
     except hcore.StateError as e:
-        sys.stderr.write("cs-session: %s\n" % e)
+        sys.stderr.write("cs-sessao: %s\n" % e)
         return 2
     return 0
 

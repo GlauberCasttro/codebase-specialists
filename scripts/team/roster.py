@@ -14,6 +14,7 @@ import os
 import re
 
 from cslib import log as cslog
+from cslib import zonas
 from team._shared_tmp.common import CsError, compress, expand, read_json, sp_path, write_json
 from team._shared_tmp.factsio import Facts
 from team.cards import (_fact_ids, agent_of, invalidate, load_team, resolve_input, save_team)
@@ -88,7 +89,7 @@ def pack_extras(allf, ag, scope_files):
         fatos de escopo `**`/sem escopo das camadas rules/rationale/operations/project_docs;
       - gate/design/product/ops e qa (papéis sem território de código ou transversais): todos os comandos
         (ops.*, com o status verified/declared do scan) e todo o rationale;
-      - gate: todos os invariantes negativos (rules.never.*) — reviewer e security julgam o diff inteiro.
+      - gate: todos os invariantes negativos (rules.never.*) — revisor e security julgam o diff inteiro.
     Nunca toca `facts_used`/`invariants` gravados (o pacote é calculado na leitura)."""
     kind, name = ag.get("kind"), ag.get("name")
     files = sorted(scope_files)
@@ -438,7 +439,7 @@ def core_from_panel(target):
     mesmo conjunto de fatos ou quase igual por Jaccard ≥0,6) e conferida por referência com o classificador
     único (`cslib/refs.py`): candidata com caminho/símbolo/comando inexistente é RECUSADA com o motivo — não
     derruba as outras. O total respeita o espaço que sobra no S0 (mapa de agentes + linhas operacionais).
-    Grava `.swarm/panel/core-promotion.json5` {promoted[], refused[{text, why}], room} — o check de rt.3
+    Grava `.swarm/regeneracao/painel/core-promotion.json5` {promoted[], refused[{text, why}], room} — o check de rt.3
     exige esse registro fresco (linhas promovidas OU recusa explícita)."""
     from probes.existence import RepoIndex
     from team._shared_tmp.cardtext import extract_refs
@@ -506,7 +507,8 @@ def core_from_panel(target):
         refused.append({"text": d["text"], "origin": d["origin"],
                         "why": "sem espaço no S0 (cabem %d linhas de core com o mapa de agentes)" % room})
     if not lines and not refused:
-        raise CsError("nada para o core: sem linhas atuais, sem panel/core-candidates.json5 e sem camadas.s0_core",
+        raise CsError("nada para o core: sem linhas atuais, sem %s e sem camadas.s0_core"
+                      % zonas.rotulo("panel/core-candidates.json5"),
                       "grave os cartões com camadas (`team card set`) ou use `team core set --file`")
     if lines:
         saved = _save_core(target, team, [{"text": l["text"], "facts": l["facts"]} for l in lines],
@@ -581,13 +583,13 @@ def core_pack(target):
 
 
 def write_core_pack(target, out):
-    """Grava core_pack em `out` (fora do alvo ou em <alvo>/.swarm/tmp/). → (caminho, pacote)."""
+    """Grava core_pack em `out` (fora do alvo ou em <alvo>/.swarm/trabalho/temporario). → (caminho, pacote)."""
     from team._shared_tmp.common import dumps
     root = os.path.realpath(target)
     full = os.path.realpath(os.path.abspath(out))
-    tmp = os.path.join(root, ".swarm", "tmp")
+    tmp = sp_path(root, "tmp")
     if (full == root or full.startswith(root + os.sep)) and not full.startswith(tmp + os.sep):
-        raise CsError("--out dentro do alvo só em .swarm/tmp/ (senão o pacote polui o produto): %s" % out,
+        raise CsError("--out dentro do alvo só em .swarm/trabalho/temporario (senão o pacote polui o produto): %s" % out,
                       "use %s/in/core.json5 ou um caminho fora do alvo" % tmp)
     doc = core_pack(target)
     os.makedirs(os.path.dirname(full), exist_ok=True)

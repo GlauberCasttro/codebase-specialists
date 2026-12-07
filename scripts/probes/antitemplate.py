@@ -40,7 +40,7 @@ def _md_agent(path):
 
 
 def load_control(path):
-    """Controle de G3: team.json5 (de um repo de controle), repo com .swarm/team.json5, ou diretório de
+    """Controle de G3: team.json5 (de um repo de controle), repo com .swarm/projeto/time.json5, ou diretório de
     cartões genéricos .md (default: evals/reference/generic-cards da skill — leitura só)."""
     path = path or DEFAULT_CONTROL
     if os.path.isdir(path):

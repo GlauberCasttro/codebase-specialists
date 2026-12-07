@@ -24,7 +24,7 @@ VERSION_FILE = os.path.join(SKILL_ROOT, "VERSION")
 MIGRATIONS_FILE = os.path.join(SKILL_ROOT, "references", "migrations.json5")
 
 LEGACY = "0.0.0-legado"
-KINDS = ("harness", "emit", "scan", "facts-refresh", "schema", "cards", "probes", "rename-dir", "state-tree", "state-format", "item-status")
+KINDS = ("harness", "emit", "scan", "facts-refresh", "schema", "cards", "probes", "rename-dir", "state-tree", "state-format", "item-status", "mover-para-zonas")
 RESERVED_KINDS = ()                       # kinds previstos sem implementação (rename-dir implementado: SWARM-DIR-3)
 REEXAM_KINDS = ("cards", "probes")        # sempre avisam: haverá reexame
 _SEMVER = re.compile(r"^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z.-]+))?$")
@@ -122,7 +122,7 @@ def validate_catalog(cat, version=None):
                         or a.get("to", paths.STATE_DIR) != paths.STATE_DIR:
                     errs.append("%s: rename-dir só renomeia %s → %s (from/to diferentes ou chaves extras %s)"
                                 % (w, paths.LEGACY_STATE_DIR, paths.STATE_DIR, extra))
-            if k in ("state-tree", "state-format", "item-status") and sorted(x for x in a if x != "kind"):
+            if k in ("state-tree", "state-format", "item-status", "mover-para-zonas") and sorted(x for x in a if x != "kind"):
                 errs.append("%s: %s não aceita parâmetros (chaves extras %s)"
                             % (w, k, sorted(x for x in a if x != "kind")))
             if k in REEXAM_KINDS and a.get("argv") is not None and not (

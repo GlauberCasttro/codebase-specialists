@@ -18,14 +18,14 @@ class TestRenderStuck(unittest.TestCase):
         L = core.render_stuck([{"id": "TSK-009", "kind": "task", "tipo": "FIX", "title": "Fix da Ana",
                                 "problems": ["FIX sem --fixes"]}])
         txt = "\n".join(L)
-        self.assertIn("cs-state drop TSK-009", txt)
-        self.assertIn("cs-state amend TSK-009", txt)
+        self.assertIn("cs-estado descartar TSK-009", txt)
+        self.assertIn("cs-estado emendar TSK-009", txt)
         self.assertIn("NÃO altera", txt)
 
     def test_sprint_so_descarta(self):
         txt = "\n".join(core.render_stuck([{"id": "SPR-003", "kind": "sprint", "title": "x", "problems": ["p"]}]))
-        self.assertIn("cs-state drop SPR-003", txt)
-        self.assertNotIn("amend SPR-003", txt)
+        self.assertIn("cs-estado descartar SPR-003", txt)
+        self.assertNotIn("emendar SPR-003", txt)
 
     def test_alvo_inexistente_e_erro_nao_lista_vazia(self):
         r = core.stuck_items(os.path.join(HERE, "nao-existe-da-ana"))
@@ -52,9 +52,9 @@ class TestStuckFalhaVisivel(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_estado_corrompido_diz_nao_foi_possivel(self):
-        d = os.path.join(self.tmp, ".swarm", "state")
+        d = os.path.join(self.tmp, ".swarm", "trabalho", "estado")      # o motor só opera nas zonas
         os.makedirs(d)
-        for n in ("x.json", os.path.join("..", "events.jsonl")):
+        for n in ("x.json", os.path.join("..", "eventos.jsonl")):
             with open(os.path.join(d, n), "w") as f:
                 f.write("{bad\n")
         r = core.stuck_items(self.tmp)

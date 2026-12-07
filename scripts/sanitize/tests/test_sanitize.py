@@ -75,27 +75,27 @@ def post_init_repo():
     git(root, "commit", "-q", "-m", "produto")
     sp = os.path.join(root, D)
     # artefatos que ficam (estado, fatos, harness, manifesto do emit)
-    write(os.path.join(sp, "run.json5"), "{schema_version: 1}\n")
-    write(os.path.join(sp, "facts", "index.json5"), "{facts: []}\n")
-    write(os.path.join(sp, "harness", "engine.py"), "X = 1\n")
-    write(os.path.join(sp, "harness", "__pycache__", "engine.cpython-313.pyc"), "bytecode")
-    write(os.path.join(sp, "memory", "index", "bm25.json"), "{}")
+    write(os.path.join(sp, "projeto", "execucao.json5"), "{schema_version: 1}\n")
+    write(os.path.join(sp, "projeto", "fatos", "index.json5"), "{facts: []}\n")
+    write(os.path.join(sp, "motor", "harness", "engine.py"), "X = 1\n")
+    write(os.path.join(sp, "motor", "harness", "__pycache__", "engine.cpython-313.pyc"), "bytecode")
+    write(os.path.join(sp, "trabalho", "memoria", "index", "bm25.json"), "{}")
     json5io.dump({"schema_version": 1, "files": [{"path": "CLAUDE.md", "platform": "claude-code"}]},
-                 os.path.join(sp, "emit", "manifest.json5"), "manifesto de teste")
+                 os.path.join(sp, "regeneracao", "manifesto-emit.json5"), "manifesto de teste")
     write(os.path.join(root, "CLAUDE.md"), "<!-- gerado -->\n")
     write(os.path.join(root, ".claude", "settings.json"), "{}\n")
     # lixo de tmp/: cópia de exame (clone com .git próprio), pacote de entrada, rascunhos, contornos
-    exam = os.path.join(sp, "tmp", "exam", "dev-a")
+    exam = os.path.join(sp, "trabalho", "temporario", "exam", "dev-a")
     write(os.path.join(exam, "exam.json5"), '{agent: "dev-a"}\n')
     repo = os.path.join(exam, "repo")
     write(os.path.join(repo, "src", "app.py"), "print('produto')\n")
     write(os.path.join(repo, "scripts", "build.sh"), "#!/bin/sh\n", 0o755)  # do produto: não é contorno
     git(repo, "init", "-q")
-    write(os.path.join(sp, "tmp", "in", "pacote.json5"), "{}" + " " * 4096)
-    write(os.path.join(sp, "tmp", "cards", "dev-a.json5"), "{}")
-    write(os.path.join(sp, "tmp", "fix_g2.py"), "import sys\n")
-    write(os.path.join(sp, "tmp", "inspect_g2.py"), "import os\n")
-    write(os.path.join(sp, "tmp", "roster", "run"), "#!/bin/sh\necho\n")
+    write(os.path.join(sp, "trabalho", "temporario", "in", "pacote.json5"), "{}" + " " * 4096)
+    write(os.path.join(sp, "trabalho", "temporario", "cards", "dev-a.json5"), "{}")
+    write(os.path.join(sp, "trabalho", "temporario", "fix_g2.py"), "import sys\n")
+    write(os.path.join(sp, "trabalho", "temporario", "inspect_g2.py"), "import os\n")
+    write(os.path.join(sp, "trabalho", "temporario", "roster", "run"), "#!/bin/sh\necho\n")
     return root
 
 
@@ -110,24 +110,24 @@ class Sanitize(unittest.TestCase):
     def test_sanitize_1_apply_leaves_clean_small_committable_dir(self):
         code, out, err = cs(self.root, "sanitize", "--apply")
         self.assertEqual(code, 0, out + err)
-        self.assertFalse(os.path.exists(os.path.join(self.sp, "tmp")), "tmp/ tem de sumir")
+        self.assertFalse(os.path.exists(os.path.join(self.sp, "trabalho", "temporario")), "tmp/ tem de sumir")
         for dp, dn, _ in os.walk(self.sp):
             self.assertNotIn("__pycache__", dn, dp)
             self.assertNotIn(".git", dn, dp)
         with open(os.path.join(self.sp, ".gitignore")) as fh:
             lines = set(fh.read().splitlines())
-        for e in ("tmp/", "memory/index/", "__pycache__/", "backups/"):
+        for e in ("trabalho/temporario/", "trabalho/memoria/index/", "__pycache__/", "trabalho/copias/"):
             self.assertIn(e, lines)
         st = git(self.root, "status", "--porcelain", "-uall").splitlines()
         self.assertTrue(st)
         for ln in st:
             rel = ln[3:]
             self.assertTrue(rel.startswith(D + "/") or rel in ("CLAUDE.md", ".claude/settings.json"), ln)
-            self.assertFalse(rel.startswith(D + "/memory/index/"), ln)
+            self.assertFalse(rel.startswith(D + "/trabalho/memoria/index/"), ln)
         self.assertLessEqual(core.size_of(self.sp), 5 * 1024 * 1024)
         self.assertIn("fica", out)
         self.assertIn("entra no commit", out)
-        self.assertIn("%s/run.json5" % D, out)
+        self.assertIn("%s/projeto/execucao.json5" % D, out)
         self.assertNotIn("bm25", out)
         rec = json5io.load(os.path.join(self.sp, "sanitize.json5"))
         self.assertTrue(rec["applied"])
@@ -151,9 +151,9 @@ class Sanitize(unittest.TestCase):
         self.assertEqual(code, 0, out + err)
         self.assertEqual(tree_hash(self.root), before, "plano não pode escrever nada")
         self.assertIn("nada foi apagado", out)
-        self.assertIn("apagar: %s/tmp/" % D, out)
-        self.assertIn("%s/harness/__pycache__/" % D, out)
-        self.assertIn("gravar + tmp/, memory/index/, __pycache__/, backups/", out)
+        self.assertIn("apagar: %s/trabalho/temporario/" % D, out)
+        self.assertIn("%s/motor/harness/__pycache__/" % D, out)
+        self.assertIn("gravar + trabalho/temporario/, trabalho/memoria/index/, __pycache__/, trabalho/copias/", out)
         code, out, _ = cs(self.root, "sanitize", "--json")
         self.assertEqual(code, 0)
         rep = json.loads(out)
@@ -166,16 +166,16 @@ class Sanitize(unittest.TestCase):
         self.assertEqual(code, 0, out + err)
         defects = [ln for ln in out.splitlines() if ln.startswith("DEFEITO (contorno manual")]
         got = sorted(ln.split(": ", 1)[1].split(" (")[0] for ln in defects)
-        self.assertEqual(got, ["%s/tmp/fix_g2.py" % D, "%s/tmp/inspect_g2.py" % D, "%s/tmp/roster/run" % D])
+        self.assertEqual(got, ["%s/trabalho/temporario/fix_g2.py" % D, "%s/trabalho/temporario/inspect_g2.py" % D, "%s/trabalho/temporario/roster/run" % D])
         self.assertNotIn("build.sh", out, "script do produto na cópia de exame não é contorno")
-        self.assertFalse(os.path.exists(os.path.join(self.sp, "tmp", "fix_g2.py")))
+        self.assertFalse(os.path.exists(os.path.join(self.sp, "trabalho", "temporario", "fix_g2.py")))
         rec = json5io.load(os.path.join(self.sp, "sanitize.json5"))
         self.assertEqual(len(rec["defects"]["workaround_scripts"]), 3)
         # o plano (sem --apply) também já aponta o contorno
         self.root2 = post_init_repo()
         try:
             _, out2, _ = cs(self.root2, "sanitize")
-            self.assertIn("DEFEITO (contorno manual do executor, script deixado em tmp/): %s/tmp/fix_g2.py" % D,
+            self.assertIn("DEFEITO (contorno manual do executor, script deixado em .swarm/trabalho/temporario/): %s/trabalho/temporario/fix_g2.py" % D,
                           out2)
         finally:
             shutil.rmtree(self.root2, ignore_errors=True)
@@ -192,18 +192,18 @@ class Sanitize(unittest.TestCase):
         self.assertEqual(cs(self.root, "sanitize", "--apply")[0], 0)
         self.assertTrue(engine.run_check(self.root, chk)[0])
         # tmp/ não vazio de novo → não fecha
-        write(os.path.join(self.sp, "tmp", "rascunho.json5"), "{}")
+        write(os.path.join(self.sp, "trabalho", "temporario", "rascunho.json5"), "{}")
         ok, code, detail, _ = engine.run_check(self.root, chk)
         self.assertFalse(ok)
-        self.assertIn("tmp/", detail)
-        shutil.rmtree(os.path.join(self.sp, "tmp"))
+        self.assertIn("trabalho/temporario/", detail)
+        shutil.rmtree(os.path.join(self.sp, "trabalho", "temporario"))
         self.assertTrue(engine.run_check(self.root, chk)[0])
         # sem .gitignore → não fecha; .gitignore incompleto → não fecha
         os.remove(os.path.join(self.sp, ".gitignore"))
         ok, _, detail, _ = engine.run_check(self.root, chk)
         self.assertFalse(ok)
         self.assertIn(".gitignore", detail)
-        write(os.path.join(self.sp, ".gitignore"), "tmp/\n")
+        write(os.path.join(self.sp, ".gitignore"), "trabalho/temporario/\n")
         self.assertFalse(engine.run_check(self.root, chk)[0])
         # .git aninhado fora de tmp/ → não fecha
         self.assertEqual(cs(self.root, "sanitize", "--apply")[0], 0)
@@ -249,17 +249,17 @@ class ExamCopyRemovedAfterCheck(unittest.TestCase):
         # iter11 (P-1): caminho ÚNICO das respostas = `answer_file` de questions.json5; check SEM --answers
         answer_file = json5io.load(os.path.join(out, "questions.json5"))["answer_file"]
         self.assertEqual(os.path.realpath(answer_file), os.path.realpath(os.path.join(
-            self.root, D, "probes", "exams", "%s.answers.json5" % AGENT)))
+            self.root, D, "regeneracao", "sondas", "exams", "%s.answers.json5" % AGENT)))
         with open(answer_file, "w") as fh:
             fh.write(json.dumps(items))
         code, o, e = cs(self.root, "probes", "check", AGENT)
         self.assertIn(code, (0, 1), o + e)  # G4 pode reprovar (sem baseline): o que importa é a cópia
         self.assertIn("%s:" % AGENT, o)
-        self.assertTrue(os.path.isfile(os.path.join(self.root, D, "probes", "exams", "%s.answers.json5" % AGENT)))
-        self.assertTrue(os.path.isfile(os.path.join(self.root, D, "probes", "reports", "%s.json5" % AGENT)))
+        self.assertTrue(os.path.isfile(os.path.join(self.root, D, "regeneracao", "sondas", "exams", "%s.answers.json5" % AGENT)))
+        self.assertTrue(os.path.isfile(os.path.join(self.root, D, "regeneracao", "sondas", "reports", "%s.json5" % AGENT)))
         # iter6 (cobaia .NET): com painel POR-QUÊ pendente a cópia FICA (os juízes leem o repo nela); só sai no check
         # que roda depois de o painel registrar os vereditos
-        pend = json5io.load(os.path.join(self.root, D, "probes", "reports", "%s.json5" % AGENT)).get("panel_pending")
+        pend = json5io.load(os.path.join(self.root, D, "regeneracao", "sondas", "reports", "%s.json5" % AGENT)).get("panel_pending")
         # pré-condição EXPLÍCITA (iter16): sem `why` pendente o contrato novo não seria exercido e o teste passaria
         # em silêncio; o banco do synth tem POR-QUÊ para dev-billing e `perfect` cita a fonte → painel pendente
         self.assertTrue(pend, "pré-condição: o exame de %s precisa de sonda why pendente de painel" % AGENT)
@@ -269,14 +269,14 @@ class ExamCopyRemovedAfterCheck(unittest.TestCase):
             self.assertEqual(code, 0, o + e)
         code, o, e = cs(self.root, "probes", "check", AGENT)
         self.assertIn(code, (0, 1), o + e)
-        self.assertFalse(json5io.load(os.path.join(self.root, D, "probes", "reports", "%s.json5" % AGENT))
+        self.assertFalse(json5io.load(os.path.join(self.root, D, "regeneracao", "sondas", "reports", "%s.json5" % AGENT))
                          .get("panel_pending"), "painel registrado: nada pendente no check seguinte")
 
     def test_copy_inside_tmp_is_removed_after_check(self):
-        out = os.path.join(self.root, D, "tmp", "exam", AGENT)
+        out = os.path.join(self.root, D, "trabalho", "temporario", "exam", AGENT)
         self._exam(out)
         self.assertFalse(os.path.exists(os.path.join(out, "repo")), "cópia de exame acumulada após o check")
-        self.assertFalse(os.path.exists(os.path.join(self.root, D, "probes", "exams",
+        self.assertFalse(os.path.exists(os.path.join(self.root, D, "regeneracao", "sondas", "exams",
                                                      "%s.exam-copy.json5" % AGENT)))
         self.assertTrue(os.path.isfile(os.path.join(self.root, "src", "billing", "invoice.py")), "alvo intacto")
 
@@ -291,7 +291,7 @@ class ExamCopyRemovedAfterCheck(unittest.TestCase):
 
     def test_foreign_dir_is_never_removed(self):
         from probes.exam import remove_exam_copy
-        foreign = os.path.join(self.root, D, "tmp", "exam", AGENT, "repo")
+        foreign = os.path.join(self.root, D, "trabalho", "temporario", "exam", AGENT, "repo")
         write(os.path.join(foreign, "keep.txt"))
         self.assertIsNone(remove_exam_copy(self.root, AGENT), "sem exam.json5 do agente não é cópia de exame")
         self.assertTrue(os.path.isfile(os.path.join(foreign, "keep.txt")))

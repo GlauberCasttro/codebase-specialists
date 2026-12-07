@@ -2,7 +2,7 @@
 
 Ordem: decisão (GO | GO (simulado) | NO-GO | pendente) em uma linha; pulos (caminho --fast); tabela do time
 (placar da sonda, status, modo fechado como SINAL); garantia por plataforma (hook × instructions); lacunas
-declaradas (gap.*); gates vermelhos. Grava `.swarm/report.md` com o sha do acceptance que descreveu —
+declaradas (gap.*); gates vermelhos. Grava `.swarm/regeneracao/report.md` com o sha do acceptance que descreveu —
 `report --check` (check de approve.1) falha se o acceptance mudou depois.
 """
 import os
@@ -12,10 +12,10 @@ from facts import store
 
 MARK = "<!-- cs-report acceptance=%s -->"
 MARK_RE = re.compile(r"<!-- cs-report acceptance=([0-9a-f]+|none) -->")
-ENF_TEXT = {"hook": "hook: bloqueia ANTES da escrita/despacho (guards cs-guard.sh); programa arbitrário só é pego "
+ENF_TEXT = {"hook": "hook: bloqueia ANTES da escrita/despacho (guards cs-guarda.sh); programa arbitrário só é pego "
                     "depois (verify)",
-            "instructions": "instruções + estado por CLI; nada impede a escrita na hora — `cs-state verify` e o "
-                            "pre-commit (`cs-precommit`) detectam e reprovam DEPOIS"}
+            "instructions": "instruções + estado por CLI; nada impede a escrita na hora — `cs-estado verificar` e o "
+                            "pre-commit (`cs-pre-commit`) detectam e reprovam DEPOIS"}
 
 
 def report_path(target):
@@ -96,8 +96,8 @@ def build(target):
         lines += ["", "## Gates vermelhos", ""] + ["- %s %s — %s" % (g["id"], g["name"], g["evidence"][:200])
                                                   for g in red]
     lines += ["", "## Como usar", "",
-              "`.swarm/bin/cs-state next` · `.swarm/bin/cs-mem search \"<assunto>\"` · "
-              "`.swarm/bin/cs-session save|load`", ""]
+              "`.swarm/motor/comandos/cs-estado proximo` · `.swarm/motor/comandos/cs-memoria buscar \"<assunto>\"` · "
+              "`.swarm/motor/comandos/cs-sessao salvar|carregar`", ""]
     return "\n".join(lines)
 
 

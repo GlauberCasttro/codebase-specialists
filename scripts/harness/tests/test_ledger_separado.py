@@ -1,4 +1,4 @@
-"""Regressão G6 (iteração 1): cs.py (cslib.log) grava linhas sem cadeia em .swarm/state/ledger.jsonl;
+"""Regressão G6 (iteração 1): cs.py (cslib.log) grava linhas sem cadeia em .swarm/regeneracao/ledger.jsonl;
 o harness exigia cadeia desde a linha 0 NO MESMO arquivo → validate --strict nunca ficava verde num fluxo
 normal. O ledger encadeado do harness é outro arquivo; o log de execução do cs.py não entra na cadeia."""
 import os
@@ -32,7 +32,7 @@ class TestLedgerSeparado(unittest.TestCase):
         for argv in (["init"], ["stage", "load", "init"], ["stage", "check", "init.2", "--answer", "as 4"]):
             r = self.cs(*argv)
             self.assertEqual(r.returncode, 0, r.stdout.decode())
-        self.assertTrue(os.path.isfile(os.path.join(self.root, ".swarm", "state", "ledger.jsonl")))
+        self.assertTrue(os.path.isfile(os.path.join(self.root, ".swarm", "regeneracao", "ledger.jsonl")))  # mapa: ledger.jsonl → regeneracao/
         r = self.cs("harness", "install", "--no-makefile", "--allow-outside")
         self.assertEqual(r.returncode, 0, r.stdout.decode())
         # mais linhas do cs.py DEPOIS do install (fluxo normal: stage check/done continuam logando)

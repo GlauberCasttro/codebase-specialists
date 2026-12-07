@@ -2,7 +2,7 @@
 
 Normativo para `scripts/emit/`. Formatos verificados na documentação oficial em **2026-10-01**
 (data de acesso; Agent Skills de Cursor/Copilot/Codex conferidas em **2026-10-05**). Quando a doc mudar, atualize esta tabela **e** o validador (`scripts/emit/validate.py`),
-que é o gate G7. Fonte de verdade da emissão: `.swarm/team.json5` + `.swarm/facts/*.json5`.
+que é o gate G7. Fonte de verdade da emissão: `.swarm/projeto/time.json5` + `.swarm/projeto/fatos/*.json5`.
 
 ## 1. Formatos confirmados (com fonte)
 
@@ -34,40 +34,40 @@ Markdown só onde a plataforma exige (§8-decies); o que é da skill sai em JSON
 | Camada (orçamento) | Claude Code | Cursor | Copilot | Codex |
 |---|---|---|---|---|
 | S0 núcleo (≤40 linhas) | bloco gerenciado em `CLAUDE.md` | `.cursor/rules/cs-core.mdc` (`alwaysApply: true`) | bloco em `.github/copilot-instructions.md` | bloco em `AGENTS.md` raiz |
-| Kernel do orquestrador (≤80) | `.claude/orchestrator.md` (S0 aponta; injeção pelo hook `SessionStart` do harness) | `.cursor/rules/cs-orchestrator.mdc` (`alwaysApply: true`) | mesmo bloco do S0, após o núcleo | mesmo bloco do S0, após o núcleo |
+| Kernel do orquestrador (≤80) | `.claude/orquestrador.md` (S0 aponta; injeção pelo hook `SessionStart` do harness) | `.cursor/rules/cs-orquestrador.mdc` (`alwaysApply: true`) | mesmo bloco do S0, após o núcleo | mesmo bloco do S0, após o núcleo |
 | S1 cartão (≤80) | `.claude/agents/<n>.md` | `.cursor/agents/<n>.md` | `.github/agents/<n>.agent.md` | `.codex/agents/<n>.toml` (`developer_instructions`) |
-| S2 território (≤60) | `.claude/rules/cs-<n>.md` (`paths:`) | `.cursor/rules/cs-<n>.mdc` (`globs`) | `.github/instructions/cs-<n>.instructions.md` (`applyTo`) | `<dir>/AGENTS.md` aninhado quando o território é `dir/**`; senão `.swarm/territories/<n>.json5` |
-| S4 playbooks | `.claude/skills/<n>-playbooks/SKILL.md` (não listado em `skills:` para não pré-carregar) | `.swarm/playbooks/<n>.json5` | idem | idem |
-| S5 mapas | `.swarm/knowledge/tree.json5`, `stack.json5` (gerados aqui); `deps.json5`, `collision.json5` (do `cs.py team`, só validados) | idem | idem | idem |
+| S2 território (≤60) | `.claude/rules/cs-<n>.md` (`paths:`) | `.cursor/rules/cs-<n>.mdc` (`globs`) | `.github/instructions/cs-<n>.instructions.md` (`applyTo`) | `<dir>/AGENTS.md` aninhado quando o território é `dir/**`; senão `.swarm/projeto/contexto/territorios/<n>.json5` |
+| S4 playbooks | `.claude/skills/seguir-roteiros-do-<n>/SKILL.md` (não listado em `skills:` para não pré-carregar) | `.swarm/regeneracao/roteiros/<n>.json5` | idem | idem |
+| S5 mapas | `.swarm/projeto/conhecimento/tree.json5`, `stack.json5` (gerados aqui); `deps.json5`, `collision.json5` (do `cs.py team`, só validados) | idem | idem | idem |
 | Skills de estado (14) e do mandato (9) | `.claude/skills/<n>/SKILL.md` | `.cursor/skills/<n>/SKILL.md` | `.github/skills/<n>/SKILL.md` | `.agents/skills/<n>/SKILL.md` |
-| Comandos (≤15 / ≤25) | `/save-session`, `/load-session`, `/correct`, `/feature-autonoma`, `/plan-sprint` como skills com `disable-model-invocation: true` | linhas de terminal no S0 | linhas de terminal no S0 | linhas de terminal no S0 |
+| Comandos (≤15 / ≤25) | `/salvar-sessao`, `/carregar-sessao`, `/registrar-licao`, `/iniciar-feature-autonoma`, `/planejar-sprint` como skills com `disable-model-invocation: true` | linhas de terminal no S0 | linhas de terminal no S0 | linhas de terminal no S0 |
 
-**Skills de estado (14) e do mandato (9).** As 23 skills finas (só chamam `.swarm/bin/cs-state <sub>` /
-`.swarm/bin/cs-auto <sub>`) saem para as 4 plataformas, arquivo inteiro gerado (marcador de gerado), `name` = diretório.
+**Skills de estado (14) e do mandato (9).** As 23 skills finas (só chamam `.swarm/motor/comandos/cs-estado <sub>` /
+`.swarm/motor/comandos/cs-autonomo <sub>`) saem para as 4 plataformas, arquivo inteiro gerado (marcador de gerado), `name` = diretório.
 Política de invocação: as que mudam estado (humanas) levam `disable-model-invocation: true` em Claude Code, Cursor e
 Copilot; o Codex não tem o campo, então o corpo da skill humana abre com "Só o humano executa" (o guard continua
 bloqueando o comando). As de consulta/criação ficam invocáveis pelo modelo e **não** podem dizer essa frase.
 
 Medida de orçamento: linhas não vazias que não são comentário HTML de linha inteira, sem frontmatter.
 Termos e regras de negócio entram no S1 como top-N (5→1) por relevância ao território; o restante vai
-para S2 até o orçamento e depois só por `cs-mem search`. Conteúdo escrito à mão que estoura a camada
+para S2 até o orçamento e depois só por `cs-memoria buscar`. Conteúdo escrito à mão que estoura a camada
 faz a emissão **falhar** com a sugestão de para onde mover.
 
 ## 3. Decisões de mapeamento
 
-- **Modelo**: Claude Code sempre `model: inherit` (o tier é decidido por despacho via `cs-route`);
-  exceção: gate com piso em `.swarm/routing.json5` (`floors.<agente>`, `agents.<agente>.floor`
+- **Modelo**: Claude Code sempre `model: inherit` (o tier é decidido por despacho via `cs-rota`);
+  exceção: gate com piso em `.swarm/motor/harness/routing.json5` (`floors.<agente>`, `agents.<agente>.floor`
   ou `gate_floor`). Cursor `model: inherit`. Copilot/Codex: sem `model` (herda).
 - **Gate sem escrita, em toda plataforma**: Claude `tools` sem Edit/Write + `disallowedTools: Edit,
   Write, MultiEdit, NotebookEdit` (isso também impede o agente de escrever na própria memória do Claude
-  Code; lições do gate vão por `cs-mem add` via Bash); Cursor `readonly: true`; Copilot sem `edit`;
+  Code; lições do gate vão por `cs-memoria adicionar` via Bash); Cursor `readonly: true`; Copilot sem `edit`;
   Codex `sandbox_mode = "read-only"`.
 - **Ferramentas Copilot**: Read/NotebookRead→`read`, Grep/Glob→`search`, Edit/Write→`edit`,
   Bash→`execute`, WebFetch/WebSearch→`web`.
 - **Globs**: Claude recebe a lista como está; Cursor e Copilot recebem string com vírgulas e chaves
   expandidas (`*.{ts,tsx}` → `*.ts,*.tsx`), porque a vírgula é o separador deles.
-- **Sessão**: `/load-session` usa `` !`.swarm/bin/cs-session load` `` para injetar o briefing sem o modelo ler
-  arquivos; o hook `SessionStart` opcional (`cs-session load --brief`) é instalado pelo harness.
+- **Sessão**: `/carregar-sessao` usa `` !`.swarm/motor/comandos/cs-sessao carregar` `` para injetar o briefing sem o modelo ler
+  arquivos; o hook `SessionStart` opcional (`cs-sessao carregar --brief`) é instalado pelo harness.
 - **Nomes**: arquivos gerados de regra levam prefixo `cs-` para não colidir com regras humanas;
   agentes usam o `name` exato.
 
@@ -75,11 +75,11 @@ faz a emissão **falhar** com a sugestão de para onde mover.
 
 Idempotente (mesma entrada → mesmos bytes; sem timestamp). Arquivo inteiro gerado leva o marcador
 `codebase-specialists:generated`; arquivo humano no mesmo caminho = **conflito** (nada é escrito;
-proposta + diff em `.swarm/emit/conflicts/`; `--force` faz backup + diff e sobrescreve). Arquivos
+proposta + diff em `.swarm/regeneracao/emit/conflicts/`; `--force` faz backup + diff e sobrescreve). Arquivos
 compartilhados (`CLAUDE.md`, `AGENTS.md`, `copilot-instructions.md`) só têm o bloco
 `<!-- codebase-specialists:begin -->`…`<!-- codebase-specialists:end -->` reescrito; primeira inserção
-num arquivo humano faz backup + diff em `.swarm/emit/backups/`. Destino symlink ou fora da raiz é
-recusado. Manifesto `.swarm/emit/manifest.json5` permite podar artefatos de agentes removidos.
+num arquivo humano faz backup + diff em `.swarm/regeneracao/emit/backups/`. Destino symlink ou fora da raiz é
+recusado. Manifesto `.swarm/regeneracao/manifesto-emit.json5` permite podar artefatos de agentes removidos.
 
 ### 4.1 O que é escrito FORA de `.swarm/` (e como o usuário consente)
 
@@ -92,13 +92,13 @@ fora de `.swarm/`.
 
 | Quem escreve | Caminho fora de `.swarm/` | Tipo | Desliga com |
 |---|---|---|---|
-| `emit` (Claude Code) | `CLAUDE.md` (bloco gerenciado), `.claude/agents/<n>.md`, `.claude/rules/cs-<n>.md`, `.claude/skills/<n>-playbooks/`, `.claude/orchestrator.md`, comandos e as 23 skills de estado/mandato em `.claude/skills/` | bloco / arquivo gerado | `--platforms` sem `claude-code` |
+| `emit` (Claude Code) | `CLAUDE.md` (bloco gerenciado), `.claude/agents/<n>.md`, `.claude/rules/cs-<n>.md`, `.claude/skills/seguir-roteiros-do-<n>/`, `.claude/orquestrador.md`, comandos e as 23 skills de estado/mandato em `.claude/skills/` | bloco / arquivo gerado | `--platforms` sem `claude-code` |
 | `emit` (Cursor) | `.cursor/rules/cs-*.mdc`, `.cursor/agents/<n>.md`, `.cursor/skills/<n>/SKILL.md` | arquivo gerado | `--platforms` sem `cursor` |
 | `emit` (Copilot) | `.github/copilot-instructions.md` (bloco), `.github/agents/<n>.agent.md`, `.github/instructions/cs-<n>.instructions.md`, `.github/skills/<n>/SKILL.md` | bloco / arquivo | `--platforms` sem `copilot` |
 | `emit` (Codex) | `AGENTS.md` raiz (bloco), `<dir>/AGENTS.md` aninhado, `.codex/agents/<n>.toml`, `.agents/skills/<n>/SKILL.md` | bloco / arquivo | `--platforms` sem `codex` |
-| `harness install` | `.claude/settings.json` (merge + backup), `.claude/hooks/cs-guard.sh` | merge / arquivo | `--no-settings` |
-| `harness install` | `specialists.mk` + bloco `include specialists.mk` no `Makefile` | arquivo / bloco | `--no-makefile` |
-| `harness install --git-hook` | hook `pre-commit` do git (chama `.swarm/bin/cs-precommit`) | arquivo | omitir `--git-hook` |
+| `harness install` | `.claude/settings.json` (merge + backup), `.claude/hooks/cs-guarda.sh` | merge / arquivo | `--no-settings` |
+| `harness install` | `.swarm/motor/atalhos.mk` (dentro de `.swarm/`); o `Makefile` da raiz com o bloco `include .swarm/motor/atalhos.mk` só com `--makefile` | arquivo / bloco | omitir `--makefile` (padrão) |
+| `harness install --git-hook` | hook `pre-commit` do git (chama `.swarm/motor/comandos/cs-pre-commit`) | arquivo | omitir `--git-hook` |
 
 ### 4.2 Globs — sempre entre aspas
 
@@ -111,7 +111,7 @@ Em todo comando (SKILL, prompts, playbooks, `check`), glob vai entre aspas: o zs
 | `cs.py team roster add dev-web --kind dev --territory "apps/web/**"` | `… --territory apps/web/**` |
 | `rg -l "Money" "src/**/*.py"` | `rg -l Money src/**/*.py` |
 
-Dentro de arquivos (frontmatter `globs`/`applyTo`/`paths`, `territory` do `team.json5`) o glob é dado, não
+Dentro de arquivos (frontmatter `globs`/`applyTo`/`paths`, `territory` do `.swarm/projeto/time.json5`) o glob é dado, não
 passa pelo shell: o formato de cada plataforma está na §1.
 
 ### 4.3 O que `emit validate` confere nas skills
@@ -129,5 +129,5 @@ sem skill correspondente). Sai com exit ≠ 0 citando o caminho.
   emita o Cursor com `--platforms cursor` sozinho ou remova as outras.
 - `AGENTS.md` aninhado é lido por Codex, Copilot e Cursor; com várias plataformas, o S2 do território
   chega a esses agentes por dois caminhos (regra nativa + `AGENTS.md`).
-- Os comandos `cs-state`, `cs-mem`, `cs-session` e `cs-route` e suas flags são do harness; o emissor
+- Os comandos `cs-estado`, `cs-memoria`, `cs-sessao` e `cs-rota` e suas flags são do harness; o emissor
   só os cita (templates em `assets/templates/`). Se o harness mudar uma flag, ajuste o template.

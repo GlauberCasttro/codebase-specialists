@@ -1,7 +1,7 @@
 """Iteração 4 (frente probes/verify) — um teste de regressão por defeito da rodada 3.
 
 1. exam-pack com histórico: a cópia é um clone local do alvo sem .swarm/; `git log` na cópia mostra só o
-   histórico do alvo (nunca o de um repo pai); `--out` aceito dentro de <alvo>/.swarm/tmp/.
+   histórico do alvo (nunca o de um repo pai); `--out` aceito dentro de <alvo>/.swarm/trabalho/temporario/.
 2. não medido ≠ reprovado: ≥6 sondas positivas "difíceis" no território; território saturado pelo baseline usa o
    score sem filtro e marca `baseline_saturated: true`.
 3. NONE_RE só casa resposta que É negativa; veredito do painel POR-QUÊ prevalece sobre a heurística.
@@ -117,7 +117,7 @@ class ExamPackHistory(unittest.TestCase):
 
     def test_out_inside_specialists_tmp_is_accepted(self):
         mine = self.git_target()
-        out = os.path.join(self.root, STATE_DIR, "tmp", "exam", AGENT)
+        out = os.path.join(self.root, STATE_DIR, "trabalho", "temporario", "exam", AGENT)
         repo = self.pack(out)
         self.assertEqual(shas(repo)[1], mine)
         self.assert_no_specialists(out)
@@ -126,7 +126,7 @@ class ExamPackHistory(unittest.TestCase):
     def test_out_inside_target_outside_tmp_is_refused(self):
         code, _, err = cs(self.root, "probes", "exam-pack", AGENT, "--out", os.path.join(self.root, "exam"))
         self.assertEqual(code, 2)
-        self.assertIn(".swarm/tmp/", err)
+        self.assertIn(".swarm/trabalho/temporario/", err)
 
     def test_specialists_in_history_never_reaches_the_copy(self):
         git(self.root, "init", "-q")

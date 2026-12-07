@@ -60,7 +60,7 @@ class TestPlano(unittest.TestCase):
 class TestArvore(unittest.TestCase):
     def setUp(self):
         self.root = fixture.make_repo(with_state=False)
-        _jl(os.path.join(self.root, hcore.STATE_DIR, "events.jsonl"), [])
+        _jl(os.path.join(self.root, hcore.STATE_DIR, "trabalho", "eventos.jsonl"), [])
 
     def tearDown(self):
         fixture.rm(self.root)

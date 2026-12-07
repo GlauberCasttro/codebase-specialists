@@ -39,7 +39,7 @@ longo da sessão (premissa PR-11). Cada etapa começa **do disco**, não da conv
             │          ▼                                                    │
             │ cs.py stage done <etapa>  → roda TODOS os checks              │
             │   falhou → exit 1, diz qual, não avança                       │
-            │   passou → grava .swarm/stages/<etapa>.handoff.json5    │──▶ disco
+            │   passou → grava .swarm/regeneracao/etapas/<etapa>.handoff.json5    │──▶ disco
             └───────────────────────────────────────────────────────────────┘
                      │
                      ▼  devolve 3–5 linhas de handoff, recomenda /clear ou sessão nova
@@ -51,13 +51,13 @@ Regras do motor de etapas (`scripts/stage/engine.py`):
 - `stage load <etapa>` **recusa** se a etapa anterior não fechou ("etapa '<x>' não pode começar: '<y>' não
   fechou") e retoma na sub-etapa pendente. O pacote tem limite de 2.000 tokens (`limits.handoff_max_tokens`); se
   não couber nem truncado, falha.
-- `stage check <sub>` roda o `check` daquele item e marca feito/falhou em `.swarm/run.json5`. Item
+- `stage check <sub>` roda o `check` daquele item e marca feito/falhou em `.swarm/projeto/execucao.json5`. Item
   `ctx: "user"` exige `--answer "<resposta literal>"` (sem usuário: `--answer "[sem usuário] …"`). Item
   `ctx: "main"` sem check mecânico exige `--note "<feito>"`.
 - `stage skip <sub> --reason "…"` só aceita sub-etapas `skippable: true` (`rt.1`–`rt.4`, `validate.4`); outra
-  sub-etapa recusa listando as puláveis. O pulo fica em `run.json5` e aparece em `stage status` e no relatório.
+  sub-etapa recusa listando as puláveis. O pulo fica em `.swarm/projeto/execucao.json5` e aparece em `stage status` e no relatório.
 - `stage done <etapa>` roda cada check; qualquer falha → exit 1 com o item. Sucesso grava o handoff
-  (`commit`, `goal`, `notes`, `numbers`, `pending`, `produced`) e avança `run.json5`.
+  (`commit`, `goal`, `notes`, `numbers`, `pending`, `produced`) e avança `.swarm/projeto/execucao.json5`.
 - Cada `check` prova o **efeito** da sub-etapa, não só que um comando rodou (iteração 3, auditoria 1.4;
   `scripts/stage/tests/test_check_audit.py` tem um cenário por check).
 
@@ -90,7 +90,7 @@ Regras do motor de etapas (`scripts/stage/engine.py`):
 | validate.6 | rodar gates | main | `cs.py verify --recorded` | — |
 | approve.1 | relatório | main | `cs.py report --check` | — |
 | approve.2 | decisão GO/NO-GO | user | `cs.py approve --check --recorded` | — |
-| approve.3 | salvar sessão e congelar baseline | main | `cs-session save --check` | — |
+| approve.3 | salvar sessão e congelar baseline | main | `cs-sessao salvar --check` | — |
 
 ## Quem faz o quê: main, sub, user
 
@@ -102,27 +102,27 @@ Regras do motor de etapas (`scripts/stage/engine.py`):
   - **lotes de até 3, em primeiro plano**; o próximo lote só sai quando o anterior terminou (redespachar antes
     duplicou redator e sobrescreveu rascunho na iteração 2);
   - o prompt recebe **caminhos de arquivo** (`{fatos_path}`, `{pack_dir}`, `{exam_dir}`…), nunca fatos inline;
-  - o subagente grava **só o próprio arquivo** em `<alvo>/.swarm/tmp/<tipo>/<nome>.json5` e devolve uma
+  - o subagente grava **só o próprio arquivo** em `<alvo>/.swarm/trabalho/temporario/<tipo>/<nome>.json5` e devolve uma
     linha (`gravado: <caminho>` + contagens); nunca grava nem "conserta" o arquivo de outro (iteração 3: um
     revisor regravou 5 saídas alheias);
   - o orquestrador confere o arquivo e registra pela CLI, **em série**;
   - recebeu 429 ou "limite de subagentes": não reenvie o lote inteiro; espere os que estão em voo; reduza a
-    concorrência (3→2→1); registre uma linha em `.swarm/tmp/dispatch.jsonl`
+    concorrência (3→2→1); registre uma linha em `.swarm/trabalho/temporario/dispatch.jsonl`
     (`{quando, etapa, sub_etapa, lote, concorrencia_antes, concorrencia_depois, motivo}`); reenvie só o que falhou.
-- **user** — toque humano. A resposta literal fica em `run.json5` (e, na entrevista, em
-  `.swarm/interview.jsonl`).
+- **user** — toque humano. A resposta literal fica em `.swarm/projeto/execucao.json5` (e, na entrevista, em
+  `.swarm/regeneracao/entrevista.jsonl`).
 
-Todo temporário mora em `<alvo>/.swarm/tmp/` — nunca no scratchpad da sessão nem em `/tmp` (execuções
+Todo temporário mora em `<alvo>/.swarm/trabalho/temporario/` — nunca no scratchpad da sessão nem em `/tmp` (execuções
 paralelas colidiram lá). Caminhos passados em `--file` são absolutos.
 
 ## Arquivos de controle da execução
 
 | Arquivo | Papel |
 |---|---|
-| `.swarm/run.json5` | `run_id`, alvo, commit, plataformas, etapa atual, estado de cada sub-etapa (feito/falhou/pulado), respostas de toque humano |
-| `.swarm/stages/<etapa>.handoff.json5` | pacote de entrada da próxima etapa (≤2.000 tokens) |
-| `.swarm/state/ledger.jsonl` | log do `cs.py` (init, merges, `allow_non_specialist`…) |
-| `.swarm/tmp/` | saídas brutas de subagentes, pacotes de entrada, cópias isoladas |
+| `.swarm/projeto/execucao.json5` | `run_id`, alvo, commit, plataformas, etapa atual, estado de cada sub-etapa (feito/falhou/pulado), respostas de toque humano |
+| `.swarm/regeneracao/etapas/<etapa>.handoff.json5` | pacote de entrada da próxima etapa (≤2.000 tokens) |
+| `.swarm/trabalho/estado/ledger.jsonl` | log do `cs.py` (init, merges, `allow_non_specialist`…) |
+| `.swarm/trabalho/temporario/` | saídas brutas de subagentes, pacotes de entrada, cópias isoladas |
 
 ## Estado e retomada
 

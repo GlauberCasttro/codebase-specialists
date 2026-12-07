@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""cs.py memory <args de cs-mem> — memória do harness (BM25, lições por agente). Delegação fina para mem.main."""
+"""cs.py memory <args de cs-memoria> — memória do harness (BM25, lições por agente). Delegação fina para mem.main."""
 import argparse
 import os
 import sys
@@ -17,7 +17,8 @@ def _run(args):
 
 
 def register(subparsers):
-    p = subparsers.add_parser("memory", help="cs-mem: add|correct|check|inject|archive|search|revalidate|consolidate|stats")
+    p = subparsers.add_parser("memory", help="cs-memoria: adicionar, registrar-licao, retirar, injetar, arquivar, conferir, "
+                                             "buscar, revalidar, consolidar, estatisticas, caderno")
     p.add_argument("mem_args", nargs=argparse.REMAINDER)
     p.set_defaults(func=_run)
 

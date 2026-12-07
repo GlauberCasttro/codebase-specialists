@@ -1,4 +1,5 @@
-"""iter26 (CA-04/CA-09): textos emitidos citam só flags/subcomandos en do cs-state, e cada um EXECUTA num alvo árvore."""
+"""iter26 (CA-04/CA-09), invertida na iter31 (D-67): textos emitidos citam subcomandos e flags em PORTUGUÊS do cs-estado
+(nenhuma das flags en da lista), e cada exemplo citado EXECUTA num alvo árvore (traduzido para o en que o motor aceita por baixo)."""
 import os
 import re
 import shlex
@@ -12,9 +13,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, os.path.join(SKILL, "scripts"))
 sys.path.insert(0, HERE)
+import fixture  # noqa: E402
+from emit.common import canon  # noqa: E402
 
-PT = re.compile(r"--(tipo|como|quero|para|motivo|reproducao)\b|\bnew epico\b")
-CITED = re.compile(r"cs-state new (epic|sprint|feature|story|task)\b([^`\n]*)")
+EN = re.compile(r"(?<![\w-])--(title|objective|goal|summary|as-a|i-want|so-that|failing-test|proving-test|criterion|"
+                r"accept-cmd|verify-cmd|allowed-path|reviewer|request|wrong|right)(?![\w-])")
+CITED = re.compile(r"cs-estado criar (epico|sprint|feature|historia|tarefa)\b([^`\n]*)")
+KIND_EN = {"epico": "epic", "historia": "story", "tarefa": "task", "sprint": "sprint", "feature": "feature"}
 SD = ".swarm"
 
 
@@ -38,16 +43,16 @@ class TestTextosEmitidos(unittest.TestCase):
                   ["emit", "--allow-outside"]):
             rc, out, err = _run(cs + a, cls.root)
             assert rc == 0, (a, out[-800:], err[-800:])
-        cls.state = [sys.executable, os.path.join(cls.root, SD, "harness", "state.py"), "--root", cls.root]
+        cls.state = [sys.executable, os.path.join(cls.root, SD, "motor", "harness", "state.py"), "--root", cls.root]
         rc, out, err = _run(cls.state + ["init"], cls.root)
         assert rc == 0, (out, err)
 
     def _texts(self):
         got = []
-        for rel in ("CLAUDE.md", "AGENTS.md", "Makefile", "specialists.mk"):
+        for rel in ("CLAUDE.md", "AGENTS.md", "Makefile", os.path.join(SD, "motor", "atalhos.mk")):
             if os.path.isfile(os.path.join(self.root, rel)):
                 got.append(rel)
-        for d in (".claude", ".cursor", ".github", os.path.join(SD, "emit")):
+        for d in (".claude", ".cursor", ".github", os.path.join(SD, "regeneracao", "emit")):
             for dp, _, fns in os.walk(os.path.join(self.root, d)):
                 if "agent-memory" in dp:
                     continue
@@ -60,17 +65,22 @@ class TestTextosEmitidos(unittest.TestCase):
             except (UnicodeDecodeError, OSError):
                 continue
 
-    def test_sem_flags_pt(self):
+    def test_sem_flags_en(self):
         hits = ["%s:%d: %s" % (rel, i, ln.strip()[:120]) for rel, t in self._texts()
-                for i, ln in enumerate(t.splitlines(), 1) if "cs-auto" not in ln and PT.search(ln)]
+                for i, ln in enumerate(t.splitlines(), 1) if EN.search(ln) and not rel.endswith(".mk")]  # .mk: instalador (task 04)
         self.assertEqual(hits, [])
 
+    def test_sem_flags_pt(self):
+        """nome anterior à D-67 (iter31): a garantia foi invertida (o texto cita as flags em pt, 0 das en)
+        e vive em test_sem_flags_en."""
+        self.test_sem_flags_en()
+
     def test_orquestrador_orienta_git_add(self):
-        with open(os.path.join(self.root, ".claude", "orchestrator.md"), encoding="utf-8") as f:
+        with open(os.path.join(self.root, ".claude", "orquestrador.md"), encoding="utf-8") as f:
             self.assertRegex(f.read(), r"git add (-A )?\.swarm")
 
     def test_cada_flag_citada_existe_no_motor(self):
-        """toda flag de `cs-state new <kind> ...` citada nos textos aparece no --help real daquele subcomando."""
+        """toda flag de `cs-estado criar <tipo> ...` citada nos textos aparece (em pt ou em en) no --help real do subcomando."""
         helps = {}
         for kind in ("epic", "sprint", "feature", "story", "task"):
             rc, out, err = _run(self.state + ["new", kind, "--help"], self.root)
@@ -81,39 +91,41 @@ class TestTextosEmitidos(unittest.TestCase):
             for ln in t.splitlines():
                 for m in CITED.finditer(ln):
                     for flag in re.findall(r"(?<![\w-])--[a-z][a-z-]*", m.group(2)):
-                        if flag not in helps[m.group(1)] and flag != "--dry-run":
-                            bad.append("%s: new %s %s" % (rel, m.group(1), flag))
+                        en = fixture.para_en("cs-estado", ["criar", m.group(1), flag])[2]
+                        if flag not in helps[KIND_EN[m.group(1)]] and en not in helps[KIND_EN[m.group(1)]] \
+                                and flag != "--dry-run":
+                            bad.append("%s: criar %s %s" % (rel, m.group(1), flag))
         self.assertEqual(bad, [])
 
     def test_exemplos_do_processo_executam(self):
-        """os exemplos `cs-state new story ...` do product-process rodam (--dry-run) numa feature real do alvo."""
+        """os exemplos `cs-estado criar historia ...` do product-process rodam (--dry-run) numa feature real do alvo."""
         st = self.state
         ids = {}
-        for kind, args in (("epic", ["--title", "E", "--objetivo", "o"]),):
+        for kind, args in (("epic", ["--title", "E", "--objective", "o"]),):
             rc, out, err = _run(st + ["new", kind] + args, self.root)
             self.assertEqual(rc, 0, out + err)
             ids[kind] = re.search(r"(EPC-\d+)", out).group(1)
-        rc, out, err = _run(st + ["new", "sprint", "--meta", "m", "--epico", ids["epic"]], self.root)
+        rc, out, err = _run(st + ["new", "sprint", "--goal", "m", "--epic", ids["epic"]], self.root)
         self.assertEqual(rc, 0, out + err)
         spr = re.search(r"(SPR-\d+)", out).group(1)
-        rc, out, err = _run(st + ["new", "feature", "--title", "F", "--sprint", spr, "--aceite", "true"], self.root)
+        rc, out, err = _run(st + ["new", "feature", "--title", "F", "--sprint", spr, "--accept-cmd", "true"], self.root)
         self.assertEqual(rc, 0, out + err)
         fea = re.search(r"(FEA-\d+)", out).group(1)
         agent = re.search(r"dev-[\w-]+", " ".join(os.listdir(os.path.join(self.root, ".claude", "agents")))).group(0)
         ran = 0
         with open(os.path.join(SKILL, "assets", "templates", "product-process.md"), encoding="utf-8") as f:
-            tpl = f.read()
+            tpl = canon(f.read())  # template em layout canônico → zonas (como o emit)
         for rel, t in list(self._texts()) + [("product-process.md", tpl)]:
             for ln in t.splitlines():
-                m = re.search(r"`(\.swarm/bin/cs-state new story [^`]*)`", ln)
+                m = re.search(r"`(\.swarm/motor/comandos/cs-estado criar historia [^`]*)`", ln)
                 if not m or "<US|BUG|FIX" in m.group(1):
                     continue
                 cmd = m.group(1).replace("FEA-003", fea).replace("BUG-7", "BUG-1").replace("<agente>", agent)
                 cmd = re.sub(r"<[^>]*>", "src/billing/x.py", cmd)
                 argv = shlex.split(cmd)
-                if "--type" not in argv and "--tipo" not in argv:
+                if "--tipo" not in argv:
                     continue
-                rc, out, err = _run(st + argv[1:] + ["--dry-run"], self.root)
+                rc, out, err = _run(st + fixture.para_en(argv[0].rsplit("/", 1)[-1], argv[1:]) + ["--dry-run"], self.root)
                 self.assertEqual(rc, 0, "%s: %s\n%s%s" % (rel, cmd, out, err))
                 ran += 1
         self.assertGreater(ran, 0)

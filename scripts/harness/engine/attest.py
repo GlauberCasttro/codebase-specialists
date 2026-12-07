@@ -32,9 +32,10 @@ ATTESTABLE_PREFIXES = (hcore.STATE_DIR + "/", ".claude/", ".cursor/", ".codex/",
                        ".github/instructions/", ".github/skills/")
 ATTESTABLE_FILES = ("CLAUDE.md", "AGENTS.md", "Makefile", "specialists.mk", ".github/copilot-instructions.md")
 # estado do motor: nunca atestado (o validate decide)
-STATE_PREFIXES = tuple("%s/%s/" % (hcore.STATE_DIR, z) for z in hcore.TREE_ZONES) + (
-    "%s/%s/" % (hcore.STATE_DIR, hcore.TREE_RUNTIME), hcore.STATE_DIR + "/memory/",
-    hcore.STATE_DIR + "/events.jsonl", hcore.STATE_DIR + "/INDEX.md")
+STATE_PREFIXES = tuple(x for z in hcore.TREE_ZONES for x in hcore.zboth(z, True)) + (
+    "%s/%s/" % (hcore.STATE_DIR, hcore.TREE_RUNTIME),) + hcore.zboth("memory", True) \
+    + hcore.zboth("events.jsonl") + hcore.zboth("INDEX.md") \
+    + (hcore.zboth("session", True)[-1],)  # trabalho/sessao/ (o carimbo da sessão é estado do motor; o antigo não era listado)
 
 
 def attestable(rel):
@@ -74,7 +75,7 @@ def attest_path(root):
 
 def harness_state(root):
     """O harness tem estado (e ledger encadeado) neste alvo? Antes do install: não há âncora possível."""
-    return hcore.tree_mode(root) or os.path.isfile(os.path.join(root, hcore.STATE_DIR, "state", "board.json5"))
+    return hcore.tree_mode(root) or os.path.isfile(os.path.join(hcore.zpath(root, "state"), "board.json5"))
 
 
 def _last_anchor(root):

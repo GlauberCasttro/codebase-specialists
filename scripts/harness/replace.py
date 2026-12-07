@@ -5,7 +5,8 @@ Contrato (ESPEC campanha-iter9, SWARM-DIR-2/4; PONTOS-DO-FOUNDER C4 "um harness 
   nada e imprime o "plano de substituição"; o diretório legado DESTA skill não é "outro harness" (é migração:
   `cs.py upgrade`).
 - `--replace-harness` (+ `--include-emitted`, porque mexe fora de .swarm/): backup fiel de todo arquivo do harness
-  anterior em `.swarm/backups/harness-anterior/<caminho original>` (sha256 conferido ANTES de apagar qualquer coisa),
+  anterior em `.swarm/trabalho/copias/harness-anterior/<caminho original>` (zona de cópias; sha256 conferido ANTES de
+  apagar qualquer coisa),
   desinstala hooks/settings/kernel/scripts/gate de pre-commit/alvos do Makefile do anterior, importa os invariantes
   de domínio (DOMAIN_INVARIANTS.yaml do v8) como fatos com `origin` e evidência apontando a cópia no backup.
   O produto (tudo fora das zonas do harness) nunca é tocado.
@@ -27,15 +28,20 @@ for _p in (os.path.join(HERE, "engine"), SCRIPTS):
 import hcore  # noqa: E402
 
 EXIT_REFUSED = 3
-BACKUP_REL = hcore.STATE_DIR + "/backups/harness-anterior"
+BACKUP_REL = hcore.STATE_DIR + "/" + hcore.zrel(None, "backups") + "/harness-anterior"  # trabalho/copias/ (zona)
 IMPORT_LAYER = "imported-harness"
 IMPORT_PREFIX = "imported."
 IMPORT_FILE = IMPORT_LAYER + ".json5"
 INVARIANTS_REL = hcore.STATE_DIR + "/knowledge/DOMAIN_INVARIANTS.yaml"
-# entradas de <STATE_DIR>/ que são DESTA skill (nunca vão para o backup nem são removidas)
+# entradas de <STATE_DIR>/ que são DESTA skill (nunca vão para o backup nem são removidas): o nome lógico (antigo)
+# e o físico das zonas, os dois pelo mapa único (nomes.json5, seção `pastas`)
 OWN_SWARM = ("run.json5", "harness", "bin", "facts", "memory", "backups", "team.json5", "evidence", "tmp")
+# sinais de que o <STATE_DIR>/ é desta skill (qualquer um basta): lógico antigo e físico das zonas
+OWN_SIGNALS = ("run.json5", "harness", "bin", "state/board.json5")
 # entradas conhecidas do v8 em <STATE_DIR>/ (usadas quando o .swarm/ é misto)
 V8_SWARM = ("instance.json", "init", "knowledge", "state/init-validation.jsonl")
+# o wrapper dos hooks desta skill: nome atual e o de antes da 0.19.0 (reconhece os dois, sem duplicar)
+HOOK_NAMES = ("cs-guarda.sh", "cs-guard.sh")
 LEFTHOOK_FILES = ("lefthook.yml", "lefthook.yaml", ".lefthook.yml", ".lefthook.yaml")
 BLOCK_BEGIN_RE = re.compile(r"^\s*#\s*>>>.*SWARM HARNESS")
 BLOCK_END_RE = re.compile(r"^\s*#\s*<<<.*SWARM HARNESS")
@@ -58,7 +64,11 @@ def _swarm_is_foreign(root):
     sw = os.path.join(root, hcore.STATE_DIR)
     if not os.path.isfile(os.path.join(sw, "instance.json")):
         return False
-    return not any(os.path.lexists(os.path.join(sw, x)) for x in ("run.json5", "harness", "bin", "state/board.json5"))
+    for x in OWN_SIGNALS:  # o layout das zonas (motor/harness, projeto/execucao.json5…) também é desta skill (A5)
+        for rel in (x, hcore.zrel(None, x)):
+            if os.path.lexists(os.path.join(sw, *rel.split("/"))):
+                return False
+    return True
 
 
 def _walk_files(root, rel):
@@ -88,7 +98,8 @@ def _swarm_entries(root):
     if not os.path.isdir(sw):
         return []
     if _swarm_is_foreign(root):
-        return sorted(hcore.STATE_DIR + "/" + x for x in os.listdir(sw) if x != "backups")
+        own = ("backups", BACKUP_REL.split("/")[1])  # a zona das cópias (trabalho/) só existe aqui por causa do backup
+        return sorted(hcore.STATE_DIR + "/" + x for x in os.listdir(sw) if x not in own)
     return [hcore.STATE_DIR + "/" + x for x in V8_SWARM if os.path.lexists(os.path.join(sw, x))]
 
 
@@ -111,7 +122,7 @@ def _foreign_hook_cmds(root):
         for g in groups or []:
             for h in (g.get("hooks") or []) if isinstance(g, dict) else []:
                 cmd = (h.get("command") or "") if isinstance(h, dict) else ""
-                if "cs-guard.sh" not in cmd:
+                if not any(n in cmd for n in HOOK_NAMES):
                     out.append((ev, cmd))
     return out
 
@@ -141,7 +152,7 @@ def build_plan(root):
     hooks_dir = os.path.join(root, ".claude", "hooks")
     if os.path.isdir(hooks_dir):
         for x in sorted(os.listdir(hooks_dir)):
-            if x == "cs-guard.sh":
+            if x in HOOK_NAMES:
                 continue
             rel = ".claude/hooks/" + x
             backup += _walk_files(root, rel)
@@ -196,13 +207,13 @@ def render_plan(plan, cmd="init"):
     hooks_rm = [r for r in plan["remove"] if r.startswith(".claude/hooks/")]
     rest = [r for r in plan["remove"] if r not in hooks_rm]
     if hooks_rm:
-        rest.append(".claude/hooks/* (%d item(ns); só cs-guard.sh fica)" % len(hooks_rm))
+        rest.append(".claude/hooks/* (%d item(ns); só cs-guarda.sh fica)" % len(hooks_rm))
     lines.append("  2. remove o harness anterior: %s" % (", ".join(rest) or "(nada)"))
     if plan["hook_cmds"]:
         lines.append("  3. .claude/settings.json: remove %d hook(s) do harness anterior (permissions/env ficam); "
-                     "entram só os hooks cs-guard.sh" % len(plan["hook_cmds"]))
+                     "entram só os hooks cs-guarda.sh" % len(plan["hook_cmds"]))
     else:
-        lines.append("  3. .claude/settings.json: entram só os hooks cs-guard.sh")
+        lines.append("  3. .claude/settings.json: entram só os hooks cs-guarda.sh")
     if plan["lefthook"]:
         lines.append("  4. %s: remove o bloco gerado do harness anterior (gate de pre-commit); o resto fica"
                      % plan["lefthook"])
@@ -213,7 +224,7 @@ def render_plan(plan, cmd="init"):
         lines.append("  6. importa %d invariante(s) de %s como fatos citáveis em %s/facts/%s (origin + evidência no "
                      "backup): %s" % (len(plan["invariants"]), INVARIANTS_REL, hcore.STATE_DIR, IMPORT_FILE,
                                       ", ".join(i["id"] for i in plan["invariants"])))
-    lines.append("  7. instala o harness desta skill (%s/ + .claude/hooks/cs-guard.sh); produto intacto"
+    lines.append("  7. instala o harness desta skill (%s/ + .claude/hooks/cs-guarda.sh); produto intacto"
                  % hcore.STATE_DIR)
     if plan["legacy"]:
         lines.append("também há o diretório legado desta skill (%s/): depois da substituição rode `cs.py upgrade`"
@@ -477,7 +488,7 @@ def apply(root, plan=None, out=None):
         for ev, groups in hooks.items():
             kept = []
             for g in groups or []:
-                hs = [h for h in (g.get("hooks") or []) if "cs-guard.sh" in (h.get("command") or "")]
+                hs = [h for h in (g.get("hooks") or []) if any(n in (h.get("command") or "") for n in HOOK_NAMES)]
                 if hs:
                     g2 = dict(g)
                     g2["hooks"] = hs

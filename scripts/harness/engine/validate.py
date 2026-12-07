@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """validate — validador do estado do harness. Usa o CÓDIGO DO HARNESS (nunca um script do alvo).
 
-  python3 validate.py [--strict] [--allow-empty] [--root <alvo>]   (raiz = --root ou $CLAUDE_PROJECT_DIR)
+  python3 validate.py [--estrito] [--permitir-vazio] [--root <alvo>]   (raiz = --root ou $CLAUDE_PROJECT_DIR)
 
 Checa: machines.json5 e guardas implementadas; board.json5 (schema, enum de veredito, campos do brief);
 events.jsonl (cadeia de hashes, seq); replay board×events com legalidade de cada mudança de estado;
 ACCEPTED coerente (verify exit 0 + reviews exigidas); ledgers encadeados; assinatura do mandato autônomo.
---strict: estado vazio (sem nenhuma entidade) é FALHA, salvo --allow-empty explícito.
+--estrito: estado vazio (sem nenhuma entidade) é FALHA, salvo --permitir-vazio explícito.
 """
 import argparse
 import copy
@@ -45,7 +45,7 @@ def task_errors(t, i, verdicts):
 
 
 def legacy_acks(events):
-    """({seq: {(ref, de, para)}}, {(task, tentativa)}) reconhecidos por eventos harness.legacy_ack (cs-state legacy-ack)."""
+    """({seq: {(ref, de, para)}}, {(task, tentativa)}) reconhecidos por eventos harness.legacy_ack (cs-estado reconhecer-legado)."""
     by_seq, accepts = {}, set()
     for ev in events:
         if ev.get("type") != "harness.legacy_ack":
@@ -113,7 +113,7 @@ def run(root, strict=True, allow_empty=False):
                 E.append("sessão %s: veredito fora do enum" % s["id"])
     total = sum(len(board[l]) for l in hcore.BOARD_LISTS.values()) + len(board.get("tree") or {})
     if strict and total == 0 and not allow_empty:
-        E.append("estado vazio: board sem nenhuma entidade (use --allow-empty só logo após o install)")
+        E.append("estado vazio: board sem nenhuma entidade (use --permitir-vazio só logo após o install)")
     # replay (transições de histórico reconhecidas por harness.legacy_ack valem só para eventos ANTERIORES ao ack)
     legacy, legacy_accepts = legacy_acks(events)
     if legacy:
@@ -128,7 +128,7 @@ def run(root, strict=True, allow_empty=False):
             break
     for lst in hcore.BOARD_LISTS.values():
         if hcore.canonical(replay[lst]) != hcore.canonical(board[lst]):
-            E.append("board×events divergem em '%s' (edição manual ou escrita fora do cs-state)" % lst)
+            E.append("board×events divergem em '%s' (edição manual ou escrita fora do cs-estado)" % lst)
     if board.get("event_count") != len(events):
         E.append("event_count=%s ≠ %d linhas em events.jsonl" % (board.get("event_count"), len(events)))
     if board.get("last_event_hash") != lh:

@@ -1,6 +1,6 @@
-# team.json5 — schema (contrato entre derivação, redação, sonda, emissão e harness)
+# .swarm/projeto/time.json5 — schema (contrato entre derivação, redação, sonda, emissão e harness)
 
-Arquivo: `<alvo>/.swarm/team.json5` (JSON5; exemplo abaixo em JSON, que é JSON5 válido). Fonte única da verdade dos agentes. Emissores e harness
+Arquivo: `<alvo>/.swarm/projeto/time.json5` (JSON5; exemplo abaixo em JSON, que é JSON5 válido). Fonte única da verdade dos agentes. Emissores e harness
 **leem** este arquivo; ninguém edita os artefatos emitidos à mão.
 
 ```json
@@ -37,7 +37,7 @@ Arquivo: `<alvo>/.swarm/team.json5` (JSON5; exemplo abaixo em JSON, que é JSON5
       "camadas": {
         "s0_core": [{"text": "candidato ao core", "facts": ["id"]}],
         "s2_por_caminho": [{"paths": ["glob"], "text": "vale para quem toca o caminho", "facts": ["id"]}],
-        "s5_memoria": [{"kind": "term|rule|fact", "text": "chega por cs-mem search", "facts": ["id"]}]
+        "s5_memoria": [{"kind": "term|rule|fact", "text": "chega por cs-memoria buscar", "facts": ["id"]}]
       },
       "facts_used": ["id", "..."],
       "invariants": ["id de fato da camada rules com scope que toca o território"]
@@ -55,7 +55,7 @@ Arquivo: `<alvo>/.swarm/team.json5` (JSON5; exemplo abaixo em JSON, que é JSON5
 3. Territórios de escrita **disjuntos** entre agentes (checados por expansão real de arquivos do repo,
    não por comparação de strings); todo arquivo de produto (L0 sem `fixture/vendor/generated`) tem
    exatamente 1 dono.
-4. Todo `facts[]` referencia um fato existente em `.swarm/facts/index.json5`.
+4. Todo `facts[]` referencia um fato existente em `.swarm/projeto/fatos/index.json5`.
 5. Todo caminho em `anchors`, `playbooks.steps`, `rules`, `knows` existe no repo (Existence Ratio = 1,0);
    todo comando em `check`/`done_when` está em `operations.json5` como `verified` ou é marcado `unverified`.
 6. Nenhum texto do cartão contém resposta canônica do banco de sondas (anti-cola).
@@ -74,7 +74,7 @@ diretórios de teste de topo (`tests/**`, `e2e/**`…). Utilitário compartilhad
 vira um dev próprio (`dev-shared`); núcleo de domínio por fan-in continua bounded context de um dev; o
 `architect` só tem docs/ADRs.
 
-## Comandos que escrevem team.json5 (nunca edite à mão)
+## Comandos que escrevem .swarm/projeto/time.json5 (nunca edite à mão)
 - `cs.py team derive [--force]` — roster inicial.
 - `cs.py team roster move <glob> --to <agente>` · `roster rename <de> <para>` ·
   `roster add <nome> --kind K --territory G… [--reads G…]` · `roster remove <nome> [--to <herdeiro>]` ·
@@ -86,7 +86,7 @@ vira um dev próprio (`dev-shared`); núcleo de domínio por fan-in continua bou
   **recusa rascunho mais velho que o registrado** (redator atrasado/duplicado), salvo `--force`. Cartão que não cita
   nenhum fato não conta como redigido; `knows` que cita só `gap.*` é recusado (lacuna não é conhecimento).
 - `cs.py team card revise <agente> [--file f] --note "..."` — uma revisão por consolidação do painel (rt.4); no
-  refino (validate.4) cada exame reprovado em `probes/cycles.json5` libera mais uma (`refines[]`). Toda revisão roda
+  refino (validate.4) cada exame reprovado em `.swarm/regeneracao/sondas/cycles.json5` libera mais uma (`refines[]`). Toda revisão roda
   o `probes existence` no cartão (o novo, com `--file`; o atual, sem) e **recusa** caminho/símbolo/glob inexistente
   ou comando fora de `operations.json5` `verified` sem `[unverified]` — nada é gravado e a revisão continua livre.
   **Conserto de existência**: com a revisão travada (ex.: reexame aprovado), `revise --file` ainda é aceito quando o
@@ -102,14 +102,14 @@ vira um dev próprio (`dev-shared`); núcleo de domínio por fan-in continua bou
 - `cs.py team approve --by <nome> [--note ...] [--simulated]` — `--simulated` (eval/CI, sem humano) grava
   `approval: simulated` e o `team approved` mostra `[simulado]`.
 - `cs.py team core set --file f.json5` ({lines:[{text, facts}]}, ≤40, cada linha com fato e existência) ·
-  `cs.py team core from-panel` (linhas atuais + `panel/core-candidates.json5` + `camadas.s0_core`; sem painel
+  `cs.py team core from-panel` (linhas atuais + `.swarm/regeneracao/painel/core-candidates.json5` + `camadas.s0_core`; sem painel
   consolidado = caminho rápido só com s0_core). Cada candidata perde `arquivo:linha`, é deduplicada (texto igual,
   mesmos fatos ou Jaccard ≥0,6) e conferida pelo classificador único `scripts/cslib/refs.py`
   (path|symbol|command|glob|package|prose): referência inexistente RECUSA só aquela linha, com motivo. Duplicata =
   texto normalizado igual (sem acento/pontuação), Jaccard ≥0,6, fatos contidos (qualquer direção com a linha já
   aceita) ou fato em comum com ≥30% das palavras — a mesma regra em outra redação soma os fatos, não a linha. O total
   respeita o espaço do S0 (≤40 menos mapa de agentes e linhas operacionais). Ambos gravam
-  `panel/core-promotion.json5` {promoted[], refused[{text, why}]} — o check de rt.3/specialize.4 exige esse registro.
+  `.swarm/regeneracao/painel/core-promotion.json5` {promoted[], refused[{text, why}]} — o check de rt.3/specialize.4 exige esse registro.
 
 ## Exemplos (`examples/**`, `samples/**` fora de teste)
 Categoria `example`: fora da análise e da cobertura obrigatória (regra 3 vale só para produto), mas **pode ter dono**:
@@ -121,4 +121,4 @@ vírgula é recusada (o log é append-only e um glob "a/**,b/**" não casa nada 
 
 ## Lacunas (`gap.<id>`)
 `cs.py interview record --id Q --answer-unknown` grava o fato `gap.<id>` {question, answer: "unknown"} em
-`facts/gaps.json5`: citável em `refuses`/`footguns`, nunca conhecimento (cs-mem não indexa) nem sonda.
+`.swarm/projeto/fatos/gaps.json5`: citável em `refuses`/`footguns`, nunca conhecimento (cs-memoria não indexa) nem sonda.

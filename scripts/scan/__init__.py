@@ -1,4 +1,4 @@
-"""scan — camadas L0–L10 (ARCHITECTURE.md §5) → <alvo>/.swarm/facts/*.json."""
+"""scan — camadas L0–L10 (ARCHITECTURE.md §5) → <alvo>/.swarm/projeto/fatos/*.json."""
 
 LAYERS = (
     ("L0", "inventory"),

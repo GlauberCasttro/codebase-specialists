@@ -1,4 +1,4 @@
-"""Ledger append-only em <alvo>/.swarm/state/ledger.jsonl.
+"""Ledger append-only em <alvo>/.swarm/regeneracao/ledger.jsonl (zona pelo mapa: `cslib.zonas`).
 
 Todo bloqueio, kill-switch e execução de fase grava uma linha. Campos: ts (UTC ISO-8601), event,
 actor + campos livres (JSON-serializáveis). O ledger NÃO entra em comparação de determinismo.
@@ -12,7 +12,7 @@ from . import paths
 
 
 def ledger_path(target):
-    return os.path.join(paths.state_dir(target), "ledger.jsonl")
+    return paths.swarm_path(target, "ledger.jsonl")
 
 
 def now_iso():

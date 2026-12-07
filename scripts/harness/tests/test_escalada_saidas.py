@@ -71,15 +71,15 @@ class TestEscalada(Base):
         self.dispatched()
         out = self.ok("escalate", "--task", "T-1", "--reason", "conflito de spec: AC-1 contradiz o épico")
         self.assertEqual((deleg(self.root)["state"], task(self.root)["status"]), ("ESCALATED", "BLOCKED"))
-        for cmd in ("cs-state retry --task T-1 --decision", "cs-state reroute --task T-1", "cs-state drop --task T-1"):
+        for cmd in ("cs-estado repetir --tarefa T-1 --decisao", "cs-estado redirecionar --tarefa T-1", "cs-estado descartar --tarefa T-1"):
             self.assertIn(cmd, out, "escalate deve listar as três saídas")
         nxt = self.ok("next")
         why = self.ok("why", "T-1.d1")
         for txt in (nxt, why):
-            for cmd in ("retomar: cs-state retry --task T-1 --decision", "trocar de agente: cs-state reroute --task T-1",
-                        "descartar: cs-state drop --task T-1 --reason"):
+            for cmd in ("retomar: cs-estado repetir --tarefa T-1 --decisao", "trocar de agente: cs-estado redirecionar --tarefa T-1",
+                        "descartar: cs-estado descartar --tarefa T-1 --motivo"):
                 self.assertIn(cmd, txt, txt)
-        self.assertIn("retry", why)
+        self.assertIn("repetir", why)
         # sem decisão humana: recusado
         err = self.refused("retry", "--task", "T-1")
         self.assertIn("decisão", err)
@@ -136,10 +136,10 @@ class TestEscalada(Base):
         self.dispatched()
         out = self.ok("abstain", "--task", "T-1", "--kind", "spec_ambiguous", "--reason", "AC-1 contradiz a spec",
                       actor="dev-billing")
-        self.assertIn("cs-state drop --task T-1", out)
+        self.assertIn("cs-estado descartar --tarefa T-1", out)
         self.assertEqual(deleg(self.root)["state"], "ABSTAINED")
         why = self.ok("why", "T-1")
-        self.assertIn("descartar: cs-state drop --task T-1", why)
+        self.assertIn("descartar: cs-estado descartar --tarefa T-1", why)
         # drop sem --reason é recusado
         self.refused("drop", "--task", "T-1")
         self.assertEqual(deleg(self.root)["state"], "ABSTAINED")
@@ -222,8 +222,8 @@ class TestFalhaDeAmbiente(Base):
         self.assertIn("python:httpx", gr["missing_tools"])
         self.assertIn("AMBIENTE", task(self.root)["reject_reason"])
         for txt in (self.ok("next"), self.ok("why", "T-1")):
-            self.assertIn("cs-state reverify --task T-1", txt, txt)
-            self.assertIn("cs-state waive-verify --task T-1", txt, txt)
+            self.assertIn("cs-estado reverificar --tarefa T-1", txt, txt)
+            self.assertIn("cs-estado dispensar-verificacao --tarefa T-1", txt, txt)
 
     def test_reverify_apos_consertar_ambiente_segue_para_review(self):
         self.env_repo()
@@ -244,7 +244,7 @@ class TestFalhaDeAmbiente(Base):
         # o caso do founder: REJECTED por ambiente → escalate → task BLOCKED; a TASK (não só a delegação) volta a andar
         self.env_repo()
         out = self.ok("escalate", "--task", "T-1", "--reason", "verify falhou por ambiente (httpx)")
-        self.assertIn("cs-state reverify --task T-1", out)
+        self.assertIn("cs-estado reverificar --tarefa T-1", out)
         self.assertEqual(task(self.root)["status"], "BLOCKED")
         self.assertIn("AMBIENTE", self.ok("why", "T-1.d1"))
         self.refused("accept", "--task", "T-1")  # nunca accept direto de ESCALATED
@@ -288,7 +288,7 @@ class TestFalhaDeAmbiente(Base):
         self.assertEqual(code, 1, out + err)
         self.assertIn("AMBIENTE", out + err)
         self.refused("reverify", "--task", "T-1")  # falha de código: o caminho é retry
-        self.assertIn("cs-state retry --task T-1", self.ok("next"))
+        self.assertIn("cs-estado repetir --tarefa T-1", self.ok("next"))
 
 
 class TestTaskVoltaAAndar(Base):
@@ -388,8 +388,8 @@ class TestAutonomiaEscalada(Base):
         import autonomy
         self.escalated()
         nxt = self.ok("next")
-        self.assertIn("cs-state autonomy resume --decision", nxt)
-        self.assertIn("cs-state autonomy stop", nxt)
+        self.assertIn("cs-estado autonomia retomar --decisao", nxt)
+        self.assertIn("cs-estado autonomia parar", nxt)
         self.refused("autonomy", "resume")  # sem decisão
         self.ok("autonomy", "resume", "--decision", "pode seguir; o despacho é do lead")
         m = autonomy.load(self.root)

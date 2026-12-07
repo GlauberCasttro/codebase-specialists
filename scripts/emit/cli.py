@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""cs.py emit — gera os artefatos nativos por plataforma a partir de .swarm/team.json5.
+"""cs.py emit — gera os artefatos nativos por plataforma a partir de .swarm/projeto/time.json5.
 
     cs.py emit [--platforms claude-code,cursor,copilot,codex] [--dry-run] [--diff] [--force] [--include-emitted]
     cs.py emit validate [--platforms ...] [--json]        # gate G7
     cs.py emit budget [--platforms ...] [--json]          # orçamento por camada (specialize.4); não escreve
 
 Executável direto: python3 scripts/emit/cli.py [validate] --target <repo> ...
-Exit: 0 ok · 1 validação falhou · 2 entrada inválida/orçamento estourado · 3 conflito com conteúdo humano
-      ou escrita fora de .swarm/ sem --include-emitted (o plano lista o bloco `outside`).
+Exit: 0 ok · 1 validação falhou · 2 entrada inválida/orçamento estourado · 3 conflito com conteúdo humano,
+      escrita fora de .swarm/ sem --include-emitted (o plano lista o bloco `outside`) ou alvo no layout anterior à
+      0.19.0 (rode `cs.py upgrade`; nada é lido nem escrito — D-85).
 """
 import argparse
 import json
@@ -21,7 +22,8 @@ if _SCRIPTS not in sys.path:
 from emit import apply as A  # noqa: E402
 from emit import guide, knowledge, platforms as P, render, validate as V  # noqa: E402
 from emit.common import ALL_PLATFORMS, EmitError  # noqa: E402
-from cslib.paths import STATE_DIR  # noqa: E402
+from cslib import zonas  # noqa: E402
+from cslib.paths import swarm_path  # noqa: E402
 from emit.team import load_team, resolve_invariants  # noqa: E402
 
 
@@ -46,7 +48,7 @@ def _run_platforms(root):
     derivado antes de um `init --platforms` ficava com a lista velha e o validate conferia só ela)."""
     if not root:
         return None
-    p = os.path.join(root, STATE_DIR, "run.json5")
+    p = swarm_path(root, "run.json5")  # projeto/execucao.json5: plataformas em uso, escolhidas no init
     if not os.path.isfile(p):
         return None
     try:
@@ -103,8 +105,8 @@ def run_emit(args):
     kn = knowledge.load(root)
     resolve_invariants(team, kn.facts)
     arts = P.build(team, kn, root, plats)
-    governed = P.manifest_platforms(plats)
-    steps = A.plan(root, arts, governed, force=args.force)
+    governed = P.governed_platforms(plats)  # o que não está em uso (plataforma removida) é podado
+    steps = A.plan(root, arts, governed, force=args.force, platforms_in_use=plats)
     out = sys.stdout
     outside = A.outside(steps)
     stale = engine_without_attest(root)
@@ -145,13 +147,14 @@ def run_emit(args):
     return 0
 
 
-STALE_NOTE = ("o motor instalado (%s/harness) é anterior ao atestado do pre-commit (0.10.1): o emit reinstala o "
-              "harness (`cs.py harness install`) para o pre-commit aceitar o commit do que ele escreve" % STATE_DIR)
+STALE_NOTE = ("o motor instalado (%s) é anterior ao atestado do pre-commit (0.10.1): o emit reinstala o "
+              "harness (`cs.py harness install`) para o pre-commit aceitar o commit do que ele escreve"
+              % swarm_path("", "harness"))
 
 
 def engine_without_attest(root):
     """B-13: harness instalado sem attest.py ⇒ o pre-commit dele barra o resultado do emit (não lê o atestado)."""
-    h = os.path.join(root, STATE_DIR, "harness")
+    h = swarm_path(root, "harness")
     return os.path.isfile(os.path.join(h, "guard.py")) and not os.path.isfile(os.path.join(h, "attest.py"))
 
 
@@ -201,14 +204,14 @@ def _core_by_command(root, team):
              if isinstance(l, dict)]
     if not lines:
         return "core.lines vazio — grave o núcleo com `team core from-panel` ou `team core set --file`"
-    p = os.path.join(root, STATE_DIR, "panel", "core-promotion.json5")
+    p = swarm_path(root, "panel", "core-promotion.json5")
     if not os.path.isfile(p):
         return "core.lines sem registro de `team core set|from-panel` (team.json5 editado à mão?)"
     from emit import j5 as _j5
     try:
         rec = _j5.load(p)
     except ValueError:
-        return "panel/core-promotion.json5 ilegível"
+        return "regeneracao/painel/core-promotion.json5 ilegível"
     got = [" ".join(str(x.get("text", "")).split()) for x in rec.get("promoted") or []]
     if sorted(got) != sorted(lines):
         return "core.lines difere do último `team core set|from-panel` (editado à mão depois?)"
@@ -237,8 +240,23 @@ def run_budget(args):
     return 0 if rep["ok"] else 1
 
 
+def recusa_layout_antigo(args):
+    """D-85: alvo no layout anterior à 0.19.0 (entradas antigas na .swarm/ ou o diretório legado de cslib.paths, detector de
+    cslib.zonas pelo mapa `pastas`) → exit 3 ANTES de ler o roster, sem escrever nada; aponta o `cs.py upgrade`.
+    Vale para run (com ou sem --dry-run), validate e budget. → None quando o alvo está nas zonas ou sem .swarm/."""
+    root = _root(args)
+    achados = zonas.achados_layout_antigo(root)
+    if not achados:
+        return None
+    sys.stderr.write("emit: %s\n" % zonas.mensagem_layout_antigo("cs.py emit", achados, root))
+    return 3
+
+
 def handler(args):
     try:
+        rc = recusa_layout_antigo(args)
+        if rc is not None:
+            return rc
         if getattr(args, "emit_action", "run") == "budget":
             return run_budget(args)
         if getattr(args, "emit_action", "run") == "validate":

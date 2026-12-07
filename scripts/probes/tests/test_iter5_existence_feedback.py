@@ -1,5 +1,5 @@
 """Iteração 5 (P0): o check de existência roda em TODOS os modos e o resultado volta ao AUTOR: `probes existence`
-grava um pacote por cartão com falta em .swarm/probes/existence-fix/<agente>.json5 (com o comando de
+grava um pacote por cartão com falta em .swarm/regeneracao/sondas/existence-fix/<agente>.json5 (com o comando de
 conserto) e apaga o pacote quando o cartão fica limpo."""
 import json
 import os
@@ -33,8 +33,8 @@ class Feedback(unittest.TestCase):
     def test_feedback_pack_per_author(self):
         bad = card("dev-billing")
         bad["anchors"] = ["src/billing/nao_existe.py"]
-        self.put(".swarm/tmp/bad.json5", bad)
-        self.assertEqual(cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/tmp/bad.json5")[0], 0)
+        self.put(".swarm/trabalho/temporario/bad.json5", bad)
+        self.assertEqual(cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/trabalho/temporario/bad.json5")[0], 0)
         code, o, e = cs(self.root, "probes", "existence")
         self.assertEqual(code, 1, o + e)
         fb = sp_path(self.root, "probes", "existence-fix", "dev-billing.json5")
@@ -45,8 +45,8 @@ class Feedback(unittest.TestCase):
         rep = read_json(sp_path(self.root, "probes", "existence.json5"))
         self.assertIn("dev-billing", rep["feedback"])
         # conserto pelo caminho devolvido (sem painel — caminho --fast) → pacote some
-        self.put(".swarm/tmp/fix.json5", card("dev-billing"))
-        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/tmp/fix.json5",
+        self.put(".swarm/trabalho/temporario/fix.json5", card("dev-billing"))
+        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/trabalho/temporario/fix.json5",
                         "--note", "conserto de existência")
         self.assertEqual(code, 0, o + e)
         cs(self.root, "probes", "existence")

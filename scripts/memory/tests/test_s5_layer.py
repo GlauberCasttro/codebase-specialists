@@ -1,5 +1,5 @@
 """Regressão iteração 1: camadas.s5_memoria dos cartões se perdiam; agora o emissor grava
-.swarm/knowledge/s5-memoria.json5 e cs-mem search encontra (S5)."""
+.swarm/projeto/conhecimento/s5-memoria.json5 e cs-mem search encontra (S5)."""
 import os
 import sys
 import unittest
@@ -19,7 +19,7 @@ class TestS5Layer(unittest.TestCase):
         fixture.rm(self.root)
 
     def test_search_finds_s5_items(self):
-        k = os.path.join(self.root, ".swarm", "knowledge")
+        k = os.path.join(self.root, ".swarm", "projeto", "conhecimento")
         os.makedirs(k, exist_ok=True)
         with open(os.path.join(k, "s5-memoria.json5"), "w") as fh:
             fh.write(j5.dumps({"schema_version": 1, "items": [

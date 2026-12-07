@@ -39,13 +39,19 @@ def cmd_install(args):
     import hcore
     try:
         res = install.install(_target(args), platforms=[p for p in (args.platforms or "").split(",") if p],
-                              settings=not args.no_settings, makefile=not args.no_makefile, git_hook=args.git_hook,
+                              settings=not args.no_settings, makefile=args.makefile and not args.no_makefile, git_hook=args.git_hook,
                               path_env=args.path_env and not args.no_path_env, dry_run=args.dry_run,
                               allow_outside=args.allow_outside)
     except install.OutsideRefused as e:
         sys.stderr.write(install.render_outside(e.steps) + "\n")
         sys.stderr.write("nada foi instalado: %d escrita(s) FORA de .swarm/ exigem --include-emitted "
                          "(mostre a lista ao usuário antes; `--dry-run` só lista)\n" % len(e.steps))
+        return 3
+    except install.LayoutAntigoRefused as e:  # D-85: layout anterior à 0.19.0 → `cs.py upgrade` (nada foi escrito)
+        sys.stderr.write("%s\n" % e)
+        return 3
+    except install.GitignoreRefused as e:  # CA-11: o .gitignore do projeto esconderia a .swarm/ (nada foi escrito)
+        sys.stderr.write("harness install recusado (exit 3): %s\n" % e)
         return 3
     except hcore.StateError as e:
         sys.stderr.write("harness install: %s\n" % e)
@@ -101,19 +107,22 @@ def cmd_status(args):
 def register(subparsers):
     p = subparsers.add_parser("harness", help="instala/verifica o harness (estado, guards, hooks, memória)")
     sub = p.add_subparsers(dest="harness_cmd", metavar="<install|selftest|validate|status>")
-    i = sub.add_parser("install", help="instala motor, hooks, wrappers, Makefile e estado no alvo")
+    i = sub.add_parser("install", help="instala motor, comandos, hooks e estado no alvo (Makefile só com --makefile)")
     i.add_argument("--platforms", default="", help="adapters advisory: cursor,copilot,codex")
     i.add_argument("--no-settings", action="store_true")
-    i.add_argument("--no-makefile", action="store_true")
+    i.add_argument("--makefile", action="store_true",
+                   help="cria/mescla o Makefile da raiz com `include .swarm/motor/atalhos.mk` (opt-in; os atalhos "
+                        "ficam em .swarm/motor/atalhos.mk de qualquer jeito)")
+    i.add_argument("--no-makefile", action="store_true", help=argparse.SUPPRESS)  # compat: já é o padrão
     i.add_argument("--path-env", action="store_true",
-                   help="grava env.PATH com .swarm/bin no settings.json (desligado por padrão)")
+                   help="grava env.PATH com .swarm/motor/comandos no settings.json (desligado por padrão)")
     i.add_argument("--no-path-env", action="store_true", help=argparse.SUPPRESS)  # compat: já é o padrão
-    i.add_argument("--git-hook", action="store_true", help="liga .git/hooks/pre-commit → cs-precommit")
+    i.add_argument("--git-hook", action="store_true", help="liga .git/hooks/pre-commit → cs-pre-commit")
     i.add_argument("--dry-run", action="store_true",
                    help="só lista o que seria escrito, com o bloco `outside` (escritas fora de .swarm/)")
     i.add_argument("--allow-outside", action=DeprecatedAllowOutside, dest="allow_outside", help=argparse.SUPPRESS)  # alias depreciado
     i.add_argument("--include-emitted", action="store_true", dest="allow_outside",
-                   help="permite escrever fora de .swarm/ (.claude/, Makefile, specialists.mk, .git/hooks); "
+                   help="permite escrever fora de .swarm/ (.claude/, Makefile, .git/hooks); "
                         "mostre a lista do --dry-run ao usuário antes")
     i.set_defaults(func=cmd_install)
     s = sub.add_parser("selftest", help="gate G6: sondas negativas contra os guards instalados")

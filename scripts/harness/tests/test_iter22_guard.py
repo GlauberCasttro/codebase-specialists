@@ -55,7 +55,8 @@ class TestVarreduraArgparse(unittest.TestCase):
         p = subprocess.run([sys.executable, STATE, "--help"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
         m = re.search(r"\{([a-z0-9_,-]+)\}", p.stdout.decode())
         self.assertTrue(m, "state.py --help sem lista de subcomandos")
-        subs = set(m.group(1).split(","))
+        import nomes
+        subs = {nomes.subcomando_en("cs-state", x) or x for x in m.group(1).split(",")}  # a ajuda mostra pt; o guard fala canônico
         coberto = guard.STATE_SUB["main"] | guard.STATE_SUB["any"] | EXPLICIT
         self.assertEqual(sorted(subs - coberto), [], "subcomando do argparse sem regra no guard")
         self.assertIn("show", guard.STATE_SUB["main"])

@@ -1,0 +1,16 @@
+#!/bin/sh
+# cs-pre-commit — enforcement E2 (após o fato) para plataformas sem hooks: arquivos staged × território.
+# Pode rodar via symlink em .git/hooks/pre-commit: ancora na raiz do repo; o motor fica ao lado deste arquivo
+# (.swarm/motor/comandos/../harness), seja qual for o caminho do symlink.
+ROOT=${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}
+SELF=$0
+if [ -L "$SELF" ]; then
+  LINK=$(readlink "$SELF")
+  case "$LINK" in
+    /*) SELF=$LINK ;;
+    *) SELF="$(dirname "$SELF")/$LINK" ;;
+  esac
+fi
+HERE=$(cd "$(dirname "$SELF")" 2>/dev/null && pwd -P)
+python3 "$HERE/../harness/validate.py" --root "$ROOT" || exit 1
+exec python3 "$HERE/../harness/guard.py" check-diff --staged --root "$ROOT"

@@ -17,7 +17,7 @@ class ExistenceFalsePositives(unittest.TestCase):
     def setUp(self):
         self.root = synth.make_repo()
         self.team, _ = derive(self.root)
-        p = os.path.join(self.root, ".swarm", "facts", "operations.json5")
+        p = os.path.join(self.root, ".swarm", "projeto", "fatos", "operations.json5")
         ops = read_json(p)
         ops["facts"].append(synth.fact("ops.make.test", "operations", "make test declarado",
                                        [{"file": "Makefile", "line": 1}], [],
@@ -77,7 +77,7 @@ class ExistenceScanContract(unittest.TestCase):
     def setUp(self):
         self.root = synth.make_repo()
         self.team, _ = derive(self.root)
-        p = os.path.join(self.root, ".swarm", "facts", "operations.json5")
+        p = os.path.join(self.root, ".swarm", "projeto", "fatos", "operations.json5")
         ops = read_json(p)
         ops["facts"].append(synth.fact("ops.test.make-test", "operations", "make test", [{"file": "Makefile", "line": 1}],
                                        [], {"command": "make test", "status": "unavailable", "kind": "test",

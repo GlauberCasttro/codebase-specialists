@@ -35,7 +35,7 @@ LEGACY_SRC = os.environ.get("CS_UPGRADE_LEGACY_TARGET") or ""
 NEW = ".swarm"
 LEGACY = "." + "specialists"                       # nome legado (montado: ver docstring)
 LEGACY_RE = re.compile(r"(?<![A-Za-z0-9_])\." + "specialists" + r"(?![A-Za-z0-9_])")
-BACKUP_REL = os.path.join(NEW, "backups", "harness-anterior")
+BACKUP_REL = os.path.join(NEW, "trabalho", "copias", "harness-anterior")
 EXIT_REFUSED = 3                                    # "recusado sem escrever nada" (convenção de install/upgrade)
 UNICO_RE = re.compile(r"harness[ _-]?[uú]nico", re.I)
 TIMEOUT = 900
@@ -337,8 +337,8 @@ class TestConstanteUnica(unittest.TestCase):
         self.assertEqual(getattr(paths, "LEGACY_STATE_DIR", None), LEGACY,
                          "cslib.paths.LEGACY_STATE_DIR guarda o nome legado (só migração/detecção)")
         t = os.path.realpath(tempfile.gettempdir())
-        self.assertEqual(paths.state_dir(t), os.path.join(t, ".swarm", "state"))
-        self.assertEqual(paths.facts_dir(t), os.path.join(t, ".swarm", "facts"))
+        self.assertEqual(paths.state_dir(t), os.path.join(t, ".swarm", "trabalho", "estado"))
+        self.assertEqual(paths.facts_dir(t), os.path.join(t, ".swarm", "projeto", "fatos"))
         self.assertTrue(paths.is_self(".swarm/state/board.json5"))
         self.assertTrue(paths.is_reserved(".swarm/harness/guard.py"))
         self.assertTrue(paths.is_reserved(LEGACY + "/state/board.json5"),
@@ -353,7 +353,7 @@ class TestConstanteUnica(unittest.TestCase):
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env_clean(), timeout=60)
         out = p.stdout.decode().split()
         self.assertEqual(p.returncode, 0, p.stderr.decode())
-        self.assertEqual(out, [".swarm", "/r/.swarm/state"], "hcore.STATE_DIR (espelho no motor) = '.swarm'")
+        self.assertEqual(out, [".swarm", "/r/.swarm/trabalho/estado"], "hcore.STATE_DIR (espelho no motor) = '.swarm'")
 
     def test_nome_legado_so_na_allowlist_codigo_e_templates(self):
         hits = scan_skill(["scripts", "assets/templates", "references"])
@@ -385,7 +385,7 @@ class TestConstanteUnica(unittest.TestCase):
             for f in files:
                 with open(os.path.join(d, f), "rb") as fh:
                     txt += fh.read().decode("utf-8", "replace")
-        self.assertIn(".swarm/harness/guard.py", txt.replace("../../", ""))
+        self.assertIn(".swarm/motor/harness/guard.py", txt.replace("../../", ""))
         with open(os.path.join(SCRIPTS, "harness", "install.py")) as fh:
             self.assertIn(".swarm/", fh.read(), "install.py deve citar o destino .swarm/")
 
@@ -410,15 +410,17 @@ class TestSwarmDir1InitNovo(unittest.TestCase):
     def test_cria_swarm_com_wrappers_estado_e_run(self):
         self._ok()
         sw = os.path.join(self.root, NEW)
-        for b in ("cs-state", "cs-mem", "cs-session", "cs-route", "cs-precommit"):
-            p = os.path.join(sw, "bin", b)
-            self.assertTrue(os.path.isfile(p) and os.access(p, os.X_OK), "wrapper ausente: .swarm/bin/" + b)
-        self.assertTrue(os.path.isfile(os.path.join(sw, "run.json5")), ".swarm/run.json5 (cs.py init)")
-        for z in ("backlog", "state", "archive"):  # estado nasce em ÁRVORE (campanha-iter13), sem board plano
-            self.assertTrue(os.path.isdir(os.path.join(sw, z)), "zona da árvore ausente: .swarm/" + z)
-        self.assertTrue(os.path.isfile(os.path.join(sw, "events.jsonl")), ".swarm/events.jsonl (cadeia do estado)")
-        self.assertFalse(os.path.lexists(os.path.join(sw, "state", "board.json5")), "board plano legado criado")
-        self.assertTrue(os.path.isfile(os.path.join(sw, "harness", "guard.py")))
+        for b in ("cs-estado", "cs-memoria", "cs-sessao", "cs-rota", "cs-pre-commit"):
+            p = os.path.join(sw, "motor", "comandos", b)
+            self.assertTrue(os.path.isfile(p) and os.access(p, os.X_OK), "wrapper ausente: .swarm/motor/comandos/" + b)
+        self.assertTrue(os.path.isfile(os.path.join(sw, "projeto", "execucao.json5")),
+                        ".swarm/projeto/execucao.json5 (cs.py init)")
+        for z in ("backlog", "estado", "arquivo"):  # estado nasce em ÁRVORE (campanha-iter13), sem board plano
+            self.assertTrue(os.path.isdir(os.path.join(sw, "trabalho", z)), "zona da árvore ausente: .swarm/trabalho/" + z)
+        self.assertTrue(os.path.isfile(os.path.join(sw, "trabalho", "eventos.jsonl")),
+                        ".swarm/trabalho/eventos.jsonl (cadeia do estado)")
+        self.assertFalse(os.path.lexists(os.path.join(sw, "trabalho", "estado", "board.json5")), "board plano legado criado")
+        self.assertTrue(os.path.isfile(os.path.join(sw, "motor", "harness", "guard.py")))
 
     def test_nenhum_nome_legado_no_alvo(self):
         self._ok()
@@ -429,18 +431,19 @@ class TestSwarmDir1InitNovo(unittest.TestCase):
         self._ok()
         cmds = hook_commands(os.path.join(self.root, ".claude", "settings.json"))
         self.assertTrue(cmds)
-        self.assertTrue(all("cs-guard.sh" in c for _, _, c in cmds), cmds)
-        with open(os.path.join(self.root, ".claude", "hooks", "cs-guard.sh")) as fh:
-            self.assertIn(".swarm/harness/guard.py", fh.read())
+        self.assertTrue(all("cs-guarda.sh" in c for _, _, c in cmds), cmds)
+        with open(os.path.join(self.root, ".claude", "hooks", "cs-guarda.sh")) as fh:
+            self.assertIn(".swarm/motor/harness/guard.py", fh.read())
         link = os.readlink(os.path.join(self.root, ".git", "hooks", "pre-commit"))
-        self.assertIn(".swarm/bin/cs-precommit", link)
-        with open(os.path.join(self.root, "specialists.mk")) as fh:
-            self.assertIn("CS_BIN = .swarm/bin", fh.read())
+        self.assertIn(".swarm/motor/comandos/cs-pre-commit", link)
+        with open(os.path.join(self.root, ".swarm", "motor", "atalhos.mk")) as fh:
+            self.assertIn("CS_BIN = .swarm/motor/comandos", fh.read())
 
     def test_wrapper_funciona_e_guard_protege_swarm_state(self):
         self._ok()
-        self.assertTrue(os.path.isfile(os.path.join(self.root, NEW, "bin", "cs-state")), ".swarm/bin/cs-state ausente")
-        p = subprocess.run([os.path.join(self.root, NEW, "bin", "cs-state"), "next"], cwd=self.root,
+        self.assertTrue(os.path.isfile(os.path.join(self.root, NEW, "motor", "comandos", "cs-estado")),
+                        ".swarm/motor/comandos/cs-estado ausente")
+        p = subprocess.run([os.path.join(self.root, NEW, "motor", "comandos", "cs-estado"), "proximo"], cwd=self.root,
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env_clean(), timeout=120)
         self.assertEqual(p.returncode, 0, p.stderr.decode())
         e = env_clean()
@@ -448,7 +451,7 @@ class TestSwarmDir1InitNovo(unittest.TestCase):
         payload = {"hook_event_name": "PreToolUse", "tool_name": "Write", "tool_use_id": "o",
                    "tool_input": {"file_path": os.path.join(self.root, NEW, "state", "board.json5"), "content": "{}"},
                    "session_id": "o", "cwd": self.root}
-        p = subprocess.run(["/bin/sh", os.path.join(self.root, ".claude", "hooks", "cs-guard.sh"), "pre-write"],
+        p = subprocess.run(["/bin/sh", os.path.join(self.root, ".claude", "hooks", "cs-guarda.sh"), "pre-write"],
                            input=json.dumps(payload).encode(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=e,
                            timeout=120)
         self.assertEqual(p.returncode, 2, "escrita direta em .swarm/state/ tem de ser bloqueada: "
@@ -468,7 +471,7 @@ class TestSwarmDir1InitNovo(unittest.TestCase):
         for rc, out, err in fresh_install(self.root):
             self.assertEqual(rc, 0, "reinit/reinstall idempotente recusado: " + out + err)
             self.assertNotIn("--replace-harness", out + err)
-        self.assertTrue(os.path.isfile(os.path.join(self.root, NEW, "run.json5")))
+        self.assertTrue(os.path.isfile(os.path.join(self.root, NEW, "projeto", "execucao.json5")))
         self.assertFalse(os.path.lexists(os.path.join(self.root, LEGACY)))
 
 
@@ -539,7 +542,7 @@ class TestSwarmDir2OutroHarnessNaoEscreve(unittest.TestCase):
             json.dump({"permissions": {"allow": ["Bash(make test)"]}, "env": {"X": "1"}}, fh)
         rc, out, err = cs(root, "init", "--platforms", "claude-code")
         self.assertEqual(rc, 0, out + err)
-        self.assertTrue(os.path.isfile(os.path.join(root, NEW, "run.json5")))
+        self.assertTrue(os.path.isfile(os.path.join(root, NEW, "projeto", "execucao.json5")))
 
     @unittest.skipUnless(bool(V8_REPO_SRC) and os.path.isdir(os.path.join(V8_REPO_SRC, ".git")),
                      "repo v8 real ausente (defina $CS_V8_REPO_SRC): " + (V8_REPO_SRC or "não definido"))
@@ -613,12 +616,12 @@ class TestSwarmDir3UpgradeLegado(unittest.TestCase):
                 return False
             # dentro de .swarm/ só o MECANISMO operante é cobrado; histórico/dados (ledgers append-only com cadeia
             # de hash, índices, handoffs, backups) podem citar o caminho antigo — ver ESPEC.md §SWARM-DIR-3
-            return not r.startswith((sw + "bin/", sw + "harness/"))
+            return not r.startswith((sw + "motor/", sw + "bin/", sw + "harness/"))
         hits = files_with_legacy(self.root, skip=skip)
         self.assertEqual(hits, [], "%d arquivo(s) ainda citam o nome legado: %s" % (len(hits), hits[:20]))
         link = os.path.join(self.root, ".git", "hooks", "pre-commit")
         if os.path.islink(link):
-            self.assertIn(".swarm/bin/cs-precommit", os.readlink(link))
+            self.assertIn(".swarm/motor/comandos/cs-pre-commit", os.readlink(link))
             self.assertTrue(os.path.exists(link), "symlink do pre-commit quebrado")
 
     def test_preserva_board_eventos_memoria_aprovacoes(self):
@@ -631,7 +634,7 @@ class TestSwarmDir3UpgradeLegado(unittest.TestCase):
         self.assertIn("state/board.json5", self.before)
         sp = engine_state_paths(self.root)
         moved = {"state/events.jsonl": sp["events"], "state/harness-ledger.jsonl": sp["ledger"]}
-        backups = os.path.join(self.root, NEW, "backups")
+        backups = os.path.join(self.root, NEW, "trabalho", "copias")
         backup_blobs = set()
         for d, _, files in os.walk(backups):
             for f in files:
@@ -643,7 +646,7 @@ class TestSwarmDir3UpgradeLegado(unittest.TestCase):
         for rel, old in self.before.items():
             with self.subTest(arquivo=rel):
                 if rel in ("state/board.json5", "state/events.jsonl", "state/harness-ledger.jsonl"):
-                    self.assertIn(old, backup_blobs, "layout plano original sem cópia fiel em .swarm/backups/: " + rel)
+                    self.assertIn(old, backup_blobs, "layout plano original sem cópia fiel em .swarm/trabalho/copias/: " + rel)
                 if rel == "state/board.json5":
                     continue                      # projeção plana: a fonte agora é a árvore (+ cópia no backup)
                 p = moved.get(rel) or os.path.join(self.root, NEW, rel)
@@ -716,7 +719,7 @@ class TestSwarmDir4ReplaceHarness(unittest.TestCase):
                                                  os.path.join(cls.root, ".claude", "settings.json"))))))
         cls.res = [cs(cls.root, "init", "--platforms", "claude-code", "--replace-harness", "--allow-outside")]
         if cls.res[0][0] == 0:
-            cls.res.append(cs(cls.root, "harness", "install", "--allow-outside"))
+            cls.res.append(cs(cls.root, "harness", "install", "--allow-outside", "--makefile"))
         cls.after = tree_hash(cls.root)
 
     @classmethod
@@ -753,13 +756,13 @@ class TestSwarmDir4ReplaceHarness(unittest.TestCase):
             self.assertFalse(os.path.lexists(os.path.join(self.root, rel)), "resíduo do v8: " + rel)
         for h in self.v8_hooks:
             self.assertFalse(os.path.lexists(os.path.join(self.root, ".claude", "hooks", h)), "hook v8: " + h)
-        self.assertEqual(sorted(os.listdir(os.path.join(self.root, ".claude", "hooks"))), ["cs-guard.sh"])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.root, ".claude", "hooks"))), ["cs-guarda.sh"])
 
     def test_um_unico_conjunto_de_hooks_em_settings(self):
         self._ok()
         cmds = hook_commands(os.path.join(self.root, ".claude", "settings.json"))
         self.assertTrue(cmds)
-        estranhos = [c for _, _, c in cmds if "cs-guard.sh" not in c]
+        estranhos = [c for _, _, c in cmds if "cs-guarda.sh" not in c]
         self.assertEqual(estranhos, [], "hooks de outro harness continuam ativos")
         evs = set(ev for ev, _, _ in cmds)
         self.assertTrue({"PreToolUse", "PostToolUse", "SessionStart"} <= evs, evs)
@@ -774,7 +777,7 @@ class TestSwarmDir4ReplaceHarness(unittest.TestCase):
         with open(os.path.join(self.root, "Makefile")) as fh:
             mk = fh.read()
         self.assertNotIn("scripts/harness/", mk, "Makefile ainda chama o harness v8 removido")
-        self.assertIn("include specialists.mk", mk)
+        self.assertIn("include .swarm/motor/atalhos.mk", mk)
 
     def test_invariantes_do_v8_importados_como_fatos_citaveis(self):
         self._ok()

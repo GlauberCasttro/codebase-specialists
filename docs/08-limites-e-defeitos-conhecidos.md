@@ -9,12 +9,12 @@ Este documento diz o que a skill **não** garante, o que está quebrado hoje e q
 ### Enforcement
 
 - **Só o Claude Code bloqueia antes.** Cursor, Copilot e Codex recebem instrução + estado por CLI (E1) e
-  detecção depois do fato (E2: `cs-state verify`, `cs-precommit`/CI). Nada impede a escrita fora do território
+  detecção depois do fato (E2: `cs-estado verificar`, `cs-pre-commit`/CI). Nada impede a escrita fora do território
   até o commit/verify. O relatório mostra isso por plataforma (`enforcement: hook|instructions`).
 - **Mesmo no Claude Code, programa arbitrário escreve.** `python foo.py`, `npm …` podem escrever onde quiserem: o
   parser do guard de Bash não vê o que um programa faz (E2, não E3). O `verify` pega depois.
 - **Comandos legítimos com `$(…)`, crase ou heredoc são bloqueados por desenho** — use script em arquivo.
-- **Cadeia de hashes sem segredo**: detecta edição ingênua de `events.jsonl`/ledgers; quem reescreve a cadeia
+- **Cadeia de hashes sem segredo**: detecta edição ingênua de `.swarm/trabalho/eventos.jsonl`/ledgers; quem reescreve a cadeia
   inteira por script (fora dos guards) não é detectado — mitigado por guard de Bash + verify, não eliminado.
 - **Um agente com 2 delegações em voo é bloqueado** (o ator é identificado por `agent_type`; 1 em voo por
   agente).
@@ -29,7 +29,7 @@ Este documento diz o que a skill **não** garante, o que está quebrado hoje e q
   execução no seu repositório. **G11 é parcial**: o eval end-to-end de autonomia não roda no `verify`.
 - **G3 é léxico** e foi calibrado com cartões genéricos de referência, não com um repositório de controle.
 - **Modo `--fast` não certifica o time**: o relatório diz "time NÃO certificado como especialista".
-- **Exame isolado não é estanque**: com `--out` dentro de `.swarm/tmp/`, o banco de sondas fica alcançável
+- **Exame isolado não é estanque**: com `--out` dentro de `.swarm/trabalho/temporario/`, o banco de sondas fica alcançável
   por `../../..`; a instrução do exame proíbe sair da cópia, mas não há bloqueio mecânico. Para certificação
   estrita, use `--out` fora do alvo (`references/probes.md` §11).
 - **Modo fechado não é placar**: é sinal (cartão = mapa).
@@ -80,9 +80,9 @@ Além do P1 acima (caminho de respostas), ao escrever esta documentação:
 - `references/team-schema.md` diz que o conserto de existência por `team card revise --file` "é aceito a
   qualquer momento"; o código só aceita com painel consolidado (ver P0).
 - `references/platforms.md` §4.1 diz que `--no-settings` desliga `.claude/settings.json` **e**
-  `.claude/hooks/cs-guard.sh`; o código (`scripts/harness/install.py → write_bins`) escreve o wrapper mesmo com
+  `.claude/hooks/cs-guarda.sh`; o código (`scripts/harness/install.py → write_bins`) escreve o wrapper mesmo com
   `--no-settings`.
-- O `--help` tem lacunas (`interview sync`, `panel pack`, `harness validate|status`, subcomandos de `cs-route`
+- O `--help` tem lacunas (`interview sync`, `panel pack`, `harness validate|status`, subcomandos de `cs-rota`
   sem descrição; `harness install --platforms` sugere só `cursor,copilot,codex`) — lista em
   [06-referencia-cli.md](06-referencia-cli.md).
 - `references/ARCHITECTURE.md` §5 intitula "Camadas do scan (L0–L8)" e a tabela de §9 lista só G1–G7; L9/L10 e

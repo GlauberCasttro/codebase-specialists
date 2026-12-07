@@ -1,4 +1,4 @@
-"""Todo comando `cs.py …` / `{CS} …` / `.swarm/bin/cs-…` citado na documentação existe na CLI real.
+"""Todo comando `cs.py …` / `{CS} …` / `.swarm/motor/comandos/cs-…` citado na documentação existe na CLI real.
 
 Fontes lidas: SKILL.md, MODO-DE-USO.md, references/*.json5, references/{ARCHITECTURE,harness,platforms,probes}.md, assets/templates/*.
 Contra quem confere: o argparse REAL — `cs.build_parser()` (o mesmo de `python3 scripts/cs.py <sub> --help`)
@@ -71,7 +71,7 @@ CONTRATO_CITADO = {
     "roster_simulado": r"team approve --by \S+ --simulated",
     "harness_dry": r"harness install [^\n`]*--dry-run",
     "harness_fora": r"harness install [^\n`]*--include-emitted",
-    "exame_no_tmp": r"probes exam-pack \S+ --out <alvo>/\.swarm/tmp/exam/",
+    "exame_no_tmp": r"probes exam-pack \S+ --out <alvo>/\.swarm/trabalho/temporario/exam/",
     "nao_especialista": r"probes check (<agente>|\{agente\}) --allow-non-specialist --reason",
 }
 
@@ -85,6 +85,76 @@ BINS = {
 # o main() destes usa parse_known_args (a interceptação de parse_args não pega): lê-se o build_parser() real
 BUILD_PARSER_BINS = {"cs-auto"}
 NO_ARGPARSE_BINS = {"cs-precommit"}  # script sh sem argumentos
+# iter31 (D-65): o documento cita os nomes em português; o parser real pode ainda estar em inglês (ou já em português).
+# O checador resolve cada palavra pelas duas formas (tabela única nomes.json5 + segundo nível da D-74), sem aceitar nada
+# que não exista em NENHUMA das duas.
+NOMES_NOVOS = {"cs-estado": "cs-state", "cs-memoria": "cs-mem", "cs-sessao": "cs-session", "cs-rota": "cs-route",
+               "cs-autonomo": "cs-auto", "cs-pre-commit": "cs-precommit"}
+SEGUNDO_NIVEL = {"start": "iniciar", "done": "concluir", "drop": "descartar", "ready": "pronto", "review": "revisar",
+                 "reject": "rejeitar", "requeue": "reenfileirar", "plan": "planejar", "close": "fechar",
+                 "activate": "ativar", "confirm": "confirmar", "answer": "responder", "execute": "executar",
+                 "replan": "replanejar", "verify": "verificar", "report": "relatorio", "stop": "parar",
+                 "resume": "retomar", "cancel": "cancelar", "spend": "gasto", "epic": "epico", "story": "historia",
+                 "task": "tarefa", "add": "adicionar", "new": "criar"}
+FLAGS_EXTRA = {"--budget": "--orcamento", "--stories": "--historias", "--assume": "--premissa",
+               "--readonly": "--somente-leitura", "--why": "--porque"}
+
+
+def _tabela_nomes():
+    eng = os.path.join(SCRIPTS, "harness", "engine")
+    if eng not in sys.path:
+        sys.path.insert(0, eng)
+    import nomes
+    return nomes.tabela()
+
+
+def _formas(word, pares):
+    """as duas formas (en, pt) de uma palavra, dado um dicionário en→pt."""
+    out = {word}
+    for en, pt in pares.items():
+        if word == en:
+            out.add(pt)
+        elif word == pt:
+            out.add(en)
+    return out
+
+
+def _pares_sub(prog):
+    t = _tabela_nomes()
+    pares = dict(SEGUNDO_NIVEL)
+    pares.update((t.get("subcomandos") or {}).get(prog) or {})
+    for d in ((t.get("aninhados") or {}).get(prog) or {}).values():
+        pares.update(d)
+    for d in ((t.get("valores") or {}).get(prog) or {}).values():
+        pares.update(d)
+    return pares
+
+
+def _pares_flag():
+    pares = dict(_tabela_nomes().get("flags") or {})
+    pares.update(FLAGS_EXTRA)
+    return pares
+
+
+def resolver_sub(prog, word, choices):
+    """a palavra (pt ou en) que o parser conhece, ou a própria palavra se nenhuma forma existe."""
+    formas = _formas(word, _pares_sub(prog) if prog in BINS else {})
+    for f in [word] + sorted(formas - {word}):
+        if f in choices:
+            try:
+                if hasattr(choices, "keys"):
+                    choices[f]   # alguns `choices` dizem "tem" mas só indexam o nome real
+            except KeyError:
+                continue
+            return f
+    return word
+
+
+def resolver_flag(prog, flag, opts):
+    for f in sorted(_formas(flag, _pares_flag() if prog in BINS else {})):
+        if f in opts:
+            return f
+    return flag
 
 
 class _Captured(Exception):
@@ -167,14 +237,14 @@ def doc_texts(path):
     return [("%s:%d" % (rel, n), line, None) for n, line in enumerate(raw.splitlines(), 1)]
 
 
-CMD_RE = re.compile(r"(?:(?<![\w/.-])(?:\S*/)?cs\.py|\{CS\}|(?<![\w-])(?:\.swarm/bin/)?(cs-(?:state|mem|session|route|auto|precommit)))(?![\w-])")
+CMD_RE = re.compile(r"(?:(?<![\w/.-])(?:\S*/)?cs\.py|\{CS\}|(?<![\w-])(?:\.swarm/motor/comandos/)?(cs-(?:state|mem|session|route|auto|precommit|estado|memoria|sessao|rota|autonomo|pre-commit)))(?![\w-])")
 CUT_RE = re.compile(r"`|\n| \| |\|| · | — | -> | → | && | ; |;$|\(|\)| # | ou | or |, | e depois|\. |\.$|: ")
 PLACEHOLDER_RE = re.compile(r"^(<[^>]*>|\{[^}]*\}|\.\.\.|…|\$\w+|\$\$\w+|[A-Z_]+)$")
 
 
 def occurrences(label, text, is_code):
     for m in CMD_RE.finditer(text):
-        prog = m.group(1) or "cs.py"
+        prog = NOMES_NOVOS.get(m.group(1), m.group(1)) if m.group(1) else "cs.py"
         rest = text[m.end():]
         if prog == "cs.py" and m.group(0) == "{CS}":
             rest = rest  # {CS} já inclui --target
@@ -211,7 +281,8 @@ def positionals_with_choices(p):
 def check_occurrence(parsers, prog, toks, in_code):
     """→ (status, msg, path) com status ok|erro|prosa|pendente|sem-parser."""
     if prog in NO_ARGPARSE_BINS:
-        ok = os.path.isfile(os.path.join(SCRIPTS, "harness", "templates", "bin", prog))
+        novo = {v: k for k, v in NOMES_NOVOS.items()}.get(prog, prog)
+        ok = any(os.path.isfile(os.path.join(SCRIPTS, "harness", "templates", "bin", n)) for n in (prog, novo))
         return ("ok" if ok else "erro"), ("bin %s ausente em harness/templates/bin" % prog), ()
     parser = parsers[prog]
     path = []
@@ -234,6 +305,7 @@ def check_occurrence(parsers, prog, toks, in_code):
             if not re.match(r"^--?[A-Za-z][\w-]*$", flag):
                 i += 1
                 continue
+            flag = resolver_flag(prog, flag, option_strings(p) | extra_ok)
             if flag not in option_strings(p) and flag not in extra_ok:
                 if (prog, tuple(path), flag) in PENDENTES_FLAGS:
                     return "pendente", PENDENTES_FLAGS[(prog, tuple(path), flag)], tuple(path) + (flag,)
@@ -251,6 +323,7 @@ def check_occurrence(parsers, prog, toks, in_code):
         word = t.rstrip(".,:")
         sp = subparsers_of(p)
         if sp is not None:
+            word = resolver_sub(prog, word, sp.choices)
             if word in sp.choices:
                 path.append(word)
                 p = sp.choices[word]
@@ -277,6 +350,7 @@ def check_occurrence(parsers, prog, toks, in_code):
             a = pos[pos_idx]
             if a.nargs == argparse.REMAINDER:
                 return "ok", "", tuple(path)
+            word = resolver_sub(prog, word, a.choices) if a.choices else word
             if a.choices and word not in a.choices:
                 if not in_code and not (i + 1 < len(toks) and toks[i + 1].startswith("--")):
                     return "ok", "", tuple(path)  # prosa depois de um comando completo

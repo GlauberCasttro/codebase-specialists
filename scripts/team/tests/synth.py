@@ -9,6 +9,8 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file
 if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 
+from cslib import paths  # noqa: E402
+
 SHA = "abc1234def5678901234567890abcdef12345678"
 
 FILES = {
@@ -136,7 +138,7 @@ def make_repo(extra_files=None, drop_layers=(), extra_edges=None, cochange=None,
         os.makedirs(os.path.dirname(full), exist_ok=True)
         with open(full, "w") as fh:
             fh.write(c)
-    fd = os.path.join(root, ".swarm", "facts")
+    fd = os.path.join(root, ".swarm", "projeto", "fatos")
     os.makedirs(fd)
     ids = []
     for name, data in layers().items():
@@ -149,7 +151,9 @@ def make_repo(extra_files=None, drop_layers=(), extra_edges=None, cochange=None,
         if name == "history" and cochange:
             data["cochange"] = list(cochange)
         ids += [f["id"] for f in data["facts"]]
-        _dump(os.path.join(fd, name + json_ext), data)
+        out = paths.fact_file(root, name)[:-len(".json5")] + json_ext
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        _dump(out, data)
     _dump(os.path.join(fd, "index" + json_ext), {"facts": sorted(ids)})
     return root
 

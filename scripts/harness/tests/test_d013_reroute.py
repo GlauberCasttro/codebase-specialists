@@ -28,7 +28,7 @@ SR = "dev-billing-sr"  # segundo agente com o MESMO território de billing
 class Reroute(Base):
     def repo(self, **kw):
         root = super(Reroute, self).repo(**kw)
-        p = os.path.join(root, hcore.STATE_DIR, "team.json5")
+        p = hcore.zpath(root, "team.json5")
         with open(p) as f:
             team = j5.loads(f.read())
         team["agents"].append({"name": SR, "kind": "dev", "territory": ["src/billing/**"]})

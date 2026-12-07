@@ -40,8 +40,8 @@ class DraftIdentity(Base):
 
     def test_older_draft_refused(self):
         # iteração 2: redator repetido (atrasado) sobrescreveu o rascunho DEPOIS do card set
-        new = self.draft(".swarm/tmp/cards/b2.json5", "2026-10-02T10:05:00Z", "versão nova")
-        old = self.draft(".swarm/tmp/cards/b1.json5", "2026-10-02T10:00:00Z", "versão velha")
+        new = self.draft(".swarm/trabalho/temporario/cards/b2.json5", "2026-10-02T10:05:00Z", "versão nova")
+        old = self.draft(".swarm/trabalho/temporario/cards/b1.json5", "2026-10-02T10:00:00Z", "versão velha")
         self.assertEqual(cs(self.root, "team", "card", "set", "dev-billing", "--file", new)[0], 0)
         code, o, e = cs(self.root, "team", "card", "set", "dev-billing", "--file", old)
         self.assertEqual(code, 2, o + e)
@@ -58,8 +58,8 @@ class DraftIdentity(Base):
         c = card("dev-billing")
         c["knows"] = []
         c["refuses"] = [{"text": "nada", "why": "porque sim"}]
-        self.put(".swarm/tmp/c.json5", c)
-        self.assertEqual(cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/tmp/c.json5")[0], 0)
+        self.put(".swarm/trabalho/temporario/c.json5", c)
+        self.assertEqual(cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/trabalho/temporario/c.json5")[0], 0)
         from team.cards import card_status
         row = [r for r in card_status(self.root) if r["agent"] == "dev-billing"][0]
         self.assertTrue(any("não cita nenhum fato" in p for p in row["problems_drafted"]))
@@ -72,19 +72,19 @@ class DraftIdentity(Base):
         c["knows"] = [{"text": "não se sabe a política de estorno", "facts": ["gap.q-01"]}]
         c["refuses"].append({"text": "decidir política de estorno sozinho", "why": "lacuna declarada pelo dono",
                              "facts": ["gap.q-01"]})
-        self.put(".swarm/tmp/g.json5", c)
-        code, _, e = cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/tmp/g.json5")
+        self.put(".swarm/trabalho/temporario/g.json5", c)
+        code, _, e = cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/trabalho/temporario/g.json5")
         self.assertEqual(code, 2)
         self.assertIn("lacuna não é conhecimento", e)
         c["knows"] = []
-        self.put(".swarm/tmp/g.json5", c)
-        self.assertEqual(cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/tmp/g.json5")[0], 0)
+        self.put(".swarm/trabalho/temporario/g.json5", c)
+        self.assertEqual(cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/trabalho/temporario/g.json5")[0], 0)
 
 
 class RefineRevision(Base):
     def test_refine_revision_allowed_after_failed_exam(self):
-        self.put(".swarm/tmp/c.json5", card("dev-billing"))
-        cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/tmp/c.json5")
+        self.put(".swarm/trabalho/temporario/c.json5", card("dev-billing"))
+        cs(self.root, "team", "card", "set", "dev-billing", "--file", ".swarm/trabalho/temporario/c.json5")
         write_json(self.root, sp_path(self.root, "panel", "dev-billing.json5"), {"agent": "dev-billing"})
         self.assertEqual(cs(self.root, "team", "card", "revise", "dev-billing", "--note", "rt.4 ok")[0], 0)
         # iteração 2: validate.4 manda `team card revise` e a CLI recusava ("já revisou uma vez")
@@ -94,8 +94,8 @@ class RefineRevision(Base):
                    {"dev-billing": [{"at": "x", "probes_sha256": "a", "answers_sha256": "b", "decision": "FAIL"}]})
         c = card("dev-billing")
         c["mission"] = "refinado"
-        self.put(".swarm/tmp/r1.json5", c)
-        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/tmp/r1.json5",
+        self.put(".swarm/trabalho/temporario/r1.json5", c)
+        code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file", ".swarm/trabalho/temporario/r1.json5",
                         "--note", "validate.4 ciclo 1")
         self.assertEqual(code, 0, o + e)
         st = read_json(sp_path(self.root, "cards", "status.json5"))["dev-billing"]
@@ -141,11 +141,11 @@ class FactsOnRead(Base):
         for r in roster["agents"]:
             if r["name"] == "dev-orders":
                 r["reads"] = sorted(set(r["reads"]) | {"src/billing/**"})
-        self.put(".swarm/tmp/roster.json5", roster)
-        code, o, e = cs(self.root, "team", "roster", "set", "--file", ".swarm/tmp/roster.json5")
+        self.put(".swarm/trabalho/temporario/roster.json5", roster)
+        code, o, e = cs(self.root, "team", "roster", "set", "--file", ".swarm/trabalho/temporario/roster.json5")
         self.assertEqual(code, 0, o + e)
         self.assertIn("br.refund.window", team_of(self.root)["dev-orders"]["facts_used"])
-        code, o, e = cs(self.root, "team", "facts", "dev-orders", "--out", ".swarm/tmp/facts/dev-orders.json5")
+        code, o, e = cs(self.root, "team", "facts", "dev-orders", "--out", ".swarm/trabalho/temporario/facts/dev-orders.json5")
         self.assertEqual(code, 0, e)
         doc = read_json(sp_path(self.root, "tmp", "facts", "dev-orders.json5"))
         self.assertIn("br.refund.window", [f["id"] for f in doc["facts"]])

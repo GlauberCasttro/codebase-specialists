@@ -24,7 +24,7 @@ class Emitido(unittest.TestCase):
         self.assertEqual(code, 0, out + err)
 
     def correct_skill(self):
-        return (Path(self.root) / ".claude" / "skills" / "correct" / "SKILL.md").read_text(encoding="utf-8")
+        return (Path(self.root) / ".claude" / "skills" / "registrar-licao" / "SKILL.md").read_text(encoding="utf-8")
 
     def card(self):
         d = Path(self.root) / ".claude" / "agents"
@@ -40,12 +40,12 @@ class CorrectSkill(Emitido):
 
     @staticmethod
     def comandos(body):
-        cmds = re.findall(r"`(\.swarm/bin/cs-mem correct[^`]*)`", body)
+        cmds = re.findall(r"`(\.swarm/motor/comandos/cs-memoria registrar-licao[^`]*)`", body)
         return [c for c in cmds if "--dry-run" in c], [c for c in cmds if "--dry-run" not in c]
 
     def test_mostra_e_confirma_antes_de_gravar(self):
         body = self.correct_skill().split("---", 2)[-1].lower()
-        i_cmd = body.find("cs-mem correct")
+        i_cmd = body.find("cs-memoria registrar-licao")
         self.assertGreaterEqual(body.find("confirm"), 0)
         for w in ("errado", "certo", "porquê"):
             self.assertIn(w, body[:i_cmd])
@@ -72,7 +72,7 @@ class CorrectSkill(Emitido):
 
     def test_retract_exige_confirmacao_propria(self):
         body = self.correct_skill().split("---", 2)[-1].lower()
-        i_ret = body.find("cs-mem retract <id>")
+        i_ret = body.find("cs-memoria retirar <id>")
         self.assertGreaterEqual(i_ret, 0)
         before = body[max(0, i_ret - 500):i_ret]
         self.assertIn("confirmação explícita", before)
@@ -82,10 +82,10 @@ class CorrectSkill(Emitido):
     def test_supersede_e_retract_documentados(self):
         txt = self.correct_skill()
         self.assertIn("--supersedes", txt)
-        self.assertIn("cs-mem retract", txt)
-        self.assertIn("--reason", txt)
+        self.assertIn("cs-memoria retirar", txt)
+        self.assertIn("--motivo", txt)
         front = txt.split("---", 2)[1]
-        self.assertIn("cs-mem retract", front, "allowed-tools libera o retract")
+        self.assertIn("cs-memoria retirar", front, "allowed-tools libera o retract")
 
 
 class CartaoEnsinaConsultei(Emitido):
@@ -98,10 +98,11 @@ class CartaoEnsinaConsultei(Emitido):
 class DocsCaderno(unittest.TestCase):
     def test_marcador_do_caderno_documentado(self):
         txt = (SKILL / "docs" / "03-memoria-e-licoes.md").read_text(encoding="utf-8")
-        self.assertIn("<!-- cs-mem:inicio", txt)
-        self.assertIn("<!-- cs-mem:fim -->", txt)
+        # iter31 (task 05): marcador oficial do caderno é cs-memoria (o antigo só é aceito na leitura)
+        self.assertIn("<!-- cs-memoria:inicio", txt)
+        self.assertIn("<!-- cs-memoria:fim -->", txt)
         self.assertIn("MEMORY.md", txt)
-        for s in ("Correções recebidas", "Armadilhas do território", "Quando pesquisar no cs-mem"):
+        for s in ("Correções recebidas", "Armadilhas do território", "Quando pesquisar no cs-memoria"):
             self.assertIn(s, txt)
 
     def test_versao_e_catalogo(self):

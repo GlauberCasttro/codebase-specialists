@@ -215,7 +215,7 @@ class Base(unittest.TestCase):
 
     def ask(self, root, agent="dev-billing", question="como o total do pedido é calculado?"):
         code, out, err = cs(root, "ask", agent, question, "--paths", "src/billing/**")
-        self.assertEqual(code, 0, "cs-state ask deveria criar a consulta (exit %d): %s%s" % (code, out, err))
+        self.assertEqual(code, 0, "cs-estado perguntar deveria criar a consulta (exit %d): %s%s" % (code, out, err))
         cs_ = [c for c in consults(root) if c.get("agent") == agent and c.get("state") == "BRIEFED"]
         self.assertEqual(len(cs_), 1, "esperada 1 delegação kind=consult BRIEFED para %s; achei %r" % (agent, consults(root)))
         cid = cs_[0]["id"]
@@ -230,7 +230,7 @@ class TestConsulta(Base):
         start_session(self, root, "pergunta")
         # o agente principal pode rodar `cs-state ask` pelo Bash (guard não pode tratar `ask` como desconhecido)
         code, _, err = hook(root, "pre-bash", bash_payload(root, ".swarm/bin/cs-state ask dev-billing 'como calcula'"))
-        self.assertEqual(code, 0, "principal rodando cs-state ask deveria passar no guard: " + err)
+        self.assertEqual(code, 0, "principal rodando cs-estado perguntar deveria passar no guard: " + err)
 
         cid, out, c = self.ask(root)
         b = board(root)
@@ -278,7 +278,7 @@ class TestConsulta(Base):
         self.assertEqual(hook(root, "pre-agent", agent_payload(out, "dev-billing", model=model,
                                                                actor={"agent_id": "x", "agent_type": "dev-users"}))[0], 2)
         # subagente não cria consulta pelo Bash
-        self.assertEqual(hook(root, "pre-bash", bash_payload(root, "cs-state ask dev-users 'x'",
+        self.assertEqual(hook(root, "pre-bash", bash_payload(root, "cs-estado perguntar dev-users 'x'",
                                                              {"agent_id": "x", "agent_type": "dev-billing"}))[0], 2)
         # despacho legítimo passa; a consulta é descartável: depois de ANSWERED o mesmo id não serve de novo
         code, _, err = hook(root, "pre-agent", agent_payload(out, "dev-billing", model=model))
@@ -329,7 +329,7 @@ class TestTaskAvulsa(Base):
         code, out, err = add_quick(root, paths)
         self.assertEqual(code, 1, "esperada recusa (exit 1) para %s. exit=%d %s%s" % (paths, code, out, err))
         self.assertIn("suba a classe", (out + err).lower())
-        self.assertIn("triage", out + err)
+        self.assertIn("triar", out + err)
         self.assertEqual(len(board(root)["tasks"]), before, "recusa não cria task")
 
     def test_quick_3_task_avulsa_em_dois_territorios_ou_invariante_pede_subir_classe(self):

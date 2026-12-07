@@ -99,7 +99,7 @@ def _add_replace_flags(sub):
         if "--replace-harness" not in opts:
             sp.add_argument("--replace-harness", action="store_true",
                             help="substitui OUTRO harness detectado no alvo (backup fiel em "
-                                 ".swarm/backups/harness-anterior/; exige --include-emitted)")
+                                 ".swarm/trabalho/copias/harness-anterior/; exige --include-emitted)")
         if "--include-emitted" not in opts:
             sp.add_argument("--include-emitted", action="store_true", dest="allow_outside",
                             help="autoriza escrita fora de .swarm/ (exigido por --replace-harness)")
@@ -144,6 +144,30 @@ def _legacy_gate(args):
     return 3
 
 
+def _layout_gate(args):
+    """Porteiro ÚNICO do layout antigo (D-85): alvo cuja .swarm/ está no layout anterior à 0.19.0 (ou com o diretório
+    legado de cslib.paths) → QUALQUER subcomando, exceto `upgrade`, recusa ANTES de escrever (exit 3, nada escrito),
+    citando o que é antigo e o `cs.py upgrade`. Roda antes de `_legacy_gate`/`_harness_gate` (o `--replace-harness`
+    tomaria o `.swarm/knowledge/` antigo desta skill por harness alheio e o removeria; `init`/`scan` gravariam nas
+    zonas cegos ao estado antigo). Detector: `cslib.zonas.achados_layout_antigo` (mapa `pastas`, mesma regra do
+    upgrade). As checagens do `harness install` e do `emit` continuam (defesa em camadas). Única passagem: quando o
+    único achado é RESÍDUO do diretório legado ao lado de uma .swarm/ já nas zonas (`zonas.residuo_legado`), o
+    `harness selftest` roda — a sonda "harness único" dele é quem acusa esse resíduo (FALHA, exit 1). → None ou 3."""
+    cmd = getattr(args, "command", None)
+    if not cmd or cmd == "upgrade":
+        return None
+    from cslib import zonas
+    achados = zonas.achados_layout_antigo(args.target)
+    if not achados:
+        return None
+    sub = getattr(args, "harness_cmd", None) if cmd == "harness" else None
+    if sub == "selftest" and achados == [zonas.residuo_legado(args.target)]:
+        return None   # só RESÍDUO do legado ao lado das zonas: a sonda "harness único" do selftest existe para acusá-lo
+    rotulo = "cs.py " + cmd + (" " + sub if isinstance(sub, str) and sub else "")
+    sys.stderr.write(zonas.mensagem_layout_antigo(rotulo, achados, args.target) + "\n")
+    return 3
+
+
 def main(argv=None):
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -152,7 +176,9 @@ def main(argv=None):
         return 2
     try:
         args.target = paths.resolve_target(args.target)
-        rc = _legacy_gate(args)
+        rc = _layout_gate(args)
+        if rc is None:
+            rc = _legacy_gate(args)
         if rc is None:
             rc = _harness_gate(args)
         if rc is not None:

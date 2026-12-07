@@ -8,7 +8,7 @@ import re
 import subprocess
 import tempfile
 
-from cslib.paths import STATE_DIR
+from cslib.paths import STATE_DIR, swarm_path
 
 
 class CsError(Exception):
@@ -55,7 +55,8 @@ def resolve_target(arg=None):
 
 
 def sp_path(target, *parts):
-    return os.path.join(target, SPECIALISTS, *parts)
+    """Caminho em .swarm/ pelo mapa de zonas (cslib.zonas): sp_path(t, "facts", "x") → .swarm/projeto/fatos/x."""
+    return swarm_path(target, *parts)
 
 
 def _ensure_inside(target, path):

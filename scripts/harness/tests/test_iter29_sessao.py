@@ -21,7 +21,7 @@ def ses(root, *args):
 
 
 def stamps(root):
-    d = os.path.join(root, hcore.STATE_DIR, "state", "sessoes")
+    d = hcore.zpath(root, "state/sessoes")
     return sorted(os.listdir(d)) if os.path.isdir(d) else []
 
 
@@ -38,7 +38,7 @@ class SessaoArvore(unittest.TestCase):
         code, out, err = ses(self.root, "save", "--did", "fez a Ana", "--next", "segue a Ana", "--blocked", "trava",
                              "--decision", "decide")
         self.assertEqual(code, 0, err)
-        d = os.path.join(self.root, hcore.STATE_DIR, "state", "sessoes")
+        d = hcore.zpath(self.root, "state/sessoes")
         with open(os.path.join(d, stamps(self.root)[-1]), encoding="utf-8") as f:
             rec = json.load(f)
         self.assertEqual((rec["did"], rec["next"], rec["blocked"], rec["decision"]),
@@ -56,7 +56,7 @@ class SessaoArvore(unittest.TestCase):
 
     def test_sem_argumentos_nao_ganha_campos(self):
         self.assertEqual(ses(self.root, "save")[0], 0)
-        d = os.path.join(self.root, hcore.STATE_DIR, "state", "sessoes")
+        d = hcore.zpath(self.root, "state/sessoes")
         with open(os.path.join(d, stamps(self.root)[-1]), encoding="utf-8") as f:
             rec = json.load(f)
         self.assertFalse({"did", "next", "blocked", "decision"} & set(rec))
@@ -67,7 +67,7 @@ class SessaoArvore(unittest.TestCase):
         self.assertEqual(ses(self.root, "save", "--did", "a", "--next", "b", "--commit")[0], 0)
         files = [x for x in git(self.root, "show", "--name-only", "--format=", "HEAD").split() if x]
         self.assertEqual(len(files), 1)
-        self.assertIn("sessoes", files[0])
+        self.assertTrue(files[0].startswith(".swarm/trabalho/sessao/"), files)
         self.assertIn("sujo.txt", git(self.root, "status", "--porcelain"))
 
     def test_checkpoint_na_arvore_grava_carimbo_e_nao_resume(self):
@@ -80,7 +80,7 @@ class SessaoArvore(unittest.TestCase):
             json.dump(mandate, f)
         autonomy.checkpoint(self.root, {"entity": "T-9"})
         self.assertEqual(len(stamps(self.root)), 1)
-        self.assertFalse(os.path.exists(os.path.join(self.root, hcore.STATE_DIR, "session", "resume.json5")))
+        self.assertFalse(os.path.exists(hcore.zpath(self.root, "session/resume.json5")))
 
 
 if __name__ == "__main__":

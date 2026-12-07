@@ -1,7 +1,8 @@
-"""iter27 (CA-05): textos do produto citam só flags en (cs-state, cs-auto, cs-route, cs.py); os exemplos EXECUTAM.
+"""iter27 (CA-05), invertida na iter31 (D-67): os textos emitidos citam as flags em PORTUGUÊS (0 das flags en da lista do
+mapa) e os exemplos EXECUTAM (traduzidos para o en que o motor aceita por baixo).
 
-Varre os textos emitidos num alvo real e as fontes do produto (SKILL.md, MODO-DE-USO.md, references/, docs/,
-assets/templates/): 0 citação das 27 flags pt e 0 de `--allow-outside` (agora `--include-emitted`).
+Varre os textos emitidos num alvo real e os templates (assets/templates/): 0 flag en da lista; e as fontes do produto
+(SKILL.md, MODO-DE-USO.md, references/, docs/, assets/templates/): 0 de `--allow-outside` (agora `--include-emitted`).
 Isento: linha de TABELA Markdown (começa com `|`) que traz o nome en ao lado do pt/antigo; `references/migrations.json5`
 (histórico) e `docs/09-upgrade.md` (é da task de versão/upgrade da iter27: cita os aliases e o comando do upgrade)."""
 import os
@@ -17,12 +18,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 sys.path.insert(0, os.path.join(SKILL, "scripts"))
 sys.path.insert(0, HERE)
+import fixture  # noqa: E402
+from emit.common import canon  # noqa: E402
 
-PT_NAMES = ("objetivo metrica meta epico aceite teste criterio avulsa devolver nos regressao classe portao orcamento "
-            "escalada tipo cobre motivo evidencia texto condicao no procedencia como quero para reproducao").split()
-PT = re.compile(r"(?<![\w-])--(%s)(?![\w-])" % "|".join(PT_NAMES))
+EN_NAMES = ("title objective goal summary as-a i-want so-that failing-test proving-test criterion accept-cmd "
+            "verify-cmd allowed-path reviewer request wrong right").split()
+EN = re.compile(r"(?<![\w-])--(%s)(?![\w-])" % "|".join(EN_NAMES))
 OLD = re.compile(r"(?<![\w-])--allow-outside(?![\w-])")
-CITED = re.compile(r"cs-state new (epic|sprint|feature|story|task)\b([^`\n]*)")
+CITED = re.compile(r"cs-estado criar (epico|sprint|feature|historia|tarefa)\b([^`\n]*)")
+KIND_EN = {"epico": "epic", "historia": "story", "tarefa": "task", "sprint": "sprint", "feature": "feature"}
 SD = ".swarm"
 ISENTOS = {os.path.join("references", "migrations.json5"), os.path.join("docs", "09-upgrade.md")}
 
@@ -53,7 +57,7 @@ def _product_sources():
 
 
 class TestProdutoSemFlagPt(unittest.TestCase):
-    def test_fontes_do_produto_sem_flag_pt_nem_allow_outside(self):
+    def test_fontes_do_produto_sem_flag_en_nem_allow_outside(self):
         hits = []
         for rel in _product_sources():
             if rel in ISENTOS:
@@ -63,8 +67,15 @@ class TestProdutoSemFlagPt(unittest.TestCase):
                     t = f.read()
             except (UnicodeDecodeError, OSError):
                 continue
-            hits += _hits(rel, t, PT) + _hits(rel, t, OLD)
+            hits += _hits(rel, t, OLD)
+            if rel.startswith(os.path.join("assets", "templates")):  # docs/SKILL.md em pt: task 07
+                hits += _hits(rel, t, EN)
         self.assertEqual(hits, [], "\n".join(hits[:30]))
+
+    def test_fontes_do_produto_sem_flag_pt_nem_allow_outside(self):
+        """nome anterior à D-67 (iter31): a garantia foi invertida (o texto cita as flags em pt, 0 das en)
+        e vive em test_fontes_do_produto_sem_flag_en_nem_allow_outside."""
+        self.test_fontes_do_produto_sem_flag_en_nem_allow_outside()
 
     def test_stages_validate5_cita_include_emitted(self):
         with open(os.path.join(SKILL, "references", "stages.json5"), encoding="utf-8") as f:
@@ -88,16 +99,16 @@ class TestTextosEmitidos(unittest.TestCase):
                   ["emit", "--include-emitted"]):
             rc, out, err = _run(cs + a, cls.root)
             assert rc == 0, (a, out[-800:], err[-800:])
-        cls.state = [sys.executable, os.path.join(cls.root, SD, "harness", "state.py"), "--root", cls.root]
+        cls.state = [sys.executable, os.path.join(cls.root, SD, "motor", "harness", "state.py"), "--root", cls.root]
         rc, out, err = _run(cls.state + ["init"], cls.root)
         assert rc == 0, (out, err)
 
     def _texts(self):
         got = []
-        for rel in ("CLAUDE.md", "AGENTS.md", "Makefile", "specialists.mk"):
+        for rel in ("CLAUDE.md", "AGENTS.md", "Makefile", os.path.join(SD, "motor", "atalhos.mk")):
             if os.path.isfile(os.path.join(self.root, rel)):
                 got.append(rel)
-        for d in (".claude", ".cursor", ".github", os.path.join(SD, "emit")):
+        for d in (".claude", ".cursor", ".github", os.path.join(SD, "regeneracao", "emit")):
             for dp, _, fns in os.walk(os.path.join(self.root, d)):
                 if "agent-memory" in dp:
                     continue
@@ -110,14 +121,19 @@ class TestTextosEmitidos(unittest.TestCase):
             except (UnicodeDecodeError, OSError):
                 continue
 
-    def test_sem_flags_pt(self):
+    def test_sem_flags_en(self):
         hits = []
         for rel, t in self._texts():
-            hits += _hits(rel, t, PT) + _hits(rel, t, OLD)
+            hits += (_hits(rel, t, EN) if not rel.endswith(".mk") else []) + _hits(rel, t, OLD)  # .mk: instalador (task 04)
         self.assertEqual(hits, [], "\n".join(hits[:30]))
 
+    def test_sem_flags_pt(self):
+        """nome anterior à D-67 (iter31): a garantia foi invertida (o texto cita as flags em pt, 0 das en)
+        e vive em test_sem_flags_en."""
+        self.test_sem_flags_en()
+
     def test_cada_flag_citada_existe_no_motor(self):
-        """toda flag de `cs-state new <kind> ...` citada nos textos aparece no --help real daquele subcomando."""
+        """toda flag de `cs-estado criar <tipo> ...` citada nos textos aparece (em pt ou em en) no --help real do subcomando."""
         helps = {}
         for kind in ("epic", "sprint", "feature", "story", "task"):
             rc, out, err = _run(self.state + ["new", kind, "--help"], self.root)
@@ -128,8 +144,10 @@ class TestTextosEmitidos(unittest.TestCase):
             for ln in t.splitlines():
                 for m in CITED.finditer(ln):
                     for flag in re.findall(r"(?<![\w-])--[a-z][a-z-]*", m.group(2)):
-                        if flag not in helps[m.group(1)] and flag != "--dry-run":
-                            bad.append("%s: new %s %s" % (rel, m.group(1), flag))
+                        en = fixture.para_en("cs-estado", ["criar", m.group(1), flag])[2]
+                        if flag not in helps[KIND_EN[m.group(1)]] and en not in helps[KIND_EN[m.group(1)]] \
+                                and flag != "--dry-run":
+                            bad.append("%s: criar %s %s" % (rel, m.group(1), flag))
         self.assertEqual(bad, [])
 
     def _ids(self):
@@ -145,40 +163,43 @@ class TestTextosEmitidos(unittest.TestCase):
         return epc, spr, re.search(r"(FEA-\d+)", out).group(1)
 
     def test_exemplos_do_processo_executam(self):
-        """os exemplos `cs-state new story ...` do product-process rodam (--dry-run) numa feature real do alvo."""
+        """os exemplos `cs-estado criar historia ...` do product-process rodam (--dry-run) numa feature real do alvo."""
         _, _, fea = self._ids()
         agent = re.search(r"dev-[\w-]+", " ".join(os.listdir(os.path.join(self.root, ".claude", "agents")))).group(0)
         ran = 0
         with open(os.path.join(SKILL, "assets", "templates", "product-process.md"), encoding="utf-8") as f:
-            tpl = f.read()
+            tpl = canon(f.read())  # template em layout canônico → zonas (como o emit)
         for rel, t in list(self._texts()) + [("product-process.md", tpl)]:
             for ln in t.splitlines():
-                m = re.search(r"`(\.swarm/bin/cs-state new story [^`]*)`", ln)
+                m = re.search(r"`(\.swarm/motor/comandos/cs-estado criar historia [^`]*)`", ln)
                 if not m or "<US|BUG|FIX" in m.group(1):
                     continue
                 cmd = m.group(1).replace("FEA-003", fea).replace("BUG-7", "BUG-1").replace("<agente>", agent)
                 cmd = re.sub(r"<[^>]*>", "src/billing/x.py", cmd)
                 argv = shlex.split(cmd)
-                if "--type" not in argv:
+                if "--tipo" not in argv:
                     continue
-                rc, out, err = _run(st_args(self.state) + argv[1:] + ["--dry-run"], self.root)
+                rc, out, err = _run(st_args(self.state) + fixture.para_en(argv[0].rsplit("/", 1)[-1], argv[1:])
+                                    + ["--dry-run"], self.root)
                 self.assertEqual(rc, 0, "%s: %s\n%s%s" % (rel, cmd, out, err))
                 ran += 1
         self.assertGreater(ran, 0)
 
     def test_exemplos_de_epic_sprint_feature_executam(self):
-        """os exemplos `cs-state new epic|sprint|feature ...` das skills emitidas rodam (--dry-run) com as flags en."""
+        """os exemplos `cs-estado criar epico|sprint|feature ...` das skills emitidas rodam (--dry-run) com as flags pt."""
         epc, spr, _ = self._ids()
-        ran = {"epic": 0, "sprint": 0, "feature": 0}
+        ran = {"epico": 0, "sprint": 0, "feature": 0}
         for rel, t in self._texts():
             for ln in t.splitlines():
-                for m in re.finditer(r"`(\.swarm/bin/cs-state new (epic|sprint|feature) [^`]*)`", ln):
+                for m in re.finditer(r"`(\.swarm/motor/comandos/cs-estado criar (epico|sprint|feature) [^`]*)`", ln):
                     cmd = m.group(1)
                     cmd = re.sub(r"\[[^\]]*\]", "", cmd)                    # opcionais fora
                     cmd = re.sub(r"\(([^|()]*) \| [^()]*\)", r"\1", cmd)     # (a | b) -> a
                     cmd = cmd.replace("<SPR>", spr).replace("<EPC>", epc)
                     cmd = re.sub(r"<[^>]*>", "x", cmd)
-                    rc, out, err = _run(st_args(self.state) + shlex.split(cmd)[1:] + ["--dry-run"], self.root)
+                    argv = shlex.split(cmd)
+                    rc, out, err = _run(st_args(self.state) + fixture.para_en(argv[0].rsplit("/", 1)[-1], argv[1:])
+                                        + ["--dry-run"], self.root)
                     self.assertEqual(rc, 0, "%s: %s\n%s%s" % (rel, cmd, out, err))
                     ran[m.group(2)] += 1
         self.assertTrue(all(ran.values()), ran)

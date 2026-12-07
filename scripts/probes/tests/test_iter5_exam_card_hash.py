@@ -23,7 +23,7 @@ class ExamBoundToCard(unittest.TestCase):
     def put_card(self, name, mission):
         c = card(name)
         c["mission"] = mission
-        full = os.path.join(self.root, ".swarm", "tmp", "%s.json5" % name)
+        full = os.path.join(self.root, ".swarm", "trabalho", "temporario", "%s.json5" % name)
         os.makedirs(os.path.dirname(full), exist_ok=True)
         with open(full, "w") as fh:
             fh.write("// teste\n" + json.dumps(c))

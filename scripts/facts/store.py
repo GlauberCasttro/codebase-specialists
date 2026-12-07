@@ -1,6 +1,6 @@
 """Helpers comuns dos pacotes facts/interview/panel/verify (só stdlib + cslib).
 
-- leitura de todos os fatos de .swarm/facts/*.json5 (qualquer camada, inclusive interview e
+- leitura de todos os fatos de .swarm/projeto/fatos/*.json5 (qualquer camada, inclusive interview e
   interpretation), sem depender da forma interna das camadas;
 - sincronização do index.json5 (aceita as duas formas existentes: {id: camada} e {facts: [ids]});
 - JSONL append-only (leitura estrita: linha corrompida = erro acionável);
@@ -17,7 +17,7 @@ INDEX = "index.json5"
 
 
 def sp(target, *parts):
-    return os.path.join(paths.specialists_dir(target), *parts)
+    return paths.swarm_path(target, *parts)
 
 
 def sha256_bytes(data):
@@ -95,7 +95,8 @@ def load_all_facts(target):
     if not os.path.isdir(d):
         raise CsError("diretório de fatos ausente: %s" % d, "rode `cs.py scan` antes")
     out = {}
-    names = sorted(os.listdir(d))
+    files = dict(paths.fact_layer_files(target))
+    names = sorted(files)
     seen_stems = set()
     for fn in names:
         stem, ext = os.path.splitext(fn)
@@ -106,7 +107,7 @@ def load_all_facts(target):
         if stem in seen_stems:
             continue
         seen_stems.add(stem)
-        data = json5io.read(os.path.join(d, fn))
+        data = json5io.read(files[fn])
         facts = data if isinstance(data, list) else (data.get("facts") or [] if isinstance(data, dict) else [])
         for f in facts:
             if isinstance(f, dict) and f.get("id"):

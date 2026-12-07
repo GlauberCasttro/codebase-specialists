@@ -229,7 +229,7 @@ class TestOtherHooks(GuardBase):
     def test_user_prompt_advisory_never_blocks(self):
         code, out, _ = hook(self.root, "user-prompt", {"prompt": "isso está errado, deveria ser em centavos"})
         self.assertEqual(code, 0)
-        self.assertIn("cs-mem correct", out)
+        self.assertIn("cs-memoria registrar-licao", out)
         code, out, _ = hook(self.root, "user-prompt", {"prompt": "bom dia"})
         self.assertEqual((code, out.strip()), (0, ""))
 

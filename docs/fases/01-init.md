@@ -2,7 +2,7 @@
 
 **Objetivo:** alvo confirmado, plataformas escolhidas, estado de execução criado.
 
-**Por que existe:** tudo o que vem depois lê `.swarm/run.json5` (plataformas, modo, commit, estado das
+**Por que existe:** tudo o que vem depois lê `.swarm/projeto/execucao.json5` (plataformas, modo, commit, estado das
 sub-etapas). Errar o alvo (subdiretório em vez da raiz, ou pasta que não é git) contamina o scan inteiro: o
 histórico vira o de outro repositório e o inventário fica parcial.
 
@@ -26,7 +26,7 @@ histórico vira o de outro repositório e o inventário fica parcial.
 | Quem | main |
 | Comando / check | `cs.py stage check init.1` (roda `cs.py init --check-repo`) |
 | Lê | o git do alvo |
-| Grava | o estado do item em `.swarm/run.json5` |
+| Grava | o estado do item em `.swarm/projeto/execucao.json5` |
 
 `init --check-repo` falha se o alvo não é a raiz de um repositório git. Recomenda-se `git status` limpo: a
 skill escreve em `.swarm/`, `.claude/`, `.cursor/`, `.github/`, `.codex/`, `AGENTS.md`, `CLAUDE.md` (bloco
@@ -38,7 +38,7 @@ gerenciado, com backup) e `Makefile` (uma linha `include`), e um working tree li
 |---|---|
 | Quem | user |
 | Comando | `cs.py stage check init.2 --answer "<resposta literal>"` |
-| Grava | resposta em `run.json5` e uma linha em `.swarm/interview.jsonl` |
+| Grava | resposta em `.swarm/projeto/execucao.json5` e uma linha em `.swarm/regeneracao/entrevista.jsonl` |
 
 O orquestrador mostra em 4–6 linhas o que será criado e confirma: plataformas (default: as 4 —
 `claude-code,cursor,copilot,codex`) e **modo** (`--fast` padrão; `--full` só se o usuário pediu). A resposta
@@ -47,7 +47,7 @@ registra o modo (SKILL.md: `--answer "… modo --fast"` ou `"… --full pedido p
 Exemplo real sem usuário (py-billing, iteração 4, `outputs/stage-log.txt`):
 
 ```text
-$ cs stage check init.2 --answer [sem usuário] plataformas default: claude-code,cursor,copilot,codex; modo --fast (padrão). Será criado: .swarm/ (run.json5, facts, team, memória, bin), cartões por plataforma (.claude/agents, .cursor, .github, AGENTS.md), harness com hooks/gates e pre-commit.
+$ cs stage check init.2 --answer [sem usuário] plataformas default: claude-code,cursor,copilot,codex; modo --fast (padrão). Será criado: .swarm/ (.swarm/projeto/execucao.json5, projeto/fatos, projeto/time.json5, trabalho/memoria, motor/comandos), cartões por plataforma (.claude/agents, .cursor, .github, AGENTS.md), harness com hooks/gates e pre-commit.
 ok init.2: confirmar plataformas e mostrar o que será criado (4–6 linhas)
 ```
 
@@ -59,11 +59,11 @@ ok init.2: confirmar plataformas e mostrar o que será criado (4–6 linhas)
 |---|---|
 | Quem | main |
 | Comando | `cs.py init --platforms claude-code,cursor,copilot,codex` (ou só as pedidas) |
-| Check | `cs.py init --check` — `run.json5` válido e criado/mesclado por um `cs.py init` **explícito** |
-| Grava | `.swarm/run.json5`; se `team.json5` já existe, sincroniza as plataformas dele |
+| Check | `cs.py init --check` — `.swarm/projeto/execucao.json5` válido e criado/mesclado por um `cs.py init` **explícito** |
+| Grava | `.swarm/projeto/execucao.json5`; se `.swarm/projeto/time.json5` já existe, sincroniza as plataformas dele |
 
 `cs.py init` faz **merge idempotente** (`scripts/stage/engine.py → init_run`): rodar de novo não perde progresso;
-`--platforms` substitui as plataformas. `--force` recria `run.json5` e **perde** o progresso. Plataforma
+`--platforms` substitui as plataformas. `--force` recria `.swarm/projeto/execucao.json5` e **perde** o progresso. Plataforma
 desconhecida é recusada ("válidas: … (default: as 4)").
 
 Saída real (py-billing, iteração 4) — o `stage check init.1` já tinha criado o arquivo, e o `init` explícito
@@ -71,7 +71,7 @@ mesclou:
 
 ```text
 $ cs init --platforms claude-code,cursor,copilot,codex
-mesclado em .swarm/run.json5 (run_id f124f41b05083906; progresso mantido): init explícito registrado
+mesclado em .swarm/projeto/execucao.json5 (run_id f124f41b05083906; progresso mantido): init explícito registrado
 ```
 
 ### Fechamento
@@ -80,14 +80,14 @@ mesclado em .swarm/run.json5 (run_id f124f41b05083906; progresso mantido): init 
 cs.py stage done init
 ```
 
-Saída real: `etapa init fechada → .swarm/stages/init.handoff.json5; próxima: scan`.
+Saída real: `etapa init fechada → .swarm/regeneracao/etapas/init.handoff.json5; próxima: scan`.
 
 ## Erros comuns e como resolver
 
 | Sintoma | Causa | Resolução |
 |---|---|---|
 | `C="python3 …/cs.py --target X"; $C stage status` não funciona em zsh | zsh não divide palavras de variável | use a função `cs() { python3 …/cs.py "$@"; }` ou escreva o comando inteiro (notas da iteração 3, go-polyglot e py-billing) |
-| `init --platforms` "sem efeito" depois de `stage check init.1` | defeito da iteração 2 (o check criava `run.json5` e o init não mesclava) | corrigido: hoje o `init` explícito mescla (saída "mesclado em … progresso mantido") |
+| `init --platforms` "sem efeito" depois de `stage check init.1` | defeito da iteração 2 (o check criava `.swarm/projeto/execucao.json5` e o init não mesclava) | corrigido: hoje o `init` explícito mescla (saída "mesclado em … progresso mantido") |
 | `plataforma desconhecida` | nome fora de `claude-code,cursor,copilot,codex` | use exatamente esses nomes, separados por vírgula |
 | alvo errado | sessão aberta num subdiretório | `--target <raiz>`; o `init --check-repo` reprova |
 

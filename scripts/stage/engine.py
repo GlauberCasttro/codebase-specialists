@@ -1,10 +1,10 @@
-"""Motor de etapas. Fonte única: references/stages.json5. Estado: <alvo>/.swarm/run.json5.
+"""Motor de etapas. Fonte única: references/stages.json5. Estado: <alvo>/.swarm/projeto/execucao.json5.
 
 run.json5 (chaves desta camada; demais chaves de outros componentes são preservadas):
   {schema_version, run_id, target, commit, platforms[], skill, skill_version, upgrade_history[], current_stage,
    stages: {<etapa>: {status: pending|in_progress|done, started_at?, done_at?,
                       substages: {<id>: {status: done|failed, at, exit?, out_sha256?, detail?, answer?}}}}}
-Handoff: <alvo>/.swarm/stages/<etapa>.handoff.json5 (≤ limits.handoff_max_tokens).
+Handoff: <alvo>/.swarm/regeneracao/etapas/<etapa>.handoff.json5 (≤ limits.handoff_max_tokens).
 Tokens estimados como ceil(caracteres/4) — conservador para texto PT/EN com JSON5.
 """
 
@@ -22,11 +22,15 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))           # s
 SKILL_ROOT = os.path.dirname(HERE)
 STAGES_FILE = os.path.join(SKILL_ROOT, "references", "stages.json5")
 CHECK_TIMEOUT = 900
-HARNESS_BINS = {  # mesmo mapeamento de scripts/harness/templates/bin/cs-*
-    "cs-state": os.path.join(HERE, "harness", "engine", "state.py"),
-    "cs-session": os.path.join(HERE, "harness", "engine", "session.py"),
-    "cs-route": os.path.join(HERE, "harness", "engine", "router.py"),
-    "cs-mem": os.path.join(HERE, "memory", "mem.py"),
+_ESTADO = os.path.join(HERE, "harness", "engine", "state.py")
+_SESSAO = os.path.join(HERE, "harness", "engine", "session.py")
+_ROTA = os.path.join(HERE, "harness", "engine", "router.py")
+_MEMORIA = os.path.join(HERE, "memory", "mem.py")
+HARNESS_BINS = {  # mesmo mapeamento de scripts/harness/templates/bin/cs-*; os dois nomes (pt novo, en antigo) valem
+    "cs-estado": _ESTADO, "cs-state": _ESTADO,
+    "cs-sessao": _SESSAO, "cs-session": _SESSAO,
+    "cs-rota": _ROTA, "cs-route": _ROTA,
+    "cs-memoria": _MEMORIA, "cs-mem": _MEMORIA,
 }
 DEFAULT_PLATFORMS = ("claude-code", "cursor", "copilot", "codex")  # = emit.common.ALL_PLATFORMS
 HEADER_RUN = "estado da execução (etapas, sub-etapas, checks) — gerado por cs.py init/stage"
@@ -52,11 +56,11 @@ def load_stages(path=None):
 
 
 def run_path(target):
-    return os.path.join(paths.specialists_dir(target), "run.json5")
+    return paths.swarm_path(target, "run.json5")
 
 
 def handoff_path(target, stage):
-    return os.path.join(paths.specialists_dir(target), "stages", "%s.handoff.json5" % stage)
+    return paths.swarm_path(target, "stages", "%s.handoff.json5" % stage)
 
 
 def read_run(target, required=True):
@@ -83,7 +87,7 @@ def check_platforms(platforms):
 
 def _sync_team_platforms(target, platforms):
     """team.json5 copia as plataformas do run no derive; init posterior não pode deixá-lo para trás."""
-    tp = os.path.join(paths.specialists_dir(target), "team.json5")
+    tp = paths.swarm_path(target, "team.json5")
     team = json5io.read(tp, required=False)
     if team is None or team.get("platforms") == platforms:
         return False
@@ -255,7 +259,7 @@ def check_substage(target, cfg, run, sid, answer=None, note=None):
         rec = mark(target, run, name, sub, True, answer=answer, note=note, detail="manual")
         if answer is not None:
             from cslib import jsonio
-            jsonio.append_jsonl(os.path.join(paths.specialists_dir(target), "interview.jsonl"),
+            jsonio.append_jsonl(paths.swarm_path(target, "interview.jsonl"),
                                 {"ts": log.now_iso(), "substage": sid, "answer": answer}, target=target)
     return name, sub, rec
 
@@ -398,17 +402,19 @@ def produced_summary(target):
     sp = paths.specialists_dir(target)
     produced, numbers = [], {}
     for root, dirs, files in os.walk(sp):
-        dirs[:] = sorted(d for d in dirs if d not in ("evidence",))
+        skip = os.path.join(sp, *paths.zonas.pasta("evidence").split("/"))
+        dirs[:] = sorted(d for d in dirs if os.path.join(root, d) != skip)
         for f in sorted(files):
             if f.startswith(".tmp-"):
                 continue
             rel = os.path.relpath(os.path.join(root, f), os.path.dirname(sp)).replace(os.sep, "/")
             produced.append(rel)
-            if f.endswith(".json5") and "/facts/" in "/" + rel and f != "index.json5":
-                try:
-                    numbers["facts." + f[:-6]] = len(json5io.load(os.path.join(root, f)).get("facts") or [])
-                except (json5io.Json5Error, AttributeError):
-                    numbers["facts." + f[:-6]] = -1
+    for fn, full in paths.fact_layer_files(target):
+        if fn.endswith(".json5") and fn != "index.json5" and os.path.isfile(full):
+            try:
+                numbers["facts." + fn[:-6]] = len(json5io.load(full).get("facts") or [])
+            except (json5io.Json5Error, AttributeError):
+                numbers["facts." + fn[:-6]] = -1
     return produced, numbers
 
 

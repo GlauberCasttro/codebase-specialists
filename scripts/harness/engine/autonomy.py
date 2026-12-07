@@ -54,16 +54,16 @@ def start(root, actor, target, budget, spec=None, accept_cmds=None, accept_files
     board = hcore.load_board(root)
     ctx = engine.Ctx(root, board, actor)
     if active(root):
-        raise hcore.Refused("já existe mandato ACTIVE: cs-state autonomy stop antes")
+        raise hcore.Refused("já existe mandato ACTIVE: cs-estado autonomia parar antes")
     ent = ctx.find("feature", target) or ctx.find("story", target)
     if ent is None:
-        raise hcore.Refused("--feature/--story %s inexistente (mandato é por Feature ou Story)" % target)
+        raise hcore.Refused("--feature/--historia %s inexistente (mandato é por Feature ou Story)" % target)
     if target.startswith("FEAT"):
         spec = spec or ent.get("spec")
         accept_cmds = accept_cmds or ent.get("acceptance") or []
         accept_files = accept_files or ent.get("acceptance_files") or []
         if ent["state"] not in ("READY", "IN_PROGRESS"):
-            raise hcore.Refused("feature %s em %s: DoR primeiro (cs-state feature ready --id %s)" % (target, ent["state"], target))
+            raise hcore.Refused("feature %s em %s: DoR primeiro (cs-estado feature pronto --id %s)" % (target, ent["state"], target))
     else:
         accept_cmds = accept_cmds or [engine.resolve_test(ctx.cfg, t) for t in engine.story_tests(ent)]
     P = []
@@ -79,7 +79,7 @@ def start(root, actor, target, budget, spec=None, accept_cmds=None, accept_files
         P.append("classe risco não roda em modo autônomo (exige confirmação do usuário a cada passo)")
     for k in ("tasks", "attempts", "minutes"):
         if k not in budget:
-            P.append("--budget sem %s (ex.: tasks=6,attempts=2,minutes=90[,usd=5])" % k)
+            P.append("--orcamento sem %s (ex.: tasks=6,attempts=2,minutes=90[,usd=5])" % k)
     if P:
         raise hcore.Refused(P)
     runs = [engine.run_cmd(root, c, int(ctx.cfg.get("verify_timeout_s", 900))) for c in accept_cmds]
@@ -212,8 +212,8 @@ def _conditions(root, board, m, ctx, ts):
         cur = [r for r in t.get("reviews") or [] if r.get("attempt") == att]
         # precedência (engine.review_outcome): PASS×FAIL não é conflito (FAIL vence → retry); NEEDS_SPECIALIST
         # só escala quando não há outro gate para quem rotear.
-        req = engine.open_specialist_requests(t) if cur else []
-        others = set(hcore.gate_agents(ctx.team) if ctx.team else set()) - set(b for b, _ in req)
+        req = engine.open_specialist_requests(t, ctx.team) if cur else []
+        others = set(hcore.gate_agents_atuais(ctx.team) if ctx.team else set()) - set(b for b, _ in req)
         if req and not others:
             yield "agent_conflict", {"task": t["id"], "reviews": [{"by": r["by"], "verdict": r["verdict"]} for r in cur]}
 
@@ -279,7 +279,7 @@ def stop_decision(root, payload):
     import engine
     import views
     nxt = views.next_lines(engine.Ctx(root, board))
-    return True, "continue: cs-state next → " + (nxt[0] if nxt else "")
+    return True, "continue: cs-estado proximo → " + (nxt[0] if nxt else "")
 
 
 def checkpoint(root, rec):
@@ -288,9 +288,9 @@ def checkpoint(root, rec):
     import session
     did = "delegação %s ACCEPTED" % rec["entity"]
     if hcore.tree_mode(root):
-        session.tree_save(root, did=did, next_="cs-state next", auto=True)
+        session.tree_save(root, did=did, next_="cs-estado proximo", auto=True)
         return
-    session.save(root, did=did, next_="cs-state next", auto=True)
+    session.save(root, did=did, next_="cs-estado proximo", auto=True)
 
 
 def _machine_check(m, tname):
@@ -306,7 +306,7 @@ def resume(root, actor, decision):
     if not m:
         raise hcore.Refused("sem mandato")
     if not (decision or "").strip():
-        raise hcore.Refused("--decision obrigatório: a decisão do humano que destrava a escalada")
+        raise hcore.Refused("--decisao obrigatório: a decisão do humano que destrava a escalada")
     _machine_check(m, "resume")
     import engine
     esc = m.get("escalation") or {}

@@ -1,4 +1,4 @@
-// brief-schema.json5 — contrato da task/delegação (M2/M3). Gerado e validado por cs-state; nunca editado à mão.
+// brief-schema.json5 — contrato da task/delegação (M2/M3). Gerado e validado por cs-estado; nunca editado à mão.
 // Destilado de um brief real de produção (padrão fornecido pelo founder) + evidência de pesquisa:
 // allowed_paths por arquivo, verificação executável que protege o território, critério com dono da prova,
 // canal de risco na submissão, handoff com cenários, gate reconferível por hash.
@@ -49,7 +49,7 @@
     files_changed: [],                           // conferido contra git diff × allowed_paths
     checks_run: [],                              // comando + resultado resumido
     risks: [],                                   // canal para achar erro no próprio brief, inferências e lacunas
-    lessons_checked: [],                         // saída de `cs-mem check` (§8-duodecies): [{lesson, status: ok|n/a|violada}]; vazio com lição aplicável = REJECT
+    lessons_checked: [],                         // saída de `cs-memoria conferir` (§8-duodecies): [{lesson, status: ok|n/a|violada}]; vazio com lição aplicável = REJECT
     handoff_notes: "",
     abstain: null,                               // {reason} quando o agente devolve sem implementar
   },

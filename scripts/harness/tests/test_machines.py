@@ -312,7 +312,7 @@ class TestM1(Base):
         cmds.add_task(self.root, A, fixture.task_spec())
         L = views.next_lines(self.ctx())
         self.assertLessEqual(len(L), 10)
-        self.assertTrue(any("cs-state ready --task T-1" in x for x in L))
+        self.assertTrue(any("cs-estado preparar --tarefa T-1" in x for x in L))
         w = views.why(self.ctx(), "T-1.d1")
         self.assertIn("ready", w)
 

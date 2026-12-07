@@ -1,6 +1,6 @@
 """Mesa redonda estruturada (etapa round-table-deep-specialize): crítica independente + checagem mecânica.
 
-Arquivos (todos em <alvo>/.swarm/panel/):
+Arquivos (todos em <alvo>/.swarm/regeneracao/painel):
   plan.json5                    {schema_version, roster_sha256, deps_sha256, agents: {<autor>: {reviewers: [
                                   {name, role: adjacent|fallback|skeptic, weight, territory[]}]}}}
   reviews/<autor>/<revisor>.json5   objeções do revisor, schema REVIEW_KEYS
@@ -8,7 +8,7 @@ Arquivos (todos em <alvo>/.swarm/panel/):
                                   core_candidates[], inputs{plan_sha256, reviews_sha256}, at}
   core-candidates.json5         regras cross-cutting apontadas por ≥2 revisores de territórios diferentes
 O painel de MÉRITO das sondas POR-QUÊ (lido por `probes check`) é outro arquivo:
-  <alvo>/.swarm/probes/panel/<agente>.json5 = {<id da sonda>: "PASS"|"FAIL"} (comando `panel why`).
+  <alvo>/.swarm/regeneracao/sondas/panel/<agente>.json5 = {<id da sonda>: "PASS"|"FAIL"} (comando `panel why`).
 
 Revisores: 2 adjacentes pelo knowledge/deps.json5 (maior nº de arestas nos dois sentidos; empate por nome;
 sem vizinho suficiente → `fallback` determinístico) + 1 cético externo (`cetico`, de preferência outro modelo).
@@ -22,7 +22,7 @@ Confirmação (só objeção confirmada vai para o autor):
 import os
 import re
 
-from cslib import CsError
+from cslib import CsError, zonas
 from cslib.paths import STATE_DIR
 from facts import store
 
@@ -48,7 +48,7 @@ def pdir(target, *parts):
 def load_team(target):
     team = store.read5(store.sp(target, "team.json5"), required=True)
     if not team.get("agents"):
-        raise CsError("team.json5 sem agentes", "rode `cs.py team derive`")
+        raise CsError("%s sem agentes" % zonas.rotulo("team.json5"), "rode `cs.py team derive`")
     return team
 
 
@@ -91,11 +91,11 @@ def plan(target):
         try:
             build_maps(target)
         except TeamErr as exc:
-            raise CsError("knowledge/deps.json5 ausente e `team maps` falhou: %s" % exc.message,
+            raise CsError("%s ausente e `team maps` falhou: %s" % (zonas.rotulo("knowledge/deps.json5"), exc.message),
                           exc.hint or "rode `cs.py team maps` e veja o erro")
         deps = store.read5(dp, required=False, default=None)
         if deps is None:
-            raise CsError("knowledge/deps.json5 ausente", "rode `cs.py team maps` antes de planejar o painel")
+            raise CsError("%s ausente" % zonas.rotulo("knowledge/deps.json5"), "rode `cs.py team maps` antes de planejar o painel")
     w = adjacency(deps)
     by = {a["name"]: a for a in team["agents"]}
     names = sorted(by)
@@ -125,7 +125,7 @@ def load_plan(target, team=None):
     p = pdir(target, "plan.json5")
     doc = store.read5(p, required=False, default=None)
     if doc is None:
-        raise CsError("panel/plan.json5 ausente", "rode `cs.py panel plan`")
+        raise CsError("%s ausente" % zonas.rotulo("panel/plan.json5"), "rode `cs.py panel plan`")
     if team is not None and doc.get("roster_sha256") != roster_sha(team):
         raise CsError("roster mudou depois do plano do painel", "rode `cs.py panel plan` de novo", code=1)
     return doc
@@ -237,7 +237,7 @@ def _own_file_only(team, pl, agent, reviewer, path):
     if parts[0] in known and parts[1] in known and (parts[0], parts[1]) != (agent, reviewer):
         raise CsError("arquivo %s é das objeções de %s sobre %s, não de %s sobre %s (um revisor não grava nem "
                       "sobrescreve as de outro)" % (os.path.basename(path), parts[1], parts[0], reviewer, agent),
-                      "grave as objeções de %s em .swarm/tmp/panel/%s.%s.json5" % (reviewer, agent, reviewer))
+                      "grave as objeções de %s em .swarm/trabalho/temporario/panel/%s.%s.json5" % (reviewer, agent, reviewer))
 
 
 def record(target, agent, reviewer, path, role=None):
@@ -265,7 +265,7 @@ def record(target, agent, reviewer, path, role=None):
             if obj.get(k) and obj[k] != want:
                 raise CsError("objeções dizem %s=%s, mas o registro é de %s (um revisor não grava nem sobrescreve "
                               "as objeções de outro)" % (k, obj[k], want),
-                              "confira --card/--reviewer (ou o JSON devolvido pelo subagente); se o arquivo foi "
+                              "confira --card/--revisor (ou o JSON devolvido pelo subagente); se o arquivo foi "
                               "regravado por outro revisor, peça ao dono que o grave de novo")
     errs = validate_review(obj)
     if errs:
@@ -507,13 +507,13 @@ def _why_out_ok(target, out):
     root = os.path.realpath(target)
     if out != root and not out.startswith(root + os.sep):
         return True
-    return out.startswith(os.path.join(root, STATE_DIR, "tmp") + os.sep)
+    return out.startswith(store.sp(root, "tmp") + os.sep)
 
 
 def why_pack(target, agent, out):
     """`panel why pack <agente> --out <dir>` → <dir>/pack.json5 {kind: "why-pack", agent, judges: 3,
     items: [{probe, question, answer, evidence, gabarito_fonte, probe_sha256}], judge_file, judge_format}.
-    `answer`/`evidence` = resposta do exame do agente (caminho único `.swarm/probes/exams/<a>.answers.json5`);
+    `answer`/`evidence` = resposta do exame do agente (caminho único `.swarm/regeneracao/sondas/exams/<a>.answers.json5`);
     `gabarito_fonte` = `answer.source` da sonda no bank (o juiz abre a fonte que define a resposta certa).
     Re-empacotar o mesmo <dir> apaga os votos antigos (j*.json5): voto vale só para o pacote atual."""
     import glob
@@ -523,9 +523,9 @@ def why_pack(target, agent, out):
     from probes.generate import load_bank, probe_sha
     out = os.path.realpath(os.path.abspath(os.path.expanduser(out)))
     if not _why_out_ok(target, out):
-        raise CsError("--out dentro do alvo só em %s/tmp/ (senão o pacote polui o produto): %s" % (STATE_DIR, out),
+        raise CsError("--out dentro do alvo só em %s/ (senão o pacote polui o produto): %s" % (store.sp(os.path.realpath(target), "tmp"), out),
                       "use %s/why/%s ou um diretório fora do alvo"
-                      % (os.path.join(os.path.realpath(target), STATE_DIR, "tmp"), agent))
+                      % (store.sp(os.path.realpath(target), "tmp"), agent))
     if os.path.isdir(out) and os.listdir(out):
         old = os.path.join(out, "pack.json5")
         prev = json5io.load(old) if os.path.isfile(old) else None
@@ -677,9 +677,9 @@ def pack(target, agent, role, out, reviewer=None):
         raise CsError("%s sem cartão" % agent, "rode `cs.py team card set %s --file ...`" % agent)
     out = os.path.realpath(os.path.abspath(out))
     root = os.path.realpath(target)
-    sp_tmp = os.path.join(root, STATE_DIR, "tmp")
+    sp_tmp = store.sp(root, "tmp")
     if (out == root or out.startswith(root + os.sep)) and not out.startswith(sp_tmp + os.sep):
-        raise CsError("--out dentro do alvo só em .swarm/tmp/ (senão o pacote polui o produto): %s" % out,
+        raise CsError("--out dentro do alvo só em .swarm/trabalho/temporario (senão o pacote polui o produto): %s" % out,
                       "use %s/<nome> ou um diretório fora do alvo" % sp_tmp)
     if os.path.isdir(out) and os.listdir(out):
         if not os.path.isfile(os.path.join(out, "pack.json5")):

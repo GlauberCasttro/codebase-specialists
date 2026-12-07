@@ -1,9 +1,9 @@
 """Aprovação do roster (specialize.2) e ciclo de vida dos cartões (specialize.3, rt.4).
 
-Aprovações (append-only): .swarm/team-approvals.jsonl
+Aprovações (append-only): .swarm/projeto/aprovacoes/team-approvals.jsonl
   {ts, by, note, roster_sha256, agents[]}; roster = [{name, kind, territory, reads}] ordenado por nome
   (cartões fora do hash: redigir cartão não invalida a aprovação; mudar roster invalida).
-Status dos cartões: .swarm/cards/status.json5
+Status dos cartões: .swarm/regeneracao/cartoes/status.json5
   {<agente>: {drafted: {at, sha256, by}, revised?: {at, sha256, panel_sha256, note, changed}}}
   sha256 = JSON canônico do cartão. Cartão alterado fora de `team card set|revise` = não conta.
 """
@@ -13,6 +13,7 @@ import os
 
 from cslib import jsonio
 from cslib import log as cslog
+from cslib import zonas
 from team._shared_tmp.common import CsError, read_json, sp_path, write_json
 from team._shared_tmp.factsio import Facts
 
@@ -48,7 +49,7 @@ def agent_of(team, name):
     for a in team.get("agents") or []:
         if a.get("name") == name:
             return a
-    raise CsError("agente inexistente no team.json5: %s" % name,
+    raise CsError("agente inexistente em %s: %s" % (zonas.rotulo("team.json5"), name),
                   "agentes: %s" % ", ".join(a.get("name", "?") for a in team.get("agents") or []))
 
 
@@ -84,7 +85,7 @@ def approve(target, by, note, simulated=False):
         raise CsError("--by vazio", "informe quem aprovou (nome do usuário)")
     team = load_team(target)
     if not team.get("agents"):
-        raise CsError("team.json5 sem agentes", "rode `cs.py team derive`")
+        raise CsError("%s sem agentes" % zonas.rotulo("team.json5"), "rode `cs.py team derive`")
     errs = roster_errors(target, team)
     if errs:
         raise CsError("roster inválido não pode ser aprovado:\n  - " + "\n  - ".join(errs[:10]),
@@ -419,7 +420,7 @@ def card_revise(target, name, path=None, note=""):
         refine = refine_slot(target, name, st[name])
         cur_miss = _existence_missing(target, team, name) if (path and ag.get("card")) else []
         if refine is None and not cur_miss:
-            raise CsError("painel de %s não consolidado (.swarm/panel/%s.json5)" % (name, name),
+            raise CsError("painel de %s não consolidado (%s)" % (name, zonas.rotulo("panel/%s.json5" % name)),
                           "rode `cs.py panel consolidate` antes da revisão do autor; sem painel só vale o conserto "
                           "de existência (`--file` com o cartão que zera as citações inexistentes do cartão atual)")
         fix = refine is None
@@ -450,7 +451,7 @@ def card_revise(target, name, path=None, note=""):
             raise CsError("revisão sem mudança exige --note com o porquê")
         card = ag.get("card")
         if not card:
-            raise CsError("%s sem cartão no team.json5" % name)
+            raise CsError("%s sem cartão em %s" % (name, zonas.rotulo("team.json5")))
         miss = _existence_missing(target, team, name)
         if miss:
             raise CsError("revisão sem mudança de %s recusada: o cartão cita %d referência(s) inexistente(s) ou "

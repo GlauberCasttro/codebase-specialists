@@ -1,8 +1,12 @@
 """team.json sintético (2 devs, 1 gate, 1 qa) + facts/ mínimos, num repo temporário."""
 import json
 import os
+import sys
 import tempfile
 from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from cslib.paths import swarm_path  # noqa: E402
 
 
 def team():
@@ -53,7 +57,7 @@ def team():
                 "facts_used": [], "invariants": [],
             },
             {
-                "name": "reviewer", "kind": "gate", "territory": [], "reads": ["src/**"],
+                "name": "revisor", "kind": "gate", "territory": [], "reads": ["src/**"],
                 "tools": ["Read", "Grep", "Glob", "Bash"], "model": "inherit",
                 "card": {
                     "description": "Use para revisar uma entrega antes do aceite; devolve PASS, FAIL ou NEEDS_SPECIALIST.",
@@ -136,19 +140,50 @@ def make_repo():
         (root / p).parent.mkdir(parents=True, exist_ok=True)
         (root / p).write_text("x = 1\n")
     write_team(root, team())
-    fdir = root / ".swarm" / "facts"
-    fdir.mkdir(parents=True, exist_ok=True)
-    for name, data in list(facts().items()) + list(scan_facts().items()):
+    for name, data in list(facts().items()) + list(scan_facts().items()):  # inventário e grafo vão para regeneracao/
         name = name if name.endswith(".json5") else name + "5"
-        (fdir / name).write_text("// fixture\n" + json.dumps(data, ensure_ascii=False))
-    kdir = root / ".swarm" / "knowledge"
-    kdir.mkdir(parents=True, exist_ok=True)
+        dest = Path(swarm_path(str(root), "facts", name))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text("// fixture\n" + json.dumps(data, ensure_ascii=False))
     for name, data in knowledge_maps().items():
-        (kdir / name).write_text("// fixture (construtor de team)\n" + json.dumps(data, ensure_ascii=False))
+        dest = Path(swarm_path(str(root), "knowledge", name))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text("// fixture (construtor de team)\n" + json.dumps(data, ensure_ascii=False))
     return str(os.path.realpath(str(root)))
 
 
 def write_team(root, data):
-    d = Path(root) / ".swarm"
-    d.mkdir(parents=True, exist_ok=True)
-    (d / "team.json5").write_text("// fixture\n" + json.dumps(data, ensure_ascii=False, indent=2))
+    dest = Path(swarm_path(str(root), "team.json5"))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text("// fixture\n" + json.dumps(data, ensure_ascii=False, indent=2))
+
+
+# Flags em português dos textos emitidos que a tabela única do motor (nomes.json5) ainda não traz; sai daqui quando trouxer.
+_FLAGS_SO_AQUI = {"--titulo": "--title", "--resumo": "--summary", "--verificacao": "--verify-cmd",
+                  "--caminho-permitido": "--allowed-path", "--pedido": "--request", "--errado": "--wrong",
+                  "--certo": "--right"}
+
+
+def para_en(binario, tokens):
+    """Traduz os tokens de um comando citado nos textos (subcomando, valor, flags) para o inglês que o motor aceita
+    por baixo; o teste executa o exemplo citado sem depender de o motor já falar português. `binario`: o nome citado
+    (`cs-estado`...); `tokens`: o que vem depois dele. Fonte: a tabela única do motor + `_FLAGS_SO_AQUI`."""
+    import importlib
+    eng = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "harness", "engine")
+    if eng not in sys.path:
+        sys.path.insert(0, eng)
+    nomes = importlib.import_module("nomes")
+    out = list(tokens)
+    sub = nomes.subcomando_en(binario, out[0]) if out else None
+    if sub:
+        out[0] = sub
+        val = nomes.valor_en(binario, sub, out[1]) if len(out) > 1 else None
+        if val:
+            out[1] = val
+    for i, t in enumerate(out):
+        if t.startswith("--"):
+            nome = t.partition("=")[0]
+            en = nomes.flag_en(t) or (_FLAGS_SO_AQUI[nome] + t[len(nome):] if nome in _FLAGS_SO_AQUI else None)
+            if en:
+                out[i] = en
+    return out

@@ -1,9 +1,9 @@
 <!-- resume-stamp
 FEATURES: iter31
 BRANCH: release/desenv-mac
-HEAD: 30ae743
-PRODUTO: b23170dcb97c2a890b4ea25a58f93eefaafdb00e
-ESTADO: d0470d54f14c858ee73ad8ade86a248a43fc94ba
+HEAD: 520c8bb
+PRODUTO: 5565a028c57742fb9123e930f6b5447228ac08c9
+ESTADO: b46e8fa64011b48cce2b024bc60124d85676ce69
 GATE: PENDENTE
 -->
 
@@ -37,30 +37,32 @@ arquivos sujos da skill: 4
 ## Onde paramos
 - **iter30 ENTREGUE** (0.18.0, `4a69380` + oráculo iter29 `30ae743`, 2026-11-26). Skill instalada nesta máquina ainda
   = 0.17.0 (por decisão do founder, `/install` só depois da iter31).
-- **iter31 fase 1 (nomes em português), 3/16 marcadas DONE** (01 oráculo, 02 tabela, 06 emissor). **03 MOTOR-PT e 04
-  INSTALADOR-PT aprovadas** pela revisão final opus (Handoffs escritos), falta só marcar depois da régua completa. 05
-  SCRIPTS-PT aprovada, aberta para um ciclo curto (mem.py na tabela única + teste de igualdade). 07 DOCS-PT entregue,
-  aberta para um ciclo curto (regerar `docs/06` com `gerar_referencia_cli.py --write` depois da 03/04) + revisão.
-- Régua completa da cópia (`local/tech-lead/iter31/regua-fase1-c.txt`) estava rodando ao salvar: se não tiver
-  `RESULTADO:`, rode de novo. Campanha iter31 no motor: intake, oráculo e base fechados (base 25/82); diagnóstico e
-  plano pendentes (DEFEITOS.json5/PLANO.json5 da E2, como na iter30).
+- **iter31 fase 1 (nomes em português), 2/16 DONE** (01 oráculo, 02 tabela). A régua completa `regua-fase1-c.txt`
+  (2026-11-27 22:13) deu **VERMELHO** nos 2 Pythons: doctests (2/1 falhas), emit (3), upgrade (1). Daí (22:27):
+  **04 REJEITADA ciclo 3** (`test_commit_pelo_hook_sem_no_verify`: `_remove` não remove os binários antigos e o
+  pre-commit barra o commit de upgrade); **06 REABERTA ciclo 3** (textos emitidos com 2º nível antigo depois da D-74;
+  test_iter23/test_iter21 esperam nomes antigos); 05 e 07 em ciclo 2 (mem.py na tabela única; regerar `docs/06`). 03
+  segue IN_PROGRESS (aprovada pelo revisor, não marcada). O 03 ciclo 3 foi o último antes de escalar ao founder.
+- **Rodada fase1-d despachada** (22:29, 4 executores opus: 04, 05, 06, 07 — `despachos-fase1-d.txt`); o escopo do que
+  mudou na cópia está em `escopo-fase1-d.json` (22:40, 23 arquivos). **Sem conferência, revisão nem régua depois
+  dela.** Os ciclos de 04 e 06 são o 3º (teto): se falharem de novo, escala ao founder.
+- Commit `520c8bb ajustes` (founder, 2026-11-28): estado da iter31 + oráculo `campanhas/iter31/` + `.vscode/`.
+  Campanha iter31 no motor: intake, oráculo e base fechados (base 25/82); diagnóstico e plano pendentes.
 - Decisões do founder nesta fase: D-73 (termo técnico em inglês; 7 flags), D-74 (regra do 2º nível), D-75
   (`test_iter30_git.py` na 03). iter32 = B-104 + B-106 (guard), depois da iter31.
 
 ## Próximos passos
-1. Régua: `CS_DEV_SKILL_DIR=$PWD/local/work/iter31/codebase-specialists nohup python3 .claude/tools/e2e.py rodar
-   --suites harness,harness-dev,cslib,doctests,emit,facts,interview,memory,panel,probes,sanitize,scan,stage,team,upgrade,verify,evals
-   > local/tech-lead/iter31/regua-fase1-c.txt` (o `CS_DEV_SKILL_DIR` é obrigatório: sem ele o e2e mede o projeto vivo).
-   Verde (fora doctests/memória da 05/07) ⇒ `feature.py task marcar iter31 03-TASK-MOTOR-PT|04-TASK-INSTALADOR-PT
-   --status DONE --gate PASS`.
-2. Ciclo 2 da 05 (mem.py consulta/iguala a tabela única; flags `--texto/--caminhos/--escopo/--tarefa/--fato/--porque`)
-   e da 07 (regerar `docs/06`, conferir doctests nos 2 Pythons) → revisões → DONE.
+1. Conferir a rodada fase1-d na cópia (`tech_lead.py snap` contra `antes-fase1-d.json`; tocados ⊆ permitidos por
+   task) e rodar a régua completa de novo, SEM executor escrevendo: `CS_DEV_SKILL_DIR=$PWD/local/work/iter31/codebase-specialists
+   nohup python3 .claude/tools/e2e.py rodar --suites harness,harness-dev,cslib,doctests,emit,facts,interview,memory,panel,probes,sanitize,scan,stage,team,upgrade,verify,evals
+   > local/tech-lead/iter31/regua-fase1-d.txt`.
+2. Verde ⇒ revisão isolada (`/revisor`) de 04/05/06/07 → `feature.py task marcar` 03, 04, 05, 06, 07 (DONE/PASS com
+   Handoff). Vermelho em 04 ou 06 ⇒ teto de 3 ciclos atingido: escalar ao founder com a falha.
 3. 08 QA-FASE1: as decisões acima com o founder (mudanças oficiais vendo o diff) → portão com `nohup` → fase 2 (09–14,
    zonas) → 15 → 16 → `/fechar-feature` → `/install` (0.19.0).
 
 ## Estado do ambiente
-- Git: `release/desenv-mac` @ 30ae743 (+ o commit de estado deste save). Fora do commit do save: `.vscode/` (do VS
-  Code) e `campanhas/iter31/` + a linha da iter31 em `campanhas/README.md` (são da campanha; entram com a feature).
+- Git: `release/desenv-mac` @ 520c8bb (worktree limpo). `.vscode/` e `campanhas/iter31/` já entraram no `520c8bb`.
 - Cópia de trabalho da iter31: `local/work/iter31/codebase-specialists` (02–07 aplicadas). Evidências, snapshots,
   permitidos/tocados por task e réguas em `local/tech-lead/iter31/`. Rascunho do oráculo em `local/rascunho-iter31/`.
 - Custo medido da iter31 até aqui (`custo.py resumo --feature iter31`): opus 11 despachos/316 turnos, sonnet 8/433,
@@ -78,3 +80,5 @@ arquivos sujos da skill: 4
 - archive/iter30/iter30.md · features/iter31/ (FEATURE com a árvore, 16 TASKS com Handoffs de 01–04 e 06) ·
   frentes/frente-portugues/ · DECISIONS D-64..D-75 · BACKLOG B-97..B-106 · campanhas/iter31/oraculo (congelado
   `413497fb4f7d`) · local/tech-lead/iter31/ · local/fechar-iter30/
+
+_contexto reconstruído do log_

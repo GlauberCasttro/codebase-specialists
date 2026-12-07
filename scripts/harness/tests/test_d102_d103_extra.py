@@ -73,7 +73,7 @@ class TestD102(Base):
         code, out, _ = cs(self.root, "next")
         self.assertEqual(code, 0)
         self.assertIn("FANTASMA", out)
-        self.assertIn("cs-state return --task T-1", out)
+        self.assertIn("cs-estado devolver --tarefa T-1", out)
         cmds.return_(self.root, A, "T-1", "despacho fantasma")
         self.assertEqual((self.task()["attempts"], self.task().get("change_base")), (0, None))
         cmds.retry(self.root, A, "T-1", findings="despacho fantasma")

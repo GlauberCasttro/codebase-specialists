@@ -1,0 +1,9 @@
+#!/bin/sh
+# cs-autonomo — piloto do modo autônomo `mandato` (M5) (gerado por `cs.py harness install`; qualquer plataforma).
+# Raiz: $CLAUDE_PROJECT_DIR, senão o projeto onde este arquivo está instalado (.swarm/motor/comandos/../../..).
+# Portões humanos (aprovar/emendar/resolver/parar/abortar) exigem --por <humano>; o guard bloqueia o modelo.
+# `aprovar` pede ainda a SENHA do humano no terminal (eco desligado; 1ª vez: `cs-autonomo senha definir`);
+# `cs-autonomo conferir` (humano, com a senha) recalcula os selos HMAC das aprovações.
+HERE=$(cd "$(dirname "$0")" 2>/dev/null && pwd -P)
+ROOT=${CLAUDE_PROJECT_DIR:-$(cd "$HERE/../../.." 2>/dev/null && pwd -P)}
+exec python3 "$HERE/../harness/auto.py" --root "$ROOT" "$@"

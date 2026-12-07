@@ -34,7 +34,7 @@ class TestPreCommitEsperaAceite(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn("FORA: %s " % REL, out)
         self.assertIn("T-1", out)
-        self.assertIn("accept", out)
+        self.assertIn("aceitar", out)
 
     def test_returned_staged_barra(self):
         fixture.submit_ok(self.root)

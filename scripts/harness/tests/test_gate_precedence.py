@@ -34,7 +34,7 @@ class TestGatePrecedence(unittest.TestCase):
             cmds.accept(self.root, A, "T-1")
         task = hcore.find(hcore.load_board(self.root), "task", "T-1")
         self.assertEqual(engine.review_outcome(task), "FAIL")
-        self.assertIn("reject", views.next_for(self.ctx(), "deleg", self.deleg()))
+        self.assertIn("rejeitar", views.next_for(self.ctx(), "deleg", self.deleg()))
 
     def test_needs_specialist_routes_and_is_resolved_by_specialist(self):
         cmds.review(self.root, A, "T-1", "reviewer", "NEEDS_SPECIALIST", "toca credencial: security")
@@ -42,7 +42,7 @@ class TestGatePrecedence(unittest.TestCase):
         self.assertEqual(engine.review_outcome(task), "NEEDS_SPECIALIST")
         nxt = views.next_for(self.ctx(), "deleg", self.deleg())
         self.assertIn("security", nxt)
-        self.assertNotIn("reject", nxt)
+        self.assertNotIn("rejeitar", nxt)
         with self.assertRaises(Refused):
             cmds.accept(self.root, A, "T-1")
         cmds.review(self.root, A, "T-1", "security", "PASS", "sem segredo em discount.py:1")

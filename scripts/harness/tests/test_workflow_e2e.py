@@ -147,12 +147,12 @@ class E2E(unittest.TestCase):
     # --- cs-state
     def ok(self, root, *args, actor=None):
         code, out, err = cs(root, *args, actor=actor)
-        self.assertEqual(code, 0, "cs-state %s → exit %d\n%s%s" % (" ".join(args), code, out, err))
+        self.assertEqual(code, 0, "cs-estado %s → exit %d\n%s%s" % (" ".join(args), code, out, err))
         return out
 
     def refused(self, root, *args, actor=None):
         code, out, err = cs(root, *args, actor=actor)
-        self.assertEqual(code, 1, "cs-state %s deveria ser RECUSADO (exit 1), deu %d\n%s%s" % (" ".join(args), code, out, err))
+        self.assertEqual(code, 1, "cs-estado %s deveria ser RECUSADO (exit 1), deu %d\n%s%s" % (" ".join(args), code, out, err))
         return out + err
 
     # --- processo épico → feature → story (CLI)
@@ -268,12 +268,12 @@ class E2E(unittest.TestCase):
 # ------------------------------------------------------------------ 1. fluxo completo + ondas + fechamento de níveis
 class TestFluxoCompleto(E2E):
     def _team_with_shared(self, root):
-        with open(os.path.join(root, hcore.STATE_DIR, "team.json5"), encoding="utf-8") as f:
+        with open(hcore.zpath(root, "team.json5"), encoding="utf-8") as f:
             team = j5.loads(f.read())
         for a in team["agents"]:
             if a["name"] in ("dev-billing", "dev-users"):
                 a["territory"] = list(a["territory"]) + ["src/shared/**"]
-        with open(os.path.join(root, hcore.STATE_DIR, "team.json5"), "w", encoding="utf-8") as f:
+        with open(hcore.zpath(root, "team.json5"), "w", encoding="utf-8") as f:
             f.write(j5.dumps(team))
         fixture.write(root, "src/shared/util.py", "SHARED = 0\n")
         commit_all(root, "time com src/shared/** compartilhado")
@@ -372,7 +372,7 @@ class TestVerifyReview(E2E):
         self.assertTrue(task(root, t).get("reject_reason"))
         self.assertNotIn("environment", failure_kinds(root, t), "falha de asserção não é ambiente")
         self.refused(root, "accept", "--task", t)
-        self.assertIn("cs-state retry --task %s" % t, self.ok(root, "next"))
+        self.assertIn("cs-estado repetir --tarefa %s" % t, self.ok(root, "next"))
         self.ok(root, "retry", "--task", t, "--findings", "RATE deve ser 30 (tests/test_discount.py)")
         self.assertEqual((deleg(root, t)["state"], int(deleg(root, t)["retries"])), ("BRIEFED", 1))
         self.dispatch(root, t, "dev-billing", "tu-2")
@@ -394,7 +394,7 @@ class TestVerifyReview(E2E):
         self.verify_pass(root, t)
         self.review(root, t, "FAIL")
         self.refused(root, "accept", "--task", t)  # FAIL vence
-        self.assertIn("cs-state reject --task %s" % t, self.ok(root, "next"))
+        self.assertIn("cs-estado rejeitar --tarefa %s" % t, self.ok(root, "next"))
         self.ok(root, "reject", "--task", t, "--reason", "review FAIL: arredondamento errado")
         self.assertEqual(deleg(root, t)["state"], "REJECTED")
         self.ok(root, "retry", "--task", t, "--findings", "corrigir arredondamento")
@@ -445,7 +445,7 @@ class TestEscaladaSaidas(E2E):
             out = self.ok(root, "abstain", "--task", t, "--kind", "spec_ambiguous", "--reason", "AC-1 ambíguo",
                           actor="dev-billing")
             self.assertEqual(deleg(root, t)["state"], "ABSTAINED")
-        for saida in ("retry --task %s" % t, "reroute --task %s" % t, "drop --task %s" % t):
+        for saida in ("repetir --tarefa %s" % t, "redirecionar --tarefa %s" % t, "descartar --tarefa %s" % t):
             self.assertIn(saida, out + self.ok(root, "next"), "as três saídas devem aparecer com comando pronto")
         # nenhuma outra transição destrava: só as três saídas humanas
         self.refused(root, "accept", "--task", t)
@@ -743,7 +743,7 @@ class TestAutonomoE2E(E2E):
         m = autonomy.load(root)
         self.assertEqual((m["state"], m["escalation"]["condition"]), ("ESCALATED", "material_ambiguity"))
         nxt = self.ok(root, "next")
-        self.assertIn("autonomy resume --decision", nxt)
+        self.assertIn("autonomia retomar --decisao", nxt)
 
         # humano decide: retoma o mandato E a delegação
         self.ok(root, "autonomy", "resume", "--decision", "desconto sobre o subtotal")
@@ -758,7 +758,7 @@ class TestAutonomoE2E(E2E):
         rep = json.loads(json.dumps(j5.loads(self.ok(root, "autonomy", "report"))))
         self.assertEqual(rep["state"], "DONE", rep)
         self.assertEqual(autonomy.load(root)["state"], "DONE")
-        self.assertTrue(os.path.isfile(os.path.join(root, hcore.STATE_DIR, "session", "resume.json5")),
+        self.assertTrue(os.path.isfile(hcore.zpath(root, "session/resume.json5")),
                         "checkpoint automático (cs-session save) a cada delegação ACCEPTED")
         self.assert_coerente(root)
 

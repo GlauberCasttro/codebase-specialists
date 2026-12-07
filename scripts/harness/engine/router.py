@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""router — cs-route: delegar ao modelo mais barato que resolve (ARCHITECTURE §8-undecies).
+"""router — cs-rota: delegar ao modelo mais barato que resolve (ARCHITECTURE §8-undecies).
 
 Reimplementação compacta e independente das lições do model-router do servico-parametros:
 - sinal de complexidade SÓ do brief estruturado (classe, nº allowed_paths, LOC, hot_path, invariantes,
@@ -22,6 +22,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import hcore  # noqa: E402
+import nomes  # noqa: E402
 import j5  # noqa: E402
 
 
@@ -187,10 +188,10 @@ def dispatch_model_problems(ctx, deleg, a):
         return []
     got = a.get("model")
     if not got:
-        return ["despacho sem model: passe model=%r (recomendação de cs-route) ou registre override com motivo "
-                "(cs-route override %s --model X --reason ...)" % (exp, deleg["id"])]
+        return ["despacho sem model: passe model=%r (recomendação de cs-rota) ou registre override com motivo "
+                "(cs-rota sobrepor %s --modelo X --motivo ...)" % (exp, deleg["id"])]
     if got != exp:
-        return ["model=%r ≠ %s %r: use o recomendado ou cs-route override %s --model %s --reason ..." % (got, why, exp, deleg["id"], got)]
+        return ["model=%r ≠ %s %r: use o recomendado ou cs-rota sobrepor %s --modelo %s --motivo ..." % (got, why, exp, deleg["id"], got)]
     return []
 
 
@@ -234,7 +235,7 @@ def measured(root, deleg_id, model):
 
 def anular(root, target_at, motivo):
     if not motivo:
-        raise hcore.Refused("anular exige --reason")
+        raise hcore.Refused("anular exige --motivo")
     if not any(r.get("at") == target_at for r in read_ledger(root)):
         raise hcore.Refused("nenhuma linha com at=%s" % target_at)
     return _append(root, {"event": "anulacao", "target_at": target_at, "motivo": motivo})
@@ -260,14 +261,14 @@ def stats(root):
             "priors": priors(root, c)}
 
 
-# tabela de alias: flags pt aceitas (depreciadas) do cs-route; valem como a flag en, com UM aviso por chamada
-PT_FLAGS = {"--procedencia": "--provenance", "--motivo": "--reason"}
+# flags pt <-> en: fonte ÚNICA é nomes.json5 (o parser aceita os dois; o en segue aceito por baixo, sem aviso)
+PT_FLAGS = nomes.flags_pt_en()
 
 
 def main(argv=None):
     import cmds
     import engine
-    ap = argparse.ArgumentParser(prog="cs-route")
+    ap = argparse.ArgumentParser(prog="cs-rota")
     ap.add_argument("--root")
     sub = ap.add_subparsers(dest="cmd")
     r = sub.add_parser("recommend")
@@ -285,7 +286,8 @@ def main(argv=None):
     an.add_argument("--at", required=True)
     an.add_argument("--reason", dest="motivo", required=True)
     sub.add_parser("stats")
-    a = ap.parse_args(hcore.rewrite_pt_flags(sys.argv[1:] if argv is None else argv, PT_FLAGS, "cs-route"))
+    hcore.localizar(ap, "cs-route")
+    a = ap.parse_args(hcore.rewrite_pt_flags(sys.argv[1:] if argv is None else argv, PT_FLAGS, "cs-rota"))
     try:
         root = hcore.resolve_root(a.root)
         if a.cmd == "recommend":
@@ -325,7 +327,7 @@ def main(argv=None):
         sys.stderr.write(e.render() + "\n")
         return 1
     except hcore.StateError as e:
-        sys.stderr.write("cs-route: %s\n" % e)
+        sys.stderr.write("cs-rota: %s\n" % e)
         return 2
     return 0
 

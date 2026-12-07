@@ -31,7 +31,7 @@ RIGHT = "somar centavos inteiros no total"
 
 
 def enable_claude(root):
-    with open(os.path.join(root, ".swarm", "run.json5"), "w") as f:
+    with open(os.path.join(root, ".swarm", "projeto", "execucao.json5"), "w") as f:
         f.write(j5.dumps({"platforms": ["claude-code"]}))
 
 
@@ -163,7 +163,7 @@ class TestF3DesatualizadoXAdulterado(Base):
     def test_team_mudou_e_desatualizado_nao_adulterado(self):
         self.corr()
         self.assertEqual(mem.check_notebook(self.root, AG), [])
-        tp = os.path.join(self.root, ".swarm", "team.json5")
+        tp = os.path.join(self.root, ".swarm", "projeto", "time.json5")
         team = j5.load(tp)
         team["agents"][0]["card"]["footguns"].append({"text": "nova armadilha do cartão"})
         writeb(tp, j5.dumps(team).encode("utf-8"))
@@ -173,7 +173,7 @@ class TestF3DesatualizadoXAdulterado(Base):
         self.assertEqual(len(msgs), 1)
         self.assertIsInstance(msgs[0], str)
         self.assertNotIn("adulterado", msgs[0])
-        self.assertIn("cs-mem notebook", msgs[0])
+        self.assertIn("cs-memoria caderno", msgs[0])
         code, out, err = cli(self.root, "notebook", "--agent", AG, "--check")
         self.assertEqual(code, 0, "desatualizado é aviso:\n" + out + err)
         self.assertIn("desatualizado", out + err)
@@ -184,7 +184,7 @@ class TestF3DesatualizadoXAdulterado(Base):
 
     def test_glossario_mudou_e_desatualizado(self):
         self.corr()
-        gp = os.path.join(self.root, ".swarm", "facts", "glossary.json5")
+        gp = os.path.join(self.root, ".swarm", "projeto", "fatos", "glossary.json5")
         g = j5.load(gp)
         g.append({"id": "term.desconto", "term": "discountRate", "canonical": "taxa de desconto",
                   "scope": ["src/billing/**"], "evidence": [{"file": "src/billing/total.py", "line": 1}]})
@@ -236,7 +236,7 @@ class TestF4CRLF(Base):
 # ------------------------------------------------------------------------------------------- F5
 class TestF5BomEMarcadorOrfao(Base):
     def count_start(self):
-        return read(nb_path(self.root)).count("cs-mem:inicio")
+        return read(nb_path(self.root)).count("cs-memoria:inicio")
 
     def test_bom_nao_duplica_o_bloco(self):
         l1, _ = self.corr()
@@ -257,7 +257,7 @@ class TestF5BomEMarcadorOrfao(Base):
         self.assertNotEqual(mem.check_notebook(self.root, AG), [])
         mem.retract(self.root, l1["id"], "errada")
         t = read(p)
-        self.assertEqual(t.count("cs-mem:inicio"), 1, t)
+        self.assertEqual(t.count("cs-memoria:inicio"), 1, t)
         self.assertNotIn(l1["id"], t, "bloco velho (órfão) não sobra na área livre")
         self.assertIn("- nota orfa", t)
 
@@ -319,7 +319,7 @@ class TestF6RightDiferente(Base):
 class TestF7Decaimento(unittest.TestCase):
     def setUp(self):
         self.root = os.path.realpath(fixture.tempfile.mkdtemp(prefix="cs-mem-f7-"))
-        os.makedirs(os.path.join(self.root, ".swarm", "state"))
+        os.makedirs(os.path.join(self.root, ".swarm", "trabalho", "estado"))
 
     def tearDown(self):
         shutil.rmtree(self.root, ignore_errors=True)
@@ -344,7 +344,7 @@ class TestF7Decaimento(unittest.TestCase):
 
     def test_modo_arvore(self):
         self.lesson()
-        with open(os.path.join(self.root, ".swarm", "events.jsonl"), "w") as f:
+        with open(os.path.join(self.root, ".swarm", "trabalho", "eventos.jsonl"), "w") as f:
             f.write("")
         os.makedirs(os.path.join(self.root, ".swarm", ".engine"))
         with open(os.path.join(self.root, ".swarm", ".engine", "projection.json5"), "w") as f:
@@ -354,7 +354,7 @@ class TestF7Decaimento(unittest.TestCase):
 
     def test_modo_plano_continua(self):
         self.lesson()
-        with open(os.path.join(self.root, ".swarm", "state", "board.json5"), "w") as f:
+        with open(os.path.join(self.root, ".swarm", "trabalho", "estado", "board.json5"), "w") as f:
             f.write(j5.dumps(self.board()))
         self.assertEqual(self.run_decay(), "archived")
 
@@ -373,7 +373,7 @@ class TestF8SemEfeitoColateral(Base):
         self.assertTrue(json.loads(out)["results"])
 
     def test_dry_run_nao_move_agentes_antigos(self):
-        old = os.path.join(self.root, ".swarm", "memory", "agents")
+        old = os.path.join(self.root, ".swarm", "trabalho", "memoria", "agents")
         os.makedirs(old)
         with open(os.path.join(old, AG + ".json5"), "w") as f:
             f.write(j5.dumps({"agent": AG, "lessons": []}))
@@ -381,7 +381,10 @@ class TestF8SemEfeitoColateral(Base):
                              "--dry-run", "--supersedes", "L-dev-billing-00000000")
         self.assertEqual(code, 0, err)
         self.assertTrue(os.path.isfile(os.path.join(old, AG + ".json5")), "dry-run não pode mover arquivos")
-        self.assertFalse(os.path.exists(mem.lessons_path(self.root, AG)))
+        # iter31: `memory/agents` e `state/memory/agents` são a MESMA pasta (trabalho/memoria/agents); nada a mover
+        self.assertEqual(mem.lessons_path(self.root, AG), os.path.join(old, AG + ".json5"))
+        with open(mem.lessons_path(self.root, AG)) as f:
+            self.assertEqual(j5.loads(f.read()), {"agent": AG, "lessons": []}, "dry-run não pode gravar")
 
     def test_dry_run_avisa_reincidencia_e_substituicao(self):
         l1, _ = self.corr()

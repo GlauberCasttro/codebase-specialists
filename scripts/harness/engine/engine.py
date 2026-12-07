@@ -309,7 +309,7 @@ def raw_tree_check_problem(vc, protected):
     if protected and vc and RAW_TREE_CHECK.search(vc):
         return ("verification_command com checagem crua da árvore inteira (git status --porcelain / git diff --quiet): "
                 "reprova a task pela sujeira legítima de task-irmã em voo — protected_paths são provados pelo motor "
-                "contra o que ESTA delegação mudou; tire a checagem (cs-state amend --field verification_command)")
+                "contra o que ESTA delegação mudou; tire a checagem (cs-estado emendar --campo verification_command)")
     return None
 
 
@@ -547,29 +547,29 @@ def g_reason(ctx, kind, ent, a):
     if _nonempty(a.get("reason")):
         return []
     if kind == "mandato":  # M5: recusa nomeia a guarda (stderr `guarda <nome>: <problema>`)
-        return ["guarda reason_present: --reason é obrigatório (motivo gravado no evento do mandato)"]
-    return ["--reason é obrigatório (motivo gravado no evento)"]
+        return ["guarda reason_present: --motivo é obrigatório (motivo gravado no evento do mandato)"]
+    return ["--motivo é obrigatório (motivo gravado no evento)"]
 
 
 @guard("note_present")
 def g_note(ctx, kind, ent, a):
-    return [] if _nonempty(a.get("note")) else ["--note obrigatório (confirmação literal do usuário)"]
+    return [] if _nonempty(a.get("note")) else ["--nota obrigatório (confirmação literal do usuário)"]
 
 
 @guard("why_present")
 def g_why(ctx, kind, ent, a):
-    return [] if _nonempty(a.get("why")) else ["--why obrigatório: grave o critério da classe"]
+    return [] if _nonempty(a.get("why")) else ["--porque obrigatório: grave o critério da classe"]
 
 
 @guard("class_valid")
 def g_class_valid(ctx, kind, ent, a):
     c = a.get("class")
-    return [] if c in ctx.M["classes"] else ["--class deve ser uma de %s" % ", ".join(ctx.M["classes"])]
+    return [] if c in ctx.M["classes"] else ["--classe deve ser uma de %s" % ", ".join(ctx.M["classes"])]
 
 
 @guard("class_set")
 def g_class_set(ctx, kind, ent, a):
-    return [] if ent.get("class") else ["sessão sem classe: rode cs-state session triage --class <c> --why <...>"]
+    return [] if ent.get("class") else ["sessão sem classe: rode cs-estado sessao triar --classe <c> --porque <...>"]
 
 
 @guard("class_is_question")
@@ -579,7 +579,7 @@ def g_q(ctx, kind, ent, a):
 
 @guard("class_not_question")
 def g_nq(ctx, kind, ent, a):
-    return ["classe pergunta não planeja: use cs-state session answer"] if ent.get("class") == "pergunta" else []
+    return ["classe pergunta não planeja: use cs-estado sessao responder"] if ent.get("class") == "pergunta" else []
 
 
 def session_tasks(ctx, sid):
@@ -590,9 +590,9 @@ def session_tasks(ctx, sid):
 def g_plan(ctx, kind, ent, a):
     ts = session_tasks(ctx, ent["id"])
     if not ts:
-        return ["plano vazio: adicione tasks com cs-state add task --session %s ..." % ent["id"]]
+        return ["plano vazio: adicione tasks com cs-estado adicionar tarefa --sessao %s ..." % ent["id"]]
     bad = [t["id"] for t in ts if (latest_deleg(t) or {}).get("state") == "PLANNED"]
-    return ["tasks sem brief válido (rode cs-state ready --task <id>): %s" % ", ".join(bad)] if bad else []
+    return ["tasks sem brief válido (rode cs-estado preparar --tarefa <id>): %s" % ", ".join(bad)] if bad else []
 
 
 def scoped_invariants(task):
@@ -689,7 +689,7 @@ def g_waves(ctx, kind, ent, a):
 @guard("risk_confirmed")
 def g_risk(ctx, kind, ent, a):
     if ctx.cls(ent.get("class")).get("user_confirmation") and not ent.get("confirmation"):
-        return ["classe risco exige confirmação do usuário: cs-state session confirm --note '<frase do usuário>'"]
+        return ["classe risco exige confirmação do usuário: cs-estado sessao confirmar --nota '<frase do usuário>'"]
     return []
 
 
@@ -731,7 +731,7 @@ def g_verdict(ctx, kind, ent, a):
 
 @guard("findings_present")
 def g_findings(ctx, kind, ent, a):
-    return [] if _nonempty(a.get("findings")) else ["--findings obrigatório (achados gravados, mesmo em PASS)"]
+    return [] if _nonempty(a.get("findings")) else ["--achados obrigatório (achados gravados, mesmo em PASS)"]
 
 
 @guard("pipeline_satisfied")
@@ -746,7 +746,7 @@ def g_pipeline(ctx, kind, ent, a):
     if c.get("final_review"):
         ok = [r for r in ent.get("reviews") or [] if r["verdict"] == "PASS"]
         if not ok:
-            probs.append("classe %s exige review final PASS de gate: cs-state session review --by <gate> --verdict PASS --findings ..." % ent["class"])
+            probs.append("classe %s exige review final PASS de gate: cs-estado sessao revisar --por <gate> --veredito PASS --achados ..." % ent["class"])
     return probs
 
 
@@ -837,7 +837,7 @@ def brief_problems(ctx, task, agent=None):
     need = {i["id"] for i in required_invariants(ctx, ap)}
     have = {i.get("id") for i in br.get("invariants") or [] if isinstance(i, dict)}
     if need - have:
-        P.append("invariantes do escopo não anexados: %s (rode cs-state amend ou re-add)" % ", ".join(sorted(need - have)))
+        P.append("invariantes do escopo não anexados: %s (rode cs-estado emendar ou re-add)" % ", ".join(sorted(need - have)))
     return P
 
 
@@ -870,7 +870,7 @@ def whole_territory(pattern, territory):
 
 def whole_territory_problem(ident, pattern, agent, territory):
     return ("allowed_path %r é o território inteiro de %s (%s): estreite para arquivos explícitos ou diretório "
-            "estreito — cs-state amend %s --field allowed_paths --after '[\"<arquivo>\"]' --reason '<por quê>'"
+            "estreito — cs-estado emendar %s --campo allowed_paths --depois '[\"<arquivo>\"]' --motivo '<por quê>'"
             % (pattern, agent, ", ".join(territory), ident or "<id>"))
 
 
@@ -900,9 +900,9 @@ def g_sess_exec(ctx, kind, ent, a):
         return []  # árvore: "qualquer alteração exige pelo menos uma task — e nada além disso" (sem sessão M1)
     s = ctx.session_of(task)
     if not s:
-        return ["task %s sem sessão M1 (cs-state session start)" % task["id"]]
+        return ["task %s sem sessão M1 (cs-estado sessao iniciar)" % task["id"]]
     if s["state"] != "EXECUTING":
-        return ["sessão %s em %s; despacho só em EXECUTING (cs-state session execute)" % (s["id"], s["state"])]
+        return ["sessão %s em %s; despacho só em EXECUTING (cs-estado sessao executar)" % (s["id"], s["state"])]
     if s.get("class") == "pergunta":
         return ["classe pergunta não delega"]
     return []
@@ -983,7 +983,7 @@ def is_quick(task):
 
 
 def is_tree_task(task):
-    """Task M2 nascida de `cs-state start` de uma task da árvore (id da árvore, sem sessão M1 nem story do board)."""
+    """Task M2 nascida de `cs-estado iniciar` de uma task da árvore (id da árvore, sem sessão M1 nem story do board)."""
     return bool((task or {}).get("tree"))
 
 
@@ -1014,7 +1014,7 @@ def g_consult_model(ctx, kind, ent, a):
 
 def quick_problems(ctx, session, agent, allowed_paths):
     """Promoção obrigatória da faixa avulsa: >1 território/agente, invariante ou área congelada → suba a classe."""
-    up = "suba a classe: `cs-state session triage --class feature|risco --why '...'` e siga o fluxo completo"
+    up = "suba a classe: `cs-estado sessao triar --classe feature|risco --porque '...'` e siga o fluxo completo"
     P = []
     ap = [hcore.norm_rel(p) for p in allowed_paths or []]
     owners = set()
@@ -1040,10 +1040,10 @@ def quick_problems(ctx, session, agent, allowed_paths):
         P.append("task avulsa toca área congelada %s — %s" % (", ".join(frozen), up))
     c = ctx.cls(session.get("class"))
     if not P and c.get("single_literal_file") and (len(ap) != 1 or hcore.has_wild(ap[0])):
-        P.append("classe %s aceita 1 arquivo explícito (%s) — suba a classe: `cs-state session triage --class pequena`"
+        P.append("classe %s aceita 1 arquivo explícito (%s) — suba a classe: `cs-estado sessao triar --classe pequena`"
                  % (session.get("class"), ap))
     if not P and "max_tasks" in c and len(session_tasks(ctx, session["id"])) >= c["max_tasks"]:
-        P.append("classe %s admite ≤%d task(s) — suba a classe: `cs-state session triage --class pequena`"
+        P.append("classe %s admite ≤%d task(s) — suba a classe: `cs-estado sessao triar --classe pequena`"
                  % (session.get("class"), c["max_tasks"]))
     return P
 
@@ -1061,7 +1061,7 @@ def g_sub(ctx, kind, ent, a):
         if k not in s:
             P.append("submission.%s ausente" % k)
     if not s.get("files_changed"):
-        P.append("submission.files_changed vazio (abstenção? use cs-state abstain)")
+        P.append("submission.files_changed vazio (abstenção? use cs-estado abster)")
     if not s.get("checks_run"):
         P.append("submission.checks_run vazio (rode o verification_command antes de submeter)")
     return P
@@ -1153,7 +1153,7 @@ def g_vpass(ctx, kind, ent, a):
     if b.get("attempt") == task["attempts"] and b.get("exit_code") != 0 and current_waiver(task):
         return []  # exceção de ambiente registrada por humano (review por gate continua obrigatória)
     if b.get("attempt") != task["attempts"] or b.get("exit_code") != 0:
-        return ["sem verify PASS (exit 0) na tentativa %d: cs-state verify --task %s" % (task["attempts"], task["id"])]
+        return ["sem verify PASS (exit 0) na tentativa %d: cs-estado verificar --tarefa %s" % (task["attempts"], task["id"])]
     return []
 
 
@@ -1164,7 +1164,7 @@ def g_reverify(ctx, kind, ent, a):
     if sub.get("attempt") != task["attempts"] or sub.get("abstain"):
         return ["sem submission da tentativa %d para verificar de novo (use retry/reroute/drop)" % task["attempts"]]
     if ent.get("state") == "REJECTED" and verify_failure(ctx, task)[0] != "environment":
-        return ["reverify de REJECTED só quando o verify falhou por AMBIENTE; falha de código → cs-state retry"]
+        return ["reverify de REJECTED só quando o verify falhou por AMBIENTE; falha de código → cs-estado repetir"]
     if ent.get("state") in ("VERIFIED", "REVIEWED") and not tree_changed(ctx.root, task):
         return ["reverify de %s só quando a árvore mudou desde o verify (tree_sha256 igual): siga para review/accept"
                 % ent.get("state")]
@@ -1176,7 +1176,7 @@ def g_vfail_env(ctx, kind, ent, a):
     task = hcore.task_of_deleg(ctx.board, ent["id"])
     b = ((task.get("gate_report") or {}).get("build") or {})
     if b.get("attempt") != task["attempts"]:
-        return ["nenhum verify na tentativa %d: rode cs-state verify/reverify antes de pedir exceção" % task["attempts"]]
+        return ["nenhum verify na tentativa %d: rode cs-estado verificar/reverify antes de pedir exceção" % task["attempts"]]
     fk, tools = verify_failure(ctx, task)
     if fk != "environment":
         return ["exceção de verify só para falha de AMBIENTE (ferramenta/módulo ausente); esta falha é %s "
@@ -1184,7 +1184,7 @@ def g_vfail_env(ctx, kind, ent, a):
     ev = a.get("evidence") or ""
     names = [x for x in (t.split(":", 1)[-1] for t in tools) if x and x != "?"]
     if names and not any(n in ev for n in names):
-        return ["--evidence deve conter a saída do verify que mostra a ferramenta ausente (%s)" % ", ".join(names)]
+        return ["--evidencia deve conter a saída do verify que mostra a ferramenta ausente (%s)" % ", ".join(names)]
     return []
 
 
@@ -1196,15 +1196,15 @@ NOT_HUMAN = {"lead", "tech-lead", "orchestrator", "orquestrador", "main", "princ
 def g_waiver_human(ctx, kind, ent, a):
     by = (a.get("by") or "").strip()
     if not by:
-        return ["--by obrigatório: o HUMANO que assume a exceção"]
+        return ["--por obrigatório: o HUMANO que assume a exceção"]
     if by.lower() in NOT_HUMAN or by == ctx.actor or (ctx.team and hcore.team_agent(ctx.team, by)):
-        return ["--by %r não é humano: o orquestrador/agentes não se auto-dispensam do verify (peça ao humano)" % by]
+        return ["--por %r não é humano: o orquestrador/agentes não se auto-dispensam do verify (peça ao humano)" % by]
     return []
 
 
 @guard("evidence_present")
 def g_evidence(ctx, kind, ent, a):
-    return [] if _nonempty(a.get("evidence")) else ["--evidence obrigatório (saída do verify mostrando a falha de ambiente)"]
+    return [] if _nonempty(a.get("evidence")) else ["--evidencia obrigatório (saída do verify mostrando a falha de ambiente)"]
 
 
 @guard("tree_unchanged")
@@ -1212,7 +1212,7 @@ def g_tree(ctx, kind, ent, a):
     task = hcore.task_of_deleg(ctx.board, ent["id"])
     b = ((task.get("gate_report") or {}).get("build") or {})
     if tree_changed(ctx.root, task):
-        return ["árvore mudou desde o verify (tree_sha256 diverge): cs-state reverify --task %s (verifica de novo; "
+        return ["árvore mudou desde o verify (tree_sha256 diverge): cs-estado reverificar --tarefa %s (verifica de novo; "
                 "reviews valem se os files_changed não mudaram)" % task["id"]]
     return []
 
@@ -1223,11 +1223,14 @@ def tree_changed(root, task):
     return bool(b.get("tree_sha256")) and tree_sha(root, b.get("tree_files") or []) != b["tree_sha256"]
 
 
-def current_reviews(task):
+def current_reviews(task, team=None):
+    """Último veredito de cada gate nesta tentativa, agrupado pela identidade ATUAL do agente (hcore.agente_atual
+    condicionada ao `team`: review histórica de `reviewer` e nova de `revisor` são o mesmo gate SÓ se o roster não
+    declara `reviewer` como agente próprio). O dado não muda."""
     latest = {}
     for r in task.get("reviews") or []:
         if r.get("attempt") == task["attempts"]:
-            latest[r["by"]] = r
+            latest[hcore.agente_atual(r["by"], team)] = r
     return latest
 
 
@@ -1235,29 +1238,30 @@ def _attempt_reviews(task):
     return [r for r in task.get("reviews") or [] if r.get("attempt") == task["attempts"]]
 
 
-def open_specialist_requests(task):
+def open_specialist_requests(task, team=None):
     """NEEDS_SPECIALIST ainda sem veredito posterior de OUTRO gate (na mesma tentativa) → [(by, review)]."""
     revs = _attempt_reviews(task)
     out = []
     for i, r in enumerate(revs):
         if r["verdict"] != "NEEDS_SPECIALIST":
             continue
-        later = [x for x in revs[i + 1:] if x["by"] != r["by"] and x["verdict"] in ("PASS", "FAIL")]
+        by = hcore.agente_atual(r["by"], team)
+        later = [x for x in revs[i + 1:] if hcore.agente_atual(x["by"], team) != by and x["verdict"] in ("PASS", "FAIL")]
         if not later:
-            out.append((r["by"], r))
+            out.append((by, r))
     return out
 
 
-def review_outcome(task):
+def review_outcome(task, team=None):
     """Precedência entre gates sobre os mesmos caminhos (fonte única):
     qualquer FAIL (último veredito de cada gate) vence; NEEDS_SPECIALIST em aberto roteia para outro gate e
     trava o aceite até o especialista dar PASS/FAIL; senão PASS. None = nenhuma review nesta tentativa."""
-    latest = current_reviews(task)
+    latest = current_reviews(task, team)
     if not latest:
         return None
     if any(r["verdict"] == "FAIL" for r in latest.values()):
         return "FAIL"
-    if open_specialist_requests(task):
+    if open_specialist_requests(task, team):
         return "NEEDS_SPECIALIST"
     return "PASS"
 
@@ -1269,16 +1273,17 @@ def g_reviews(ctx, kind, ent, a):
     need = int(c.get("min_gate_reviews", 1) if c.get("review_required", True) else 0)
     if current_waiver(task):
         need = max(need, 1)  # verify dispensado por ambiente: review por gate sempre obrigatória
-    latest = current_reviews(task)
-    gates = hcore.gate_agents(ctx.team) if ctx.team else set()
-    ok = {b for b, r in latest.items() if r["verdict"] == "PASS" and b != ent["agent"] and b in gates}
+    latest = current_reviews(task, ctx.team)
+    gates = hcore.gate_agents_atuais(ctx.team) if ctx.team else set()   # identidade atual (dado histórico)
+    autor = hcore.agente_atual(ent["agent"], ctx.team)
+    ok = {b for b, r in latest.items() if r["verdict"] == "PASS" and b != autor and b in gates}
     P = []
     if len(ok) < need:
         P.append("classe %s exige %d review(s) PASS de gate(s) distinto(s) ≠ autor; tem %d" % (ctx.task_class(task), need, len(ok)))
     for b, r in sorted(latest.items()):
         if r["verdict"] == "FAIL":
             P.append("review FAIL de %s pendente (FAIL vence): rejeite com os achados" % b)
-    for b, _ in open_specialist_requests(task):
+    for b, _ in open_specialist_requests(task, ctx.team):
         P.append("review NEEDS_SPECIALIST de %s pendente: rotear para o especialista (outro gate) antes do aceite" % b)
     return P
 
@@ -1295,7 +1300,7 @@ def g_retries(ctx, kind, ent, a):
     mx = int(ctx.M["limits"]["max_retries"])
     import autonomy
     mx = autonomy.retry_cap(ctx, mx)
-    return [] if int(ent.get("retries") or 0) < mx else ["retries esgotados (%d): escale (cs-state escalate) ou reroute" % mx]
+    return [] if int(ent.get("retries") or 0) < mx else ["retries esgotados (%d): escale (cs-estado escalar) ou reroute" % mx]
 
 
 @guard("findings_attached")
@@ -1304,10 +1309,10 @@ def g_findings_att(ctx, kind, ent, a):
     if ent.get("state") in awaiting_human(ctx):
         if _nonempty(a.get("findings")):
             return []
-        return ["retomar de %s exige a decisão do humano (--decision '<decisão>' ou --findings)" % ent.get("state")]
+        return ["retomar de %s exige a decisão do humano (--decisao '<decisão>' ou --achados)" % ent.get("state")]
     if _nonempty(a.get("findings")) or _nonempty(task.get("reject_reason")):
         return []
-    return ["retry exige os achados (--findings) ou reject_reason registrado"]
+    return ["retry exige os achados (--achados) ou reject_reason registrado"]
 
 
 @guard("new_agent_valid")
@@ -1324,7 +1329,7 @@ def g_new_agent(ctx, kind, ent, a):
     terr = ctx.territory(na)
     ap = a.get("allowed_paths") or task["allowed_paths"]
     bad = [p for p in ap if not hcore.pattern_within(p, terr)]
-    return ["allowed_paths fora do território de %s: %s (passe --allowed-path)" % (na, bad)] if bad else []
+    return ["allowed_paths fora do território de %s: %s (passe --caminho-permitido)" % (na, bad)] if bad else []
 
 
 @guard("abstain_kind_valid")
@@ -1339,7 +1344,7 @@ def g_epic_dor(ctx, kind, ent, a):
     if not _nonempty(ent.get("objective")):
         P.append("épico sem objective")
     if not _nonempty(ent.get("metric")):
-        P.append("épico sem métrica de sucesso (--metric)")
+        P.append("épico sem métrica de sucesso (--metrica)")
     return P
 
 
@@ -1369,7 +1374,7 @@ def g_feat_dor(ctx, kind, ent, a):
             P.append("teste de aceite inexistente: %s" % f)
     cmds = ent.get("acceptance") or []
     if not cmds:
-        P.append("feature sem critérios de aceite executáveis (--accept-cmd)")
+        P.append("feature sem critérios de aceite executáveis (--aceite)")
     for c in cmds:
         ep = executable_problem(ctx.root, c)
         if ep:
@@ -1411,7 +1416,7 @@ def g_sprint_plan(ctx, kind, ent, a):
         if not s:
             P.append("story %s inexistente" % sid)
         elif s["state"] != "READY":
-            P.append("story %s sem DoR (estado %s): cs-state story ready --id %s" % (sid, s["state"], sid))
+            P.append("story %s sem DoR (estado %s): cs-estado historia pronto --id %s" % (sid, s["state"], sid))
     return P
 
 
@@ -1419,11 +1424,11 @@ def g_sprint_plan(ctx, kind, ent, a):
 def g_sprint_dor(ctx, kind, ent, a):
     P = []
     if not _nonempty(ent.get("goal")):
-        P.append("sprint sem meta (--goal)")
+        P.append("sprint sem meta (--meta)")
     if not ent.get("budget"):
-        P.append("sprint sem orçamento (--budget tasks=N,attempts=2,minutes=M)")
+        P.append("sprint sem orçamento (--orcamento tasks=N,attempts=2,minutes=M)")
     if not ent.get("stories"):
-        P.append("sprint sem stories comprometidas (cs-state sprint plan --id %s --add US-n)" % ent["id"])
+        P.append("sprint sem stories comprometidas (cs-estado sprint planejar --id %s --adicionar US-n)" % ent["id"])
     for sid in ent.get("stories") or []:
         s = ctx.find("story", sid)
         if not s or s["state"] not in ("READY", "IN_PROGRESS"):
@@ -1433,7 +1438,7 @@ def g_sprint_dor(ctx, kind, ent, a):
 
 @guard("sprint_review_recorded")
 def g_sprint_rev(ctx, kind, ent, a):
-    return [] if ent.get("review") else ["review não gravada: cs-state sprint review --id %s" % ent["id"]]
+    return [] if ent.get("review") else ["review não gravada: cs-estado sprint revisar --id %s" % ent["id"]]
 
 
 def story_tests(s):
@@ -1473,7 +1478,7 @@ def g_story_dor(ctx, kind, ent, a):
             P.append("BUG sem ambiente")
         cmd, why = resolve_test_why(ctx.cfg, ent.get("failing_test") or "", ctx.root)
         if not cmd:
-            P.append("BUG sem teste que reproduz (--failing-test) resolvível: " + why)
+            P.append("BUG sem teste que reproduz (--reproducao) resolvível: " + why)
         elif not P:
             r = run_cmd(ctx.root, cmd, int(ctx.cfg.get("verify_timeout_s", 900)))
             a["_runs"] = [r]
@@ -1496,7 +1501,7 @@ def g_story_dor(ctx, kind, ent, a):
             P.append("FIX sem fixes: válido (BUG-n | review:<task> com achado | forensic:<arquivo>)")
         pcmd, pwhy = resolve_test_why(ctx.cfg, ent.get("proving_test") or "", ctx.root)
         if not pcmd:
-            P.append("FIX sem teste que prova (--proving-test) resolvível: " + pwhy)
+            P.append("FIX sem teste que prova (--teste) resolvível: " + pwhy)
         elif not P:
             r = run_cmd(ctx.root, pcmd, int(ctx.cfg.get("verify_timeout_s", 900)))
             a["_runs"] = [r]
@@ -1529,7 +1534,7 @@ def g_story_dod(ctx, kind, ent, a):
     if ent.get("type") in ("bug", "fix"):
         reg = ent.get("regression") or ctx.cfg.get("regression_command")
         if not reg:
-            return ["%s exige suíte de regressão (--regression ou config regression_command)" % ent["type"].upper()]
+            return ["%s exige suíte de regressão (--regressao ou config regression_command)" % ent["type"].upper()]
         cmds.append(reg)
     runs = run_acceptance(ctx, [c for c in cmds if c])
     a["_runs"] = runs
@@ -1716,7 +1721,7 @@ def commit(root, actor, build, post=True):
     """build(ctx) -> [Event]. Tudo sob lock; nada é escrito se uma op for ilegal."""
     p = hcore.state_paths(root)
     if not os.path.isdir(p["state_dir"]):
-        raise StateError("estado ausente (%s): rode cs-state init" % p["state_dir"])
+        raise StateError("estado ausente (%s): rode cs-estado inicializar" % p["state_dir"])
     with hcore.file_lock(p["lock"]):
         board = hcore.load_board(root)
         tree_before = copy_tree(board) if p.get("tree") else None
@@ -1726,7 +1731,7 @@ def commit(root, actor, build, post=True):
             status_before = tree.status_codes(root, board) if tree_before else {}
         lh = hcore.last_hash(p["events"])
         if lh != board["last_event_hash"]:
-            raise StateError("board×events divergentes (último hash %s ≠ board %s): rode validate --strict" % (lh[:12], board["last_event_hash"][:12]))
+            raise StateError("board×events divergentes (último hash %s ≠ board %s): rode validate --estrito" % (lh[:12], board["last_event_hash"][:12]))
         ctx = Ctx(root, board, actor)
         events = build(ctx) or []
         import copy

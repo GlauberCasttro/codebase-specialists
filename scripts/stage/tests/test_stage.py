@@ -57,7 +57,7 @@ class StageG16(unittest.TestCase):
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=self.env)
 
     def run_json(self):
-        return json5io.load(os.path.join(self.root, STATE_DIR, "run.json5"))
+        return json5io.load(os.path.join(self.root, STATE_DIR, "projeto", "execucao.json5"))
 
     def close_init(self):
         self.assertEqual(self.cs("stage", "load", "init").returncode, 0)
@@ -83,7 +83,7 @@ class StageG16(unittest.TestCase):
         run = self.run_json()
         self.assertEqual(run["current_stage"], "scan")
         self.assertNotEqual(run["stages"]["scan"]["status"], "done")
-        self.assertFalse(os.path.exists(os.path.join(self.root, ".swarm/stages/scan.handoff.json5")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".swarm/regeneracao/etapas/scan.handoff.json5")))
         self.assertNotEqual(self.cs("stage", "load", "last").returncode, 0)
 
     def test_resume_at_right_substage(self):
@@ -110,7 +110,7 @@ class StageG16(unittest.TestCase):
         run = {"stages": {}}
         for name in cfg["order"]:
             run["stages"][name] = {"status": "done", "substages": {}}
-        os.makedirs(os.path.join(self.root, STATE_DIR, "stages"))
+        os.makedirs(os.path.join(self.root, STATE_DIR, "regeneracao", "etapas"))
         big = {"schema_version": 1, "stage": "x", "produced": ["p/%04d.json5" % i for i in range(3000)],
                "numbers": {}, "pending": ["pendência longa %d" % i for i in range(500)]}
         for name in cfg["order"]:

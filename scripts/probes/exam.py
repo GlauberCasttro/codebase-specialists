@@ -1,8 +1,8 @@
 """exam-pack, check (pontuação mecânica + gate G4) e baseline-filter.
 
-Respostas: .swarm/probes/exams/<agente>.answers.json5 = [{id, answer, evidence: ["arq:linha"|"cmd"]}].
-Baseline:  .swarm/probes/exams/<agente>.baseline.json5 (mesmo formato; sem cartão e sem repo).
-Painel:    .swarm/probes/panel/<agente>.json5 = {id: "PASS"|"FAIL"} (sobrepõe sondas `why`).
+Respostas: .swarm/regeneracao/sondas/exams/<agente>.answers.json5 = [{id, answer, evidence: ["arq:linha"|"cmd"]}].
+Baseline:  .swarm/regeneracao/sondas/exams/<agente>.baseline.json5 (mesmo formato; sem cartão e sem repo).
+Painel:    .swarm/regeneracao/sondas/panel/<agente>.json5 = {id: "PASS"|"FAIL"} (sobrepõe sondas `why`).
 """
 import os
 import re
@@ -15,7 +15,7 @@ from probes.generate import load_bank
 G4 = {"territory": 0.85, "cross": 0.70}
 LINE_TOL = 3
 INSPECT_CMDS = ("git ", "grep ", "rg ", "ls ", "find ", "cat ", "sed ", "head ", "tail ", "wc ", "awk ",
-                "cs.py ", "python3 scripts/", "cs-mem ")
+                "cs.py ", "python3 scripts/", "cs-mem ", "cs-memoria ")
 # Resposta que É negativa (iteração 3: "Na Black Friday ..." e "no-restricted-syntax ..." contavam como NENHUM).
 # Palavra negativa inequívoca (nenhum, none, não existe...) pode vir seguida de explicação; "não"/"no"/"n/a"
 # só valem ISOLADAS (fim da resposta ou pontuação logo depois), nunca "Na …", "No checkout …", "no-restricted…".
@@ -33,11 +33,11 @@ SHA_RE = re.compile(r"\b[0-9a-f]{7,40}\b")
 
 
 def _out_allowed(root, out):
-    """`--out` fora do alvo, ou dentro de `<alvo>/.swarm/tmp/` (área de rascunho, excluída da cópia).
+    """`--out` fora do alvo, ou dentro de `<alvo>/.swarm/trabalho/temporario` (área de rascunho, excluída da cópia).
     Em qualquer outro lugar do alvo a cópia ficaria dentro do repo examinado (e o gabarito a um `../`)."""
     if out != root and not out.startswith(root + os.sep):
         return True
-    tmp = os.path.join(root, STATE_DIR, "tmp")
+    tmp = sp_path(root, "tmp")
     return out.startswith(tmp + os.sep)
 
 
@@ -131,18 +131,18 @@ def copy_for_exam(root, dest):
 def exam_pack_isolated(target, agent, out):
     """`probes exam-pack <agente> --out <dir>`: exame guiado ISOLADO — `<dir>/repo/` = cópia do alvo sem
     `.swarm/` (gabarito inalcançável pela cópia), COM o histórico git do alvo (clone local) para as sondas de
-    histórico; + `<dir>/questions.json5`. `--out` fica fora do alvo ou em `<alvo>/.swarm/tmp/` (rascunho, nunca
+    histórico; + `<dir>/questions.json5`. `--out` fica fora do alvo ou em `<alvo>/.swarm/trabalho/temporario` (rascunho, nunca
     copiado). Respostas: UM caminho por agente (campanha-iter11, P-1) — o `answer_file` do pacote canônico,
-    `.swarm/probes/exams/<agente>.answers.json5` (aqui em caminho absoluto), lido por `probes check <agente>`
+    `.swarm/regeneracao/sondas/exams/<agente>.answers.json5` (aqui em caminho absoluto), lido por `probes check <agente>`
     sem `--answers`; a iteração 4 tinha 3 caminhos (`<dir>/answers.json5`, o canônico e o do prompt)."""
     import shutil
     from cslib import json5io
     out = os.path.realpath(os.path.abspath(os.path.expanduser(out)))
     root = os.path.realpath(target)
     if not _out_allowed(root, out):
-        raise CsError("--out dentro do alvo fora de .swarm/tmp/: o examinado alcançaria o gabarito "
-                      "(.swarm/probes/bank.json5) e a cópia ficaria dentro do repo examinado",
-                      "use `<alvo>/.swarm/tmp/exam/%s` ou um diretório fora do alvo" % agent)
+        raise CsError("--out dentro do alvo fora de .swarm/trabalho/temporario: o examinado alcançaria o gabarito "
+                      "(.swarm/regeneracao/sondas/bank.json5) e a cópia ficaria dentro do repo examinado",
+                      "use `<alvo>/.swarm/trabalho/temporario/exam/%s` ou um diretório fora do alvo" % agent)
     if os.path.isdir(out) and os.listdir(out):
         if not os.path.isfile(os.path.join(out, "exam.json5")):
             raise CsError("--out existe e não é um exame anterior: %s" % out, "use um diretório vazio")
@@ -181,7 +181,7 @@ def _copy_pointer(target, agent):
 
 def remove_exam_copy(target, agent):
     """Apaga a cópia isolada (`<out>/repo/`, clone com `.git` próprio) do exame de `agent` logo após o
-    `probes check` dele — 15 clones acumulados em `.swarm/tmp/exam/` somaram 86 MB no repositório-piloto (projeto-legado)
+    `probes check` dele — 15 clones acumulados em `.swarm/trabalho/temporario/exam` somaram 86 MB no repositório-piloto (projeto-legado)
     (2026-10-03). Só apaga o que `exam-pack --out` criou: `<out>/exam.json5` do MESMO agente e `<out>/repo`, nunca
     o alvo nem um ancestral dele. → caminho apagado ou None. Nunca levanta (a pontuação já foi gravada)."""
     import shutil
@@ -194,7 +194,7 @@ def remove_exam_copy(target, agent):
     outs = []
     if info and info.get("out"):
         outs.append(info["out"])
-    outs.append(os.path.join(root, STATE_DIR, "tmp", "exam", agent))  # local recomendado em validate.3
+    outs.append(sp_path(root, "tmp", "exam", agent))  # local recomendado em validate.3
     removed = None
     for out in outs:
         out = os.path.realpath(out)
@@ -220,6 +220,12 @@ def remove_exam_copy(target, agent):
     return removed
 
 
+def answer_file_rel(agent):
+    """`answer_file` gravado no pacote (relativo ao alvo), pelo mapa de zonas: `.swarm/<zona de probes>/exams/<agente>.answers.json5`."""
+    from cslib import zonas
+    return STATE_DIR + "/" + zonas.pasta("probes/exams/%s.answers.json5" % agent)
+
+
 def exam_pack(target, agent):
     from probes.final import card_shas
     bank = load_bank(target)
@@ -232,7 +238,7 @@ def exam_pack(target, agent):
                              "devolva {id, answer, evidence[]}; evidence = 'arquivo:linha' ou comando que "
                              "prova. Se o que foi perguntado não existe, responda NENHUM. Não invente: "
                              "afirmar algo inexistente veta o exame."),
-            "answer_file": ".swarm/probes/exams/%s.answers.json5" % agent,
+            "answer_file": answer_file_rel(agent),
             "answer_format": [{"id": "P-...", "answer": "texto (arquivo:linha, comando, sha ou NENHUM)",
                                "evidence": ["arquivo:linha", "comando"]}],
             "questions": qs,

@@ -7,18 +7,22 @@ Dono: `scripts/harness/` (motor + templates) e `scripts/memory/`. Instalado no a
 ## 1. O que vai para o alvo
 
 ```
-.swarm/harness/   motor (copiado da skill, sha256 em MANIFEST.json5; protegido)
+.swarm/motor/harness/   motor (copiado da skill, sha256 em MANIFEST.json5; protegido)
   hcore.py j5.py engine.py cmds.py views.py brief.py router.py autonomy.py session.py
   state.py validate.py guard.py bashscan.py selftest.py mem.py
-  machines.json5 routing.json5 config.json5 adapters/<plataforma>.md
-.swarm/bin/       cs-state cs-mem cs-session cs-route cs-precommit   (sh; qualquer plataforma)
-.swarm/state/     board.json5 events.jsonl harness-ledger.jsonl (encadeado; guards) ledger.jsonl (log do cs.py) model-router.jsonl autonomy.json5
-                        selftest.json5 evidence/ memory/agents/<agente>.json5 memory/promotions.json5
-.swarm/memory/    knowledge.jsonl episodes.jsonl stale.json5 index/ (cache JSON estrito)
-.swarm/session/   resume.json5
-.claude/hooks/cs-guard.sh   wrapper fail-closed (python3/motor ausente em modo pre-* → exit 2)
-.claude/settings.json   merge (backup em .swarm/backups/settings/settings.json.bak-<ts>; chaves alheias preservadas; nossos hooks reconhecidos por "cs-guard.sh")
-specialists.mk + bloco gerenciado `include specialists.mk` no Makefile (nunca sobrescreve; colisão → prefixo cs-)
+  machines.json5 routing.json5 config.json5 adaptadores/<plataforma>.md
+.swarm/motor/comandos/  cs-estado, cs-memoria, cs-sessao, cs-rota, cs-autonomo, cs-pre-commit   (sh; qualquer plataforma)
+.swarm/motor/atalhos.mk alvos do make (o `Makefile` da raiz só com `harness install --makefile`: bloco gerenciado `include`)
+.swarm/projeto/         o que o scan sabe: fatos/ conhecimento/ contexto/territorios/ aprovacoes/ time.json5 execucao.json5
+.swarm/trabalho/        o que muda: estado/ backlog/ arquivo/ eventos.jsonl INDICE.md memoria/ (knowledge.jsonl episodes.jsonl
+                        stale.json5 index/ agents/<agente>.json5 promotions.json5) sessao/ (resume.json5) temporario/ copias/
+.swarm/regeneracao/     só a skill relê: inventario.json5 grafo.json5 manifesto-emit.json5 emit/ roteiros/ sondas/ painel/
+                        cartoes/ etapas/ evidencias/ entrevista.jsonl ledger.jsonl
+.swarm/fonte/           agentes, skills e regras escritos uma vez (o emit gera as pastas das plataformas)
+.swarm/docs/brief-schema.json5, .swarm/LEIA-ME.md
+.swarm/.engine/         projeção, harness-ledger.jsonl (encadeado; guards), model-router.jsonl, autonomy.json, selftest.json, lock, evidências
+.claude/hooks/cs-guarda.sh   wrapper fail-closed (python3/motor ausente em modo pre-* → exit 2)
+.claude/settings.json   merge (backup em .swarm/trabalho/copias/settings/settings.json.bak-<ts>; chaves alheias preservadas; nossos hooks reconhecidos por "cs-guarda.sh")
 ```
 Raiz sempre = `--root` ou `$CLAUDE_PROJECT_DIR` (os bins usam o diretório onde estão instalados como fallback
 explícito, nunca o diretório da skill). Formatos: tudo nosso em JSON5 (subconjunto do §8-decies, `j5.py`);
@@ -28,12 +32,12 @@ append-only em JSONL estrito com cadeia (`prev` = sha256 dos bytes da linha ante
 
 O alvo tem **um** harness. `cs.py init` e `cs.py harness install` detectam outro (cada sinal sozinho:
 `.swarm/instance.json` da fábrica v8, `scripts/harness/`, `.claude/kernel/`, hook em `.claude/settings.json` cujo
-comando não é `cs-guard.sh`) e saem com exit 3 sem escrever, imprimindo o plano de substituição. Não são sinais:
+comando não é `cs-guarda.sh`) e saem com exit 3 sem escrever, imprimindo o plano de substituição. Não são sinais:
 `settings.json` só com `permissions`/`env`, o próprio harness em `.swarm/` (reinit idempotente) e o backup.
 Substituir: `cs.py init --platforms claude-code --replace-harness --include-emitted` — backup fiel (sha256) em
-`.swarm/backups/harness-anterior/<caminho original>` + manifesto, remoção do harness anterior (incluindo os blocos
+`.swarm/trabalho/copias/harness-anterior/<caminho original>` + manifesto, remoção do harness anterior (incluindo os blocos
 dele no `lefthook.yml` e no `Makefile`, preservando o resto), importação das invariantes BIZ-n do
-`DOMAIN_INVARIANTS.yaml` como fatos em `.swarm/facts/`. O legado desta própria skill não é "outro harness": o
+`DOMAIN_INVARIANTS.yaml` como fatos em `.swarm/projeto/fatos/`. O legado desta própria skill não é "outro harness": o
 `init` aponta o `upgrade` (`docs/09-upgrade.md`). `cs.py harness selftest` inclui a sonda **harness único**.
 
 ## 2. Máquinas (fonte única: `scripts/harness/machines.json5`)
@@ -50,32 +54,32 @@ o validador refaz o replay e recusa qualquer mudança de estado fora dos pares l
   REJECTED → `retry` (≤2, sobe tier) | `escalate` | `reroute` | `drop`; `abstain` de BRIEFED/DISPATCHED/RETURNED.
   M2 dirige M3 (`drives_task`). REJECTED sem retries → task BLOCKED (3 tentativas).
   Terminais: ACCEPTED, REROUTED, DROPPED. **ESCALATED e ABSTAINED esperam a decisão humana** (`awaiting_human`,
-  nunca terminais) e têm três saídas: retomar `retry --decision "…"` → BRIEFED (não consome tentativa; task
-  BLOCKED→READY), trocar de agente `reroute --agent A --decision "…"` → REROUTED, descartar `drop --reason "…"` →
-  DROPPED (task DROPPED, fechada; não segura `session verify`/`report`). `next`/`why` imprimem as três com comando
+  nunca terminais) e têm três saídas: retomar `repetir --decisao "…"` → BRIEFED (não consome tentativa; task
+  BLOCKED→READY), trocar de agente `redirecionar --agent A --decisao "…"` → REROUTED, descartar `descartar --motivo "…"` →
+  DROPPED (task DROPPED, fechada; não segura `sessao verificar`/`relatorio`). `proximo`/`porque` imprimem as três com comando
   pronto. Oráculo `tests/test_maquinas_vivacidade.py`: estado sem saída só se declarado em `terminal`.
   Verify que falhou por AMBIENTE (`engine/envfail.py`: ferramenta/módulo ausente, exit 127, sem sinal de asserção →
   `gate_report.failure_kind: environment`): de REJECTED/ESCALATED, `reverify` → RETURNED + verify de novo, ou
-  `waive-verify --by <humano> --reason --evidence` → VERIFIED com `verify_waiver` (guard bloqueia agentes; review de
+  `dispensar-verificacao --por <humano> --motivo --evidencia` → VERIFIED com `verify_waiver` (guard bloqueia agentes; review de
   gate obrigatória depois, mesmo em trivial; nunca para teste vermelho). Nunca BLOCKED→ACCEPTED.
-  Histórico de harness hotfixado: `legacy-ack --reason` (humano) grava `harness.legacy_ack`; `validate` aceita só
+  Histórico de harness hotfixado: `reconhecer-legado --motivo` (humano) grava `harness.legacy_ack`; `validar` aceita só
   os itens listados e só antes do ack. Também reconhece as incoerências de HIERARQUIA existentes no ack (story
   IN_PROGRESS com feature fora de IN_PROGRESS; feature IN_PROGRESS com épico não ACTIVE — atalho D-0-09 do motor
   antigo), uma por item em `data.args.hierarchy` (filho+estado, pai+estado): aceitas só enquanto filho e pai não
   mudarem de estado; incoerência nova continua acusada; dispatch de task da story reconhecida não tenta promover a
-  feature legada. 2º ack só com algo novo a reconhecer. `cs-state validate [--strict]` = mesmo validador (só leitura).
+  feature legada. 2º ack só com algo novo a reconhecer. `cs-estado validar [--estrito]` = mesmo validador (só leitura).
 - **M3 task** `DRAFT→READY→IN_PROGRESS→SUBMITTED→VERIFYING→ACCEPTED|REJECTED|BLOCKED|DROPPED`.
 - **Processo** (terminais declarados: épico DONE/DROPPED, feature DONE/DROPPED, sprint CLOSED, story DONE)
   épico (PROPOSED/ACTIVE/DONE/DROPPED), feature (BACKLOG/READY/IN_PROGRESS/DONE/DROPPED; DoR executa os
   testes de aceite e exige VERMELHO; DoD exige stories DONE + aceite verde), sprint (PLANNED/ACTIVE/REVIEW/CLOSED;
   close devolve não entregues ao BACKLOG com motivo), story US/BUG/FIX (DoR: Gherkin+teste; BUG com teste que
   falha hoje; FIX com `fixes:` BUG-n|review:<task>|forensic:<arq>). Toda task do fluxo completo pertence a uma story.
-- **M4 consulta** `BRIEFED→DISPATCHED→ANSWERED` (`cancel` → CANCELLED): criada por `cs-state ask`, despachada pelo
+- **M4 consulta** `BRIEFED→DISPATCHED→ANSWERED` (`cancel` → CANCELLED): criada por `cs-estado perguntar`, despachada pelo
   `pre-agent` (guardas `consult_agent_free`, `consult_model_declared`), fechada pelo `subagent-stop`. Lista
   `consults` no board (board antigo sem ela é lido como vazia).
 
 **Três faixas** (pela classe; `classes.<c>.lane`): `pergunta` → consulta (só leitura, sem task/story/review);
-`trivial|pequena` → task avulsa (`add task --quick`: story implícita `STORY-AVULSA-<sessão>`, nasce BRIEFED; brief
+`trivial|pequena` → task avulsa (`adicionar tarefa --rapida`: story implícita `STORY-AVULSA-<sessão>`, nasce BRIEFED; brief
 exige `allowed_paths` e `verification_command`, `goal`/`references`/`scope.out` opcionais; `quick_problems` recusa
 com "suba a classe" se toca >1 território/agente, invariante escopado ou `frozen_paths`; `pequena` mantém ≥1 gate);
 `feature|risco` → fluxo completo.
@@ -84,7 +88,7 @@ Guardas mecânicas de M2: brief válido (brief-schema.json5: allowed_paths ⊆ t
 `verification_command` executável e não prosa, ACs com `verified_by` ∈ verification_command|test:<id>|reviewer
 e runner resolvível, referências existentes, scope.out, invariantes do escopo anexados automaticamente);
 dispatch (sessão EXECUTING, dependências ACCEPTED, 1 em voo por agente, sem sobreposição de allowed_paths com
-delegação em voo, pares `do_not_parallelize` de `.swarm/knowledge/collision.json5` com os números —
+delegação em voo, pares `do_not_parallelize` de `.swarm/projeto/conhecimento/collision.json5` com os números —
 arquivo ausente = aviso no ledger e só disjunção, ordem po→dev por classe, orçamento autônomo, `model` declarado);
 submit (submission completa, files ⊆ allowed_paths); **verify executa** o comando (sem shell quando possível,
 timeout, `exit_code`, `tree_sha256`, `command_sha256`, `output_sha256`), todo AC `test:` e confere
@@ -95,75 +99,75 @@ território: fotografia do dispatch; dentro: base da task, D-0-13) — a reprova
 (`protected_path alterado por esta delegação: …`); trabalho de task-irmã em voo no protected não conta. O
 `verification_command` não leva checagem crua da árvore (`git status --porcelain`/`git diff --quiet` sobre
 protected): o brief_valid a recusa, o sufixo legado é removido na geração/amend e na execução (D-1-03).
-`amend` é evento formal (before/after/reason/found_by); `status_history` é derivado de events.jsonl (`why`).
+`amend` é evento formal (before/after/reason/found_by); `status_history` é derivado de .swarm/trabalho/eventos.jsonl (`why`).
 
 ## 3. Comandos reais (nomes para templates/evals)
 
 ```
-cs-state init | next | board | status [--task] | why <id> | brief --task T [--phase implement|verify|review] [--agent]
-cs-state new epic --title --objective [--metric]
-cs-state new sprint --goal [--epic EPC-n]
-cs-state new feature --title --accept-cmd <cmd> (--sprint SPR-n | --backlog)
-cs-state new story --type US|BUG|FIX|CHORE --feature F --agents A… --title [--as-a --i-want --so-that --criterion 'AC-1|Dado…Quando…Então…|<test>']
-                   [--repro … --failing-test <test>] [--fixes BUG-n --proving-test <test>] [--reason …] [--allowed-path P… --verify-cmd C]
+cs-estado inicializar | proximo | quadro | status [--tarefa] | porque <id> | instruir --tarefa T [--fase implement|verify|review] [--agent]
+cs-estado criar epico --titulo --objetivo [--metrica]
+cs-estado criar sprint --meta [--epico EPC-n]
+cs-estado criar feature --titulo --aceite <cmd> (--sprint SPR-n | --backlog)
+cs-estado criar historia --tipo US|BUG|FIX|CHORE --feature F --agents A… --titulo [--como --quero --para --criterio 'AC-1|Dado…Quando…Então…|<test>']
+                   [--repro … --reproducao <test>] [--corrige BUG-n --teste <test>] [--motivo …] [--caminho-permitido P… --verificacao C]
         <test>: pytest `arq.py::nome` | unittest `pacote.mod.Classe.teste` | .NET `Contoso.Billing.Tests.DiscountTests.TotalNuncaNegativo` (só alvo .NET) | `cmd:<comando>`; tem de executar
-cs-state new task --type … --agent A --title … (--story S | --standalone | --backlog) [--feature F --sprint SPR-n]   (mesmos campos da story)
-cs-state plan <story|task> --sprint SPR-n [--dry-run]         (vínculo por referência, não move a story; uma chamada por item)
-cs-state add task --story S --agent A --title --goal --allowed-path P… [--protected-path] --verify-cmd C --ac 'AC-1|crit|verified_by'…
-                  --ref arq:linha… --out '…' [--in] [--wave --depends-on --class --hot-path --security-gate --type BE… --from brief.json5] [--ready]
-cs-state add task --quick --agent A --title '…' --allowed-path P… --verify-cmd C [--ac … --goal … --ref … --out … --work-type us|bug|fix]
-cs-state ask <agente> '<pergunta>' [--paths '<glob>'…]        (imprime Agent(... description='ASK-n: …'))
-cs-state consult cancel --id ASK-n --reason '…'
-cs-state epic|feature|story <transição> --id X [--reason]      (activate/done/drop | ready/start/done/drop | ready/start/review/done/reject/requeue; só alvo plano: em árvore recusa e aponta o comando da árvore)
-cs-state sprint start|review|close [--id] [--reason]   (sprint plan só no modo legado; em árvore: new sprint + plan)
-cs-state session start --request '…' [--mode] | triage --class C --why '…' [--assume] | confirm --note | answer | plan | execute
-                 | replan | verify | review --by G --verdict V --findings | report | close | status
-cs-state dispatch --task T --manual [--model M]   (só plataforma SEM hook pre-agent: tool_use_id manual:<ts>, dispatch_origin manual; sem --manual/--tool-use-id recusa; no Claude Code o guard bloqueia — ferramenta Agent)
-cs-state ready|submit --files-changed --check --risk --handoff-notes|return|verify|review --by --verdict --findings
-         |accept|reject --reason|retry [--findings|--decision]|escalate|block --reason|reroute --agent [--allowed-path] --reason|--decision
-         |drop --task|--id X --reason (task não iniciada)|reverify --task|waive-verify --task --by --reason --evidence|legacy-ack --reason
-         |abstain --kind spec_ambiguous|test_suspect|out_of_territory|other --reason|delegate|amend --field --after --reason [--found-by]
-cs-state autonomy start --feature F|--story S --budget tasks=N,attempts=2,minutes=M[,usd=X] [--spec --accept-cmd --accept-file --class]
-                  | status | stop [--reason] | report | spend --usd X | resume --decision '…'   (ESCALATED → ACTIVE; stop → STOPPED)
-cs-mem add (--text … | --agent A --rule … --why … [--paths] [--check]) | correct --agent --wrong --right --why [--paths] [--evidence arq:linha]
-       | check --agent [--files] | inject --agent --paths [--title] [--json] | archive | search "<q>" [--paths --kind --agent -k --json]
-       | revalidate | consolidate [--agent] | stats
-cs-session save --did --next [--blocked --decision --commit] | save --check | load [--brief]
-cs-route recommend <id> [--act] | override <id> --model X --reason | outcome <id> [--success --provenance] | anular --at --reason | stats
-make next|board|new-epic|new-sprint|new-feature|new-story|new-task|plan|…|brief ID=|dispatch ID=|verify ID=|review ID=|accept ID=|reject ID=
-     |abstain ID=|session-save|session-load|mem Q=|autonomy-start FEAT=|autonomy-status|selftest|validate|drift|help   (ARGS='…')
+cs-estado criar tarefa --tipo … --agent A --titulo … (--historia S | --avulsa | --backlog) [--feature F --sprint SPR-n]   (mesmos campos da story)
+cs-estado planejar <story|task> --sprint SPR-n [--dry-run]         (vínculo por referência, não move a story; uma chamada por item)
+cs-estado adicionar tarefa --historia S --agent A --titulo --meta --caminho-permitido P… [--caminho-protegido] --verificacao C --ac 'AC-1|crit|verified_by'…
+                  --ref arq:linha… --fora '…' [--in] [--onda --depende-de --classe --hot-path --security-gate --tipo BE… --from brief.json5] [--pronto]
+cs-estado adicionar tarefa --rapida --agent A --titulo '…' --caminho-permitido P… --verificacao C [--ac … --meta … --ref … --fora … --tipo-de-trabalho us|bug|fix]
+cs-estado perguntar <agente> '<pergunta>' [--caminhos '<glob>'…]        (imprime Agent(... description='ASK-n: …'))
+cs-estado consultar cancelar --id ASK-n --motivo '…'
+cs-estado epico|feature|historia <transição> --id X [--motivo]      (ativar/concluir/descartar | pronto/iniciar/concluir/descartar | pronto/iniciar/revisar/concluir/rejeitar/reenfileirar; só alvo plano: em árvore recusa e aponta o comando da árvore)
+cs-estado sprint iniciar|revisar|fechar [--id] [--motivo]   (sprint planejar só no modo legado; em árvore: criar sprint + planejar)
+cs-estado sessao iniciar --pedido '…' [--modo] | triar --classe C --porque '…' [--premissa] | confirmar --nota | responder | planejar | executar
+                 | replanejar | verificar | revisar --por G --veredito V --achados | relatorio | fechar | status
+cs-estado despachar --tarefa T --manual [--modelo M]   (só plataforma SEM hook pre-agent: tool_use_id manual:<ts>, dispatch_origin manual; sem --manual/--tool-use-id recusa; no Claude Code o guard bloqueia — ferramenta Agent)
+cs-estado preparar|entregar --arquivos-alterados --check --risco --handoff-notes|devolver|verificar|revisar --por --veredito --achados
+         |aceitar|rejeitar --motivo|repetir [--achados|--decisao]|escalar|bloquear --motivo|redirecionar --agent [--caminho-permitido] --motivo|--decisao
+         |descartar --tarefa|--id X --motivo (task não iniciada)|reverificar --tarefa|dispensar-verificacao --tarefa --por --motivo --evidencia|reconhecer-legado --motivo
+         |abster --kind spec_ambiguous|test_suspect|out_of_territory|other --motivo|delegar|emendar --campo --depois --motivo [--achado-por]
+cs-estado autonomia iniciar --feature F|--historia S --orcamento tasks=N,attempts=2,minutes=M[,usd=X] [--spec --aceite --arquivo-aceite --classe]
+                  | status | parar [--motivo] | relatorio | gasto --usd X | retomar --decisao '…'   (ESCALATED → ACTIVE; parar → STOPPED)
+cs-memoria adicionar (--texto … | --agent A --rule … --porque … [--caminhos] [--check]) | registrar-licao --agent --errado --certo --porque [--caminhos] [--evidencia arq:linha]
+       | conferir --agent [--files] | injetar --agent --caminhos [--titulo] [--json] | arquivar | buscar "<q>" [--caminhos --kind --agent -k --json]
+       | revalidar | consolidar [--agent] | estatisticas
+cs-sessao salvar --feito --proximo [--bloqueado --decisao --commit] | salvar --check | carregar [--brief]
+cs-rota recomendar <id> [--act] | sobrepor <id> --modelo X --motivo | resultado <id> [--sucesso --procedencia] | anular --at --motivo | estatisticas
+make proximo-passo|quadro-de-trabalho|criar-epico|criar-sprint|criar-feature|criar-historia|criar-tarefa|planejar-item-na-sprint|…|gerar-instrucao-da-tarefa ID=|despachar-tarefa ID=|verificar-tarefa ID=|revisar-tarefa ID=|aceitar-tarefa ID=|rejeitar-tarefa ID=
+     |abster-se-da-tarefa ID=|salvar-sessao|carregar-sessao|buscar-na-memoria Q=|iniciar-autonomia FEAT=|status-autonomia|rodar-autoteste|validar-estado|conferir-integridade-do-motor|ajuda   (ARGS='…')
 cs.py harness install [--platforms cursor,copilot,codex --git-hook --no-settings --no-makefile --dry-run --include-emitted] | selftest [--drift] | validate | status
-cs.py memory <args do cs-mem>
+cs.py memory <args do cs-memoria>
 ```
-Caminho da story planejada: `plan <story> --sprint SPR-n` só vincula por referência. Com a feature no backlog, o passo real
-é `cs-state move FEA-nnn --to SPR-nnn` e depois `cs-state start FEA-nnn` (se a SPR ainda está no backlog, antes
-`cs-state start SPR-nnn`); com a feature em outra sprint o motor aponta o conflito (replanejar a story ou mover a
-feature). `cs-state next` sugere `cs-state close <id> --summary "entregue"` para story, feature, sprint ou épico sem filho
-aberto. `new story --type US` sem critério ou sem `--as-a/--i-want/--so-that` recusa (exit 1, nada criado).
+Caminho da story planejada: `planejar <story> --sprint SPR-n` só vincula por referência. Com a feature no backlog, o passo real
+é `cs-estado mover FEA-nnn --to SPR-nnn` e depois `cs-estado iniciar FEA-nnn` (se a SPR ainda está no backlog, antes
+`cs-estado iniciar SPR-nnn`); com a feature em outra sprint o motor aponta o conflito (replanejar a story ou mover a
+feature). `cs-estado proximo` sugere `cs-estado fechar <id> --resumo "entregue"` para story, feature, sprint ou épico sem filho
+aberto. `criar historia --tipo US` sem critério ou sem `--como/--quero/--para` recusa (exit 1, nada criado).
 
 - Status da story composta em `state/`: vem das tasks dela — `TODO` ("a fazer") sem task iniciada nem fechada; `ACTIVE`
   ("ativo") com ao menos uma task iniciada (M2) ou fechada. Em `backlog/` segue `BACKLOG`; em `archive/`, `DONE`/`DROPPED`.
   Feature, sprint e épico seguem `ACTIVE` em `state/`. A story simples (um agente) é uma task.
 
-Flags globais/extras: `cs-state --actor <agente>` (simula o ator do payload em testes), `cs-mem check --no-run`
-(lista sem executar checks), `cs-mem consolidate --task T`, `cs.py harness install --path-env` (desligado
-por padrão: o `env` do settings só vale após trust do workspace — templates chamam `.swarm/bin/cs-*`
+Flags globais/extras: `cs-estado --actor <agente>` (simula o ator do payload em testes), `cs-memoria conferir --no-run`
+(lista sem executar checks), `cs-memoria consolidar --tarefa T`, `cs.py harness install --path-env` (desligado
+por padrão: o `env` do settings só vale após trust do workspace — templates chamam `.swarm/motor/comandos/cs-*`
 por caminho), `cs.py harness validate --strict | --allow-empty`.
-No alvo, todo comando acima é chamado por caminho: `.swarm/bin/cs-state`, `.swarm/bin/cs-mem` etc.
+No alvo, todo comando acima é chamado por caminho: `.swarm/motor/comandos/cs-estado`, `.swarm/motor/comandos/cs-memoria` etc.
 
 ## 4. Guards (Claude Code) — todos fail-closed, realpath, ledger
 
 | Hook (matcher) | Modo | Faz |
 |---|---|---|
 | PreToolUse `Write\|Edit\|MultiEdit\|NotebookEdit` | pre-write | principal só em `.swarm/` (não-protegido) e `docs/state/`; subagente só no allowed_paths da sua delegação DISPATCHED (lexical **e** realpath); subagente em consulta `ASK-n` DISPATCHED não escreve nada (também via Bash); protegidos e ancestrais de protegidos nunca; congelado só em risco confirmado |
-| PreToolUse `Bash` | pre-bash | análise conservadora sem snapshot (G-01): redirecionamentos, tee, sed -i, rm, mv, cp, dd, touch, chmod…, `cd` rastreado; `$(…)`, crase, heredoc, `-c`, eval, xargs, find -exec/-delete, sed `w`, awk com `>` → bloqueia; git: subagente só leitura, principal sem reescrita de árvore, sem push no autônomo/branch protegida; `cs-state dispatch` no principal → bloqueia, inclusive `--manual` (despacho fantasma, D-1-02: muda o estado sem lançar subagente; o caminho é a ferramenta Agent com o id na description); permissões por ator para cs-state/cs-mem/cs-session/cs-route (subagente só submit/abstain da própria task; review só `--by` = si e gate; lição só na própria memória — gates incluídos) |
-| PreToolUse `Agent\|Task` | pre-agent | só despacha com id de delegação BRIEFED (ou de consulta `ASK-n` BRIEFED — descartável, ANSWERED não reabre) do mesmo agente na description e `model` = recomendação/override; executa a transição DISPATCHED (baseline git, tool_use_id, procedência `declarada-no-despacho`) — é o ÚNICO despacho legítimo; delegação legada DISPATCHED sem tool_use_id (fantasma) sai por `cs-state return` + `retry`, que devolvem a tentativa; revisão: gate ≠ autor em delegação VERIFIED/REVIEWED com tier ≥ autor; subagente não despacha (também `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1`) |
-| PostToolUse `Write\|Edit\|MultiEdit` | post-edit | roda `post_edit_checks` (de facts/operations.json5 verificados) e devolve diagnóstico; não bloqueia |
+| PreToolUse `Bash` | pre-bash | análise conservadora sem snapshot (G-01): redirecionamentos, tee, sed -i, rm, mv, cp, dd, touch, chmod…, `cd` rastreado; `$(…)`, crase, heredoc, `-c`, eval, xargs, find -exec/-delete, sed `w`, awk com `>` → bloqueia; git: subagente só leitura, principal sem reescrita de árvore, sem push no autônomo/branch protegida; `cs-estado despachar` no principal → bloqueia, inclusive `--manual` (despacho fantasma, D-1-02: muda o estado sem lançar subagente; o caminho é a ferramenta Agent com o id na description); permissões por ator para cs-estado/cs-memoria/cs-sessao/cs-rota (subagente só submit/abstain da própria task; review só `--by` = si e gate; lição só na própria memória — gates incluídos) |
+| PreToolUse `Agent\|Task` | pre-agent | só despacha com id de delegação BRIEFED (ou de consulta `ASK-n` BRIEFED — descartável, ANSWERED não reabre) do mesmo agente na description e `model` = recomendação/override; executa a transição DISPATCHED (baseline git, tool_use_id, procedência `declarada-no-despacho`) — é o ÚNICO despacho legítimo; delegação legada DISPATCHED sem tool_use_id (fantasma) sai por `cs-estado devolver` + `retry`, que devolvem a tentativa; revisão: gate ≠ autor em delegação VERIFIED/REVIEWED com tier ≥ autor; subagente não despacha (também `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH=1`) |
+| PostToolUse `Write\|Edit\|MultiEdit` | post-edit | roda `post_edit_checks` (de .swarm/projeto/fatos/operations.json5 verificados) e devolve diagnóstico; não bloqueia |
 | SubagentStart | subagent-start | consulta: `brief.consult_package` (pergunta, onde olhar, SÓ LEITURA); senão pacote S3 da fase (`brief.package`, ≤10.000, marcado DADO): implementar/verificar/revisar + ≤5 lições/≤1.500 chars + top-k BM25 |
 | SubagentStop | subagent-stop | consulta em voo → ANSWERED + `consult_answered` no ledger (sem submit); sem submission: bloqueia 1× pedindo submit/abstain; com `stop_hook_active` → REJECTED `protocol_failure`; lê o modelo real da transcrição quando há `agent_transcript_path` (procedência `medida`) |
-| Stop | stop | autônomo: bloqueia a parada (`{"decision":"block","reason":"continue: cs-state next → …"}`) só com M1 em EXECUTING/VERIFYING, trabalho pendente, orçamento e sem escalada; anti-loop (3 bloqueios sem evento novo → escala `no_progress`; teto 200) |
-| UserPromptSubmit | user-prompt | advisory: mensagem com cara de correção → lembra `cs-mem correct`; nunca bloqueia |
-| SessionStart | session-start | injeta `.claude/orchestrator.md` + `cs-session load` |
+| Stop | stop | autônomo: bloqueia a parada (`{"decision":"block","reason":"continue: cs-estado proximo → …"}`) só com M1 em EXECUTING/VERIFYING, trabalho pendente, orçamento e sem escalada; anti-loop (3 bloqueios sem evento novo → escala `no_progress`; teto 200) |
+| UserPromptSubmit | user-prompt | advisory: mensagem com cara de correção → lembra `cs-memoria registrar-licao`; nunca bloqueia |
+| SessionStart | session-start | injeta `.claude/orquestrador.md` + `cs-sessao carregar` |
 
 Kill-switch único `CS_GUARD_OFF=1`: libera e grava `killswitch` (quem/USER, quando, tool, tool_use_id, alvo); se o
 ledger não grava, bloqueia. Em modo autônomo é ignorado (`killswitch_ignored`). Bloqueio = exit 2 + stderr.
@@ -184,39 +188,39 @@ por isso o guard bloqueia e o install fixa `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH
 | Nível | Significado |
 |---|---|
 | E0 | só prosa |
-| E1 | instrução + estado por CLI (`cs-state`) que recusa transição inválida; nada impede escrita fora |
-| E2 | detecção mecânica depois do fato: `verify` (git diff × allowed_paths) e `cs-precommit`/CI reprovam |
+| E1 | instrução + estado por CLI (`cs-estado`) que recusa transição inválida; nada impede escrita fora |
+| E2 | detecção mecânica depois do fato: `verify` (git diff × allowed_paths) e `cs-pre-commit`/CI reprovam |
 | E3 | bloqueio antes da execução por hook |
 
 Claude Code: **E3** para Write/Edit/Agent e para Bash com alvo visível; **E2** para escrita feita por programa
 arbitrário (`python foo.py`, `npm …`) — o parser não vê o que um programa escreve; o `verify` pega depois.
-Cursor, Copilot, Codex: **E1 + E2** (adapters em `.swarm/harness/adapters/`, `cs-precommit` com
-`--git-hook`); não instalamos hooks dessas plataformas. Mesmo pacote S3 via `cs-state brief`.
+Cursor, Copilot, Codex: **E1 + E2** (adapters em `.swarm/motor/harness/adaptadores/`, `cs-pre-commit` com
+`--git-hook`); não instalamos hooks dessas plataformas. Mesmo pacote S3 via `cs-estado instruir`.
 
 **Instale com as plataformas escolhidas no init**, primeiro em simulação:
 `cs.py harness install --platforms claude-code,cursor,copilot,codex --git-hook --dry-run` lista o bloco `outside`
-(settings, hook, `specialists.mk`, bloco do `Makefile`, `.git/hooks/pre-commit`); mostre ao usuário e, com o OK,
+(settings, hook, `.git/hooks/pre-commit` e, só com `--makefile`, o bloco do `Makefile`); mostre ao usuário e, com o OK,
 `cs.py harness install --platforms claude-code,cursor,copilot,codex --git-hook --include-emitted` (sem `--include-emitted`
 nada é escrito fora de `.swarm/` — igual ao `emit`). `--git-hook` sempre que o alvo é repositório git. Sem `--platforms`, os adapters de Cursor/Copilot/Codex não
 são instalados e essas plataformas ficam só com a prosa do cartão (E0) — sem o usuário saber.
 
 **Garantia por plataforma (o relatório mostra esta tabela).** `cs.py verify` grava
 `enforcement: {<plataforma>: hook|instructions}` — `hook` = bloqueio antes da execução (E3); `instructions` =
-o agente é instruído e o desvio só é pego depois (E1 + E2: `verify`, `cs-precommit`, CI).
+o agente é instruído e o desvio só é pego depois (E1 + E2: `verify`, `cs-pre-commit`, CI).
 
 | Plataforma | `enforcement` | Bloqueia antes (hook) | Pega depois | Não garante |
 |---|---|---|---|---|
 | Claude Code | `hook` | Write/Edit fora do território, despacho sem brief, Bash com alvo visível | escrita por programa arbitrário (`verify`) | o que um programa escreve sem passar pelo guard até o `verify` |
-| Cursor | `instructions` | nada | `verify` (git diff × allowed_paths), `cs-precommit` com `--git-hook` | escrita fora do território até o commit/verify |
+| Cursor | `instructions` | nada | `verify` (git diff × allowed_paths), `cs-pre-commit` com `--git-hook` | escrita fora do território até o commit/verify |
 | Copilot | `instructions` | nada | idem | idem |
 | Codex | `instructions` | nada (`sandbox_mode = "read-only"` só no gate) | idem | idem |
 
 ## 6. Memória (S5) e autocorreção (§8-bis, §8-duodecies)
 
-BM25 (k1=1,2; b=0,75) sobre knowledge + episodes + lições + `.swarm/facts/*.json5|*.json` (glossary →
+BM25 (k1=1,2; b=0,75) sobre knowledge + episodes + lições + `.swarm/projeto/fatos/*.json5|*.json` (glossary →
 term, business_rules → rule), tokenização de identificadores (camel/snake/kebab, acentos, composto),
 boost por scope×paths e por kind, stale/archived fora. Índice incremental por fonte (tamanho+mtime) em
-`memory/index/`; p95 medido < 200 ms com 10k entradas (teste). Episódio por evento de task (state → mem).
+`.swarm/trabalho/memoria/index/`; p95 medido < 200 ms com 10k entradas (teste). Episódio por evento de task (state → mem).
 Lições por agente em `state/memory/agents/<a>.json5`: correção humana, review FAIL/NEEDS_SPECIALIST, reject e
 verify reprovado, risco de brief (vai para `lead`); dedup Jaccard ≥0,5 conta só ocorrências distintas
 (task#tentativa); `count ≥ 2` → `promoted` + proposta em `state/memory/promotions.json5`
@@ -225,22 +229,22 @@ verify reprovado, risco de brief (vai para `lead`); dedup Jaccard ≥0,5 conta s
 
 ## 7. Roteador, sessão, autonomia
 
-`cs-route`: score só do brief (classe, nº paths, LOC, hot_path, invariantes, colisão, ato) → faixa; tabela de
+`cs-rota`: score só do brief (classe, nº paths, LOC, hot_path, invariantes, colisão, ato) → faixa; tabela de
 partida sem amostras; Thompson/Beta seedado por delegação com recompensa por tier, veto e exploração; incerteza
 relativa; regras fixas (risco/security topo, retry sobe tier, gate ≥ autor). Priors = replay do ledger; só
 treina procedência `declarada-no-despacho|medida`; `anular` nunca apaga linha.
-`cs-session`: carimbo sha256(board + último hash + HEAD + fase); load ≤30 linhas/≤2.000 tokens; delta quando
-não bate; `--check` para approve.3. Autonomia: mandato assinado (também em events.jsonl), recusa aceite verde,
+`cs-sessao`: carimbo sha256(board + último hash + HEAD + fase); load ≤30 linhas/≤2.000 tokens; delta quando
+não bate; `--check` para approve.3. Autonomia: mandato assinado (também em .swarm/trabalho/eventos.jsonl), recusa aceite verde,
 classe risco e orçamento incompleto; escaladas: invariante/congelado escopado, ambiguidade (abstain
 spec_ambiguous), mesma rejeição 2×, orçamento, risco descoberto, teste de aceite alterado, conflito de gates,
-sem progresso; checkpoint `cs-session save` a cada ACCEPTED; relatório em `state/autonomy-report.json5`. Mandato
-ESCALATED não é beco: `cs-state autonomy resume --decision '…'` → ACTIVE (decisão no evento `autonomy.resume`;
+sem progresso; checkpoint `cs-sessao salvar` a cada ACCEPTED; relatório em `state/autonomy-report.json5`. Mandato
+ESCALATED não é beco: `cs-estado autonomia retomar --decisao '…'` → ACTIVE (decisão no evento `autonomy.resume`;
 a mesma evidência fica em `acknowledged` e não reescala; validador acusa reconhecimento sem evento) ou
-`cs-state autonomy stop` → STOPPED.
+`cs-estado autonomia parar` → STOPPED.
 
 ## 8. Aprovação humana × simulada (approve.2)
 
-`cs.py approve --by <quem> --decision GO|NO-GO [--note "…"]` grava `.swarm/acceptance.json5` com
+`cs.py approve --by <quem> --decision GO|NO-GO [--note "…"]` grava `.swarm/projeto/aprovacoes/acceptance.json5` com
 `approval: human`. Quando não há usuário na sessão (eval, execução autônoma), use
 `cs.py approve --by <quem> --decision GO --simulated`: grava `approval: simulated` e o relatório mostra
 `GO (simulado)` — nunca apresente uma aprovação simulada como do dono. NO-GO formal é sempre alcançável:
