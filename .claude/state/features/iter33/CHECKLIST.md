@@ -9,8 +9,8 @@ Demanda: "B-111: sondas history impossíveis quando .swarm/ aparece no históric
 - [x] **E2 — Investigação medida** · OK 2026-12-07T16:58:47-0300 · sha 3c9dd6e9feaf
 - [x] **E3 — FEATURE.md (Bloco A)** · OK 2026-12-07T16:59:43-0300 · sha b816c3f72b1b
 - [x] **E4 — Tasks (Bloco B)** · OK 2026-12-07T17:07:27-0300 · sha bf179717d6f9
-- [ ] **E5 — Abertura** · proposta b863ced36e3b aguardando decisão
-- [ ] **Abertura** (ac.py init, INDEX, HISTORICO, WORKFLOW)
+- [x] **E5 — Abertura** · OK 2026-12-07T20:18:12-0300 · sha b863ced36e3b
+- [x] **Abertura** (ac.py init, INDEX, HISTORICO, WORKFLOW) · 2026-12-07T20:18:12-0300
 
 ## Handoffs
 <!-- APPEND-ONLY: uma entrada por decisão; nunca reescrita -->
@@ -45,3 +45,14 @@ Demanda: "B-111: sondas history impossíveis quando .swarm/ aparece no históric
 - Aprovação: "ok"
 - Sha: bf179717d6f9204260248a42d749f7de2a124a4aad33ad1d678f7decc90ef403
 - Próxima: E5 — abertura
+
+### E5 — Abertura · CONCLUÍDA 2026-12-07T20:18:12-0300
+- Produzido: plano de abertura
+- Aprovação: "ok"
+- Sha: b863ced36e3bcd34fe0dd138b1539266a8726e1f5ca85f7d9210d2c17b9af956
+- Próxima: oráculo por agente separado
+
+### Abertura · 2026-12-07T20:18:12-0300
+- Campanha: campanhas/iter33
+- Tasks: 6 · primeira: 01-TASK-ORACULO
+- Próxima: oráculo pelo agente separado → oracle freeze → script-aprovacao.sh (founder)

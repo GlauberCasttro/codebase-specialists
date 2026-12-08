@@ -8,3 +8,5 @@
 {"tipo": "proposta", "etapa": "E4", "sha": "bf179717d6f9204260248a42d749f7de2a124a4aad33ad1d678f7decc90ef403", "seq": 8, "ts": "2026-12-07T17:00:30-0300"}
 {"tipo": "aprovacao", "etapa": "E4", "sha": "bf179717d6f9204260248a42d749f7de2a124a4aad33ad1d678f7decc90ef403", "palavra": "ok", "produzido": "6 tasks, 5/5 CAs cobertos, G1 serial", "proxima": "E5 — abertura", "seq": 9, "ts": "2026-12-07T17:07:27-0300"}
 {"tipo": "proposta", "etapa": "E5", "sha": "b863ced36e3bcd34fe0dd138b1539266a8726e1f5ca85f7d9210d2c17b9af956", "seq": 10, "ts": "2026-12-07T17:07:27-0300"}
+{"tipo": "aprovacao", "etapa": "E5", "sha": "b863ced36e3bcd34fe0dd138b1539266a8726e1f5ca85f7d9210d2c17b9af956", "palavra": "ok", "produzido": "plano de abertura", "proxima": "oráculo por agente separado", "seq": 11, "ts": "2026-12-07T20:18:12-0300"}
+{"tipo": "abertura", "etapa": "abertura", "campanha": "campanhas/iter33", "tasks": 6, "primeira": "01-TASK-ORACULO", "seq": 12, "ts": "2026-12-07T20:18:12-0300"}
