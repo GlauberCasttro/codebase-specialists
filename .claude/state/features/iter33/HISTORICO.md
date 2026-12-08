@@ -26,3 +26,17 @@
     - F8 (risco de C): a cópia clona TODO o histórico (`--all`); um `.swarm/` de outra ferramenta liberado aparece no `git log`/`git show` da cópia. Não entrega gabarito (não é desta skill), mas é ruído; aceitar e registrar no manifesto quais caminhos foram vistos.
     
     Enforcement existente: `scripts/probes/tests/test_iter4.py:131` (`test_specialists_in_history_never_reaches_the_copy`) prova que `.swarm/` desta skill no histórico ⇒ `history.mode == none` — continua obrigatório. `test_iter4.py:95` prova o clone sem `.swarm/`. Nada prova: (a) banco sem `history` quando a cópia não terá histórico; (b) `check` sem `history` no score nesse caso; (c) `.swarm/` de outra ferramenta liberando o clone. O oráculo da iter16 (U4) cobre só a forma da pergunta `history`.
+
+## [PASS] 01-TASK-ORACULO — 2026-12-08T10:13:14-0300
+- status: DONE · gate: PASS
+- oráculo congelado c28ae13f5a0d; aprovado pelo founder
+
+## [NOTA] 02-TASK-CRITERIO-HISTORICO — 2026-12-08T10:13:24-0300
+- status: IN_PROGRESS · gate: PENDENTE
+
+## [PASS] 02-TASK-CRITERIO-HISTORICO — 2026-12-08T10:23:00-0300
+- status: DONE · gate: PASS
+- régua PASS 2 Pythons; revisor APPROVED com 5 ressalvas MENOR
+
+## [NOTA] 03-TASK-EMISSAO-SEM-HISTORICO — 2026-12-08T10:23:14-0300
+- status: IN_PROGRESS · gate: PENDENTE

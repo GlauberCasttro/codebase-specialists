@@ -7,8 +7,8 @@ grupo: G1
 agente: corretor
 CA: CA-03, CA-04, CA-05
 depends: 01-TASK-ORACULO (o oráculo congelado é a régua da correção)
-status: PENDENTE
-gate: PENDENTE
+status: DONE
+gate: PASS
 
 ## Goal
 `_history_unsafe` passa a listar os caminhos de `.swarm/` tocados no histórico (`git log --all --name-only -- .swarm`)
@@ -47,3 +47,8 @@ cd campanhas/iter33/oraculo && python3 -m unittest test_iter33.TestCA03 test_ite
 ```
 
 ## Handoff
+- Executor: general-purpose, model sonnet (ciclo 1). Arquivos (snapshot): `scripts/probes/exam.py` (`history_unsafe(root)` pública + `_layout_names()`; `_history_unsafe` alias; `copy_for_exam` chama a nova), `scripts/probes/tests/test_iter33_historico.py` (novo, 6 testes). Ruído fora do git em `evals/fixtures/.../obj/` (B-95), ignorado.
+- Régua (tech-lead, na cópia): `scripts/probes` discover OK e oráculo TestCA03+TestCA04 (CS_SKILL_DIR=cópia) OK em python3 e /usr/bin/python3; executor relata 85 testes na suíte probes (0 skips). Privacidade: 0 achados. Projeto vivo intocado.
+- RED: não observado pelo executor; o vermelho no HEAD do CA-03 foi provado pelo oraculista (01).
+- Revisor: instância isolada general-purpose sonnet — APPROVED; não escreveu (snapshot igual). CA-03 PASS, CA-04 PASS, CA-05 parte da task 03 NOT_RUN (esperado).
+- Ressalvas MENOR (não bloqueiam): (a) REGRESSÃO: casamento sensível a maiúsculas (`.swarm/Probes/bank.json5` clona); (b) REGRESSÃO: subpastas de zona sem entrada em `pastas` (ex. `.swarm/fonte/…`, `.swarm/projeto/aprovacoes/x`) clonam — nenhuma é gabarito hoje; (c) PRÉ-EXISTENTE: commit inalcançável (objeto solto) com o banco vaza por `git fsck --lost-found` no clone `--local`; (d) PRÉ-EXISTENTE: pasta legada `.specialists/` não coberta; (e) uso de `zonas._NOMES` privado.

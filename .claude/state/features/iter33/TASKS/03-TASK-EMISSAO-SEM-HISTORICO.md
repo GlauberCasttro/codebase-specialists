@@ -7,7 +7,7 @@ grupo: G1
 agente: corretor
 CA: CA-01, CA-05
 depends: 02-TASK-CRITERIO-HISTORICO (usa a função única do critério e o mesmo arquivo de teste)
-status: PENDENTE
+status: IN_PROGRESS
 gate: PENDENTE
 
 ## Goal
