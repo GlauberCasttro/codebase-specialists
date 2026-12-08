@@ -7,8 +7,8 @@ grupo: G1
 agente: corretor
 CA: CA-01, CA-05
 depends: 02-TASK-CRITERIO-HISTORICO (usa a função única do critério e o mesmo arquivo de teste)
-status: IN_PROGRESS
-gate: PENDENTE
+status: DONE
+gate: PASS
 
 ## Goal
 `generate` consulta o critério da 02 (mesma função; alvo sem git também conta) e, com motivo, não monta o pool
@@ -32,6 +32,7 @@ IN: `generate.py`, testes. OUT: `exam.py`.
 ## Arquivos permitidos
 - `scripts/probes/generate.py`
 - `scripts/probes/tests/test_iter33_historico.py`
+- `scripts/probes/tests/test_probes.py`
 
 ## AC
 - `TestCA01` e `TestCA05` verdes; suítes de `scripts/probes/tests` verdes.
@@ -45,3 +46,10 @@ cd campanhas/iter33/oraculo && python3 -m unittest test_iter33.TestCA01 test_ite
 ```
 
 ## Handoff
+- Executores sonnet (custo registrado): `scripts/probes/generate.py` (`_history_reason`, `history_status`; pool history
+  vazio com motivo; `history_probes` gravado em build/rotate); `test_iter33_historico.py` (GenerateHistoryReason);
+  `test_probes.py` (D-94, opção 1: git init + commit na Base, `.swarm/` em info/exclude).
+- Revisão isolada (sonnet): APPROVED. Banco com histórico limpo idêntico ao do HEAD (md5); 26→28 defs; import local
+  sem ciclo. MENORES (levados à task 04, mesmo arquivo de teste): teste de generate+rotate no pacote; herança que
+  duplica os 6 testes de HistoryUnsafe.
+- Evidência: oráculo 10 testes, só TestCA02 vermelho (é da task 04); suíte probes 94 OK nos 2 Pythons.

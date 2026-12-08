@@ -7,8 +7,8 @@ grupo: G1
 agente: corretor
 CA: CA-02
 depends: 03-TASK-EMISSAO-SEM-HISTORICO (mesmo arquivo de teste; serializa), 02-TASK-CRITERIO-HISTORICO (mesmo exam.py)
-status: PENDENTE
-gate: PENDENTE
+status: DONE
+gate: PASS
 
 ## Goal
 `exam-pack --out` grava `history` (modo e motivo) também no ponteiro `<agente>.exam-copy.json5` na `.swarm/`; o
@@ -47,3 +47,10 @@ cd campanhas/iter33/oraculo && python3 -m unittest -v test_iter33 && cd - && pyt
 ```
 
 ## Handoff
+- Executor sonnet (custo registrado): `scripts/probes/exam.py` (ponteiro grava `history`; `pointer_history_mode` lê só o
+  ponteiro antes do remove; `check` tira sondas history do score com modo none → `excluded_no_history` em `info`);
+  `test_iter33_historico.py` (_RepoCase sem duplicação; PackageHistoryIsolation generate+rotate); VERSION 0.19.1.
+- Revisão isolada (sonnet): APPROVED. MENORES → BACKLOG: re-check após remover o ponteiro volta a pontuar history;
+  rows vazio dá motivo enganoso; ponteiro forjável pelo examinado (ganho só nas sondas history); sem teste de pacote de
+  `pointer_history_mode`.
+- Evidência: oráculo iter33 10/10 OK nos 2 Pythons; suíte probes 89 OK nos 2 Pythons (94 − 6 duplicados + 1).

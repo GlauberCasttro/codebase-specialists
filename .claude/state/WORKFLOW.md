@@ -2,7 +2,7 @@
 
 <!-- features:inicio (gerado por .claude/tools/feature.py; não edite à mão) -->
 **Estado:** IN_PROGRESS
-**Features ativas:** iter33 (criar-feature)
+**Features ativas:** iter33 (criar-feature), iter34 (criar-feature)
 **Última entrega:** iter31 (2026-12-07T15:45:00-0300) — .claude/state/archive/iter31/iter31.md
 <!-- features:fim -->
 

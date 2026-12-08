@@ -1,9 +1,9 @@
 <!-- resume-stamp
-FEATURES: iter33
+FEATURES: iter33,iter34
 BRANCH: release/desenv-mac
-HEAD: 8b2cee4
+HEAD: 1219362
 PRODUTO: 53ea99220fb180d2e024926805cdedfb4ddbdedb
-ESTADO: fdb2a2a6e7d88b302027d65c5c1ece8c8fce2bfa
+ESTADO: 94b2361e795acc3a62bf703defeec821ebc06031
 GATE: PENDENTE
 -->
 
@@ -20,30 +20,35 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado: feature iter33 (B-111, fixes A/B/C) em modo AUTÔNOMO ("automomo", 2026-12-08); campanha aprovada
-  pelo founder no terminal; tasks 02–06 pelo /tech-lead na cópia `local/work/iter33/`.
-- NÃO autorizado: editar `scripts/probes/tests/test_probes.py` ou `synth.py` (fora do escopo de escrita — portão
-  humano) sem o founder escolher a opção da task 03; abrir a iter34 (B-113..B-121) sem aval; mexer no patch do par
-  em `dist/.../probes/exam.py` antes de ele terminar (D-91); B-112 antes de fechar a iter33; `push`.
-- Aguardando decisão: (1) permissão para MEDIR a suíte completa na cópia (só leitura); (2) opção da 03 — git init
-  na Base do test_probes (rec.) / adaptar 3 testes / git no synth.make_repo; (3) ressalvas da 02 (maiúsculas,
-  commit inalcançável): corrigir antes do QA ou BACKLOG; (4) iter34 em paralelo (rec.) e forma do B-113.
+- Autorizado: iter33 (B-111) e iter34 (B-113, B-115, B-116, B-118..B-122) em paralelo, /tech-lead autônomo
+  ("automomo"; "abre a iter34 em paralelo"; E1–E5 "ok"; campanha iter34 aprovada no terminal). Ampliações D-94 ("ok
+  nas três"): package_validar.py (iter34/02), gates.py (iter34/05, depois da 02), test_probes.py (iter33/03).
+- NÃO autorizado: editar `.claude/tools/tests/test_harness_dev.py` (pedido ao founder, sem resposta); B-117, B-114,
+  B-123/B-112 (feature própria depois da iter33, D-92/D-93); mexer no patch do par em `dist/.../probes/exam.py` (D-91);
+  `push`; commit de produto fora do /fechar-feature.
+- Aguardando decisão: ok para incluir `test_harness_dev.py` na iter34/02 (2 testes que exigem tests/ e evals/ fora do
+  pacote).
 
 ## Onde paramos
-- iter33 2/6: 01 e 02 DONE/PASS (revisor: APROVADO com ressalvas MENOR). 03 IN_PROGRESS e BLOQUEADA: oráculo verde
-  (CA-01/03/04/05, 2 Pythons), mas 3 testes de `test_probes.py` caem (alvo sem git ⇒ sem sondas history, por CA-01).
-- BACKLOG recebeu B-119 (complemento: `--rapida` sistêmico), B-120 (revisão de sessão pulável, P1), B-121
-  (`git restore --staged` barrado, P2) — achados do par.
+- iter33 4/6: correções 02–04 DONE (oráculo 10/10, suíte probes 89 OK nos 2 Pythons). Portão (05-QA) disparado em
+  background → `local/portao-iter33/portao.out` (risco: `_history_unsafe` virou alias — o "def removido" pode acusar).
+- iter34 5/9: 01, 03, 04, 06, 07 DONE (revisões isoladas aprovadas). 02 implementada, BLOQUEADA no test_harness_dev.py;
+  05 parcial (kill-switch pronto; falta atestado das aprovações em gates.py, depois da 02).
 
 ## Próximos passos
-1. Com aval: medir a suíte do produto na cópia (`python3 -m unittest discover` em `local/work/iter33/codebase-specialists`).
-2. Aplicar a opção escolhida na 03 → revisor → `feature.py task marcar iter33 03-TASK-EMISSAO-SEM-HISTORICO --status DONE --gate PASS`.
-3. Task 04 (pontuação/ponteiro + VERSION 0.19.1) → 05 QA (portão) → 06 REVIEW → aceite → /fechar-feature.
+1. Ler `tail -25 local/portao-iter33/portao.out` (RESULTADO:). VERDE ⇒ Handoff da 05-TASK-QA e 06-REVIEW (revisor
+   isolado) ⇒ aceite ⇒ /fechar-feature iter33. VERMELHO por def ⇒ restaurar `def _history_unsafe` delegando.
+2. Com o ok: executor da iter34/02 ajusta os 2 testes de test_harness_dev.py → revisor → marcar; depois retomar a 05
+   (gates.py: approve/verify atestam aprovações por sha) → revisor opus.
+3. iter34: 08-QA (portão com `--lista local/portao-iter34.lista`) → 09-REVIEW → aceite.
 
 ## Estado do ambiente
-- Patch do par em `dist/codebase-specialists/scripts/probes/exam.py` (D-91). Cópia de trabalho em `local/work/iter33/`;
-  fichas em `local/tech-lead/iter33/`.
-- Fora do estado, não commitados: `campanhas/iter33/`, `campanhas/README.md` (entram no commit da feature).
+- Cópias de trabalho: `local/work/iter33/` e `local/work/iter34/` (logs dos executores dentro delas).
+- Patch do par em `dist/codebase-specialists/scripts/probes/exam.py` (D-91). Fora do estado, não commitados:
+  `campanhas/iter33/`, `campanhas/iter34/`, `campanhas/README.md` (entram no commit de cada feature).
+- Fichas e scripts do tech-lead em `local/tech-lead/iter33/`, `local/tech-lead/iter34/`; rascunhos E1–E5 em
+  `local/criar-iter34/`.
 
 ## Ponteiros
-- FEATURE iter33 · DECISIONS D-89..D-91 · BACKLOG B-111..B-121 · local/criar-iter33/ · local/tech-lead/iter33/
+- FEATURE iter33/iter34 · DECISIONS D-89..D-94 · BACKLOG B-111..B-125 · oráculos iter33 (c28ae13f5a0d) e iter34
+  (845e536a299d) · custo em logs/custo.jsonl

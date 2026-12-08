@@ -85,6 +85,7 @@ tempo refazendo cartões que já estavam certos.
 - `scripts/probes/generate.py`
 - `scripts/probes/tests/test_iter33_historico.py`
 - `VERSION`
+- `scripts/probes/tests/test_probes.py`
 
 ## Critério de parada
 oráculo iter33 5/5 CAs verdes em python3 e /usr/bin/python3; suítes do produto verdes; 0 `def` removido.
