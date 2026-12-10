@@ -54,15 +54,50 @@ def _is_repo_root(root):
     return code == 0 and os.path.realpath(out.decode("utf-8", "replace").strip()) == os.path.realpath(root)
 
 
-def _history_unsafe(root):
-    """Motivo pelo qual o histórico do alvo NÃO pode ir à cópia (ou None): `.swarm/` (gabarito, cartões,
-    respostas) versionado em algum commit seria alcançável por `git show`/`git log -p` no exame."""
-    code, out, _ = _git(root, ["log", "--all", "--format=%H", "-1", "--", STATE_DIR], check=False)
+def _layout_names():
+    """Nomes do layout desta skill sob `.swarm/` (chaves e valores da seção `pastas` + `pastas_fixas`), lidos de
+    nomes.json5 pelo leitor de zonas — nenhum caminho copiado aqui."""
+    from cslib import json5io, zonas
+    names = set()
+    for k, v in zonas.mapa().items():
+        names.update((k, v))
+    try:
+        names.update(str(n) for n in (json5io.read(zonas._NOMES).get("pastas_fixas") or []))
+    except Exception:
+        pass
+    return sorted(n.strip("/") for n in names if n)
+
+
+def history_unsafe(root):
+    """Motivo pelo qual o histórico do alvo NÃO pode ir à cópia (ou None). Lista os caminhos de `.swarm/` tocados em
+    qualquer commit e só recusa se algum cai no layout desta skill (gabarito, cartões, respostas: alcançáveis por
+    `git show`/`git log -p` no exame), se `.swarm` aparece como arquivo, ou se o git falha. `.swarm/` de outra
+    ferramenta não recusa. Colisão de nome com outra ferramenta recusa (lado seguro)."""
+    code, out, _ = _git(root, ["log", "--all", "--name-only", "--format=", "-z", "--", STATE_DIR], check=False)
     if code != 0:
         return "git log falhou no alvo"
-    if out.strip():
-        return ".swarm/ aparece no histórico do alvo (commit %s)" % out.decode().strip()[:12]
+    try:
+        names = _layout_names()
+    except Exception as e:
+        return "layout da skill ilegível (%s)" % e
+    prefix = STATE_DIR + "/"
+    for path in sorted(set(out.decode("utf-8", "replace").split("\0"))):
+        path = path.strip("\n")
+        if not path:
+            continue
+        if path == STATE_DIR:
+            return ".swarm aparece como arquivo no histórico do alvo"
+        rel = path[len(prefix):] if path.startswith(prefix) else None
+        if rel is None:
+            continue
+        if any(rel == n or rel.startswith(n + "/") for n in names):
+            return "%s (layout desta skill) aparece no histórico do alvo" % path
     return None
+
+
+def _history_unsafe(root):
+    """Nome antigo, mantido por compatibilidade: delega a `history_unsafe`."""
+    return history_unsafe(root)
 
 
 def _working_files(root):
@@ -93,7 +128,7 @@ def copy_for_exam(root, dest):
     hist = {"mode": "none"}
     cloned = False
     if _is_repo_root(root):
-        why = _history_unsafe(root)
+        why = history_unsafe(root)
         if why:
             hist["reason"] = why
         else:
@@ -170,13 +205,27 @@ def exam_pack_isolated(target, agent, out):
                                 "card_sha256": pack.get("card_sha256")},
                                "manifesto do exame isolado — cs.py probes exam-pack --out"))
     write_json(target, _copy_pointer(target, agent), {"schema_version": 1, "agent": agent, "out": out,
-                                                      "repo": os.path.join(out, "repo")},
+                                                      "repo": os.path.join(out, "repo"),
+                                                      "history": hist},
                "cópia de exame viva de %s — apagada por `probes check %s` (sanitize)" % (agent, agent))
     return qpath, iso, n
 
 
 def _copy_pointer(target, agent):
     return sp_path(target, "probes", "exams", "%s.exam-copy.json5" % agent)
+
+
+def pointer_history_mode(target, agent):
+    """Modo de histórico do exame de `agent` lido do PONTEIRO na `.swarm/` (nunca do `exam.json5` fora do alvo,
+    que o examinado alcança). -> "none" | "clone" | None (sem ponteiro ou sem `history`: exame não isolado)."""
+    ptr = _copy_pointer(target, agent)
+    try:
+        info = read_json(ptr, "ponteiro da cópia de exame") if os.path.isfile(find_doc(ptr)) else None
+    except CsError:
+        return None
+    hist = (info or {}).get("history")
+    mode = hist.get("mode") if isinstance(hist, dict) else None
+    return mode if mode in ("none", "clone") else None
 
 
 def remove_exam_copy(target, agent):
@@ -509,6 +558,12 @@ def check(target, agent, answers_path=None):
     bank = load_bank(target)
     answers_path = answers_path or sp_path(target, "probes", "exams", "%s.answers.json5" % agent)
     rows = _score(target, bank, agent, _load_answers(answers_path), True)
+    # exame sem histórico (modo lido do ponteiro, ANTES do sanitize que o apaga): sonda `history` não é
+    # pontuável — fora dos scores, contada em `excluded_no_history`; o motivo é informativo (não reprova)
+    no_hist = pointer_history_mode(target, agent) == "none"
+    excluded = [r for r in rows if no_hist and r["type"] == "history"]
+    if excluded:
+        rows = [r for r in rows if r not in excluded]
     disc = [r for r in rows if r["discriminative"] is not False]
     # não medido ≠ reprovado (decisoes.nao_medido): escopo em que o baseline sem cartão acertou TUDO não tem sonda
     # que discrimine — usa o score sem filtro daquele escopo e marca `baseline_saturated` (visível no relatório)
@@ -523,7 +578,7 @@ def check(target, agent, answers_path=None):
     hall = sum(1 for r in rows if r["hallucination"])
     raw_all = _ratio(rows)
     base = (bank.get("baseline") or {}).get(agent)
-    delta = round(raw_all - base["score"], 4) if base else None
+    delta = round(raw_all - base["score"], 4) if base and raw_all is not None else None
     reasons = []
     if terr is None or terr < G4["territory"]:
         reasons.append("território %s < %.2f" % (terr, G4["territory"]))
@@ -541,9 +596,14 @@ def check(target, agent, answers_path=None):
            "score_territory": terr, "score_cross": cross, "hallucinations": hall,
            "score_all_raw": raw_all, "baseline_score": base["score"] if base else None, "delta": delta,
            "excluded_non_discriminative": sum(1 for r in rows if r["discriminative"] is False),
+           "excluded_no_history": len(excluded),
            "baseline_saturated": bool(saturated), "baseline_saturated_scopes": saturated,
            "panel_pending": pend, "decision": "PASS" if not reasons else "FAIL",
            "provisional": bool(pend), "reasons": reasons, "probes": rows}
+    if excluded:
+        rep["excluded_no_history_ids"] = [r["id"] for r in excluded]
+        rep["info"] = ["%d sonda(s) history fora do score: exame sem histórico (history.mode none, lido do "
+                       "ponteiro na .swarm/)" % len(excluded)]
     write_json(target, sp_path(target, "probes", "reports", "%s.json5" % agent), rep)
     agg_p = sp_path(target, "probes", "report.json5")
     agg = read_json(agg_p, "report.json5") if os.path.isfile(find_doc(agg_p)) else {"schema_version": 1, "agents": {}}

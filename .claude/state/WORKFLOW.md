@@ -2,8 +2,8 @@
 
 <!-- features:inicio (gerado por .claude/tools/feature.py; não edite à mão) -->
 **Estado:** IN_PROGRESS
-**Features ativas:** iter33 (criar-feature), iter34 (criar-feature)
-**Última entrega:** iter31 (2026-12-07T15:45:00-0300) — .claude/state/archive/iter31/iter31.md
+**Features ativas:** iter34 (criar-feature)
+**Última entrega:** iter33 (2026-12-09T23:02:03-0300) — .claude/state/archive/iter33/iter33.md
 <!-- features:fim -->
 
 Feature = campanha no motor embutido, em `campanhas/<feature>/` (oráculo versionado; `.auto-correcao/` local).

@@ -26,7 +26,7 @@
 // Nunca refeito num upgrade (salvo migração explícita): entrevista, roster aprovado, cartões aprovados,
 // memória de lições, board/eventos.
 {
- version: "0.19.0",
+ version: "0.19.1",
  migrations: [
   {
    to: "0.5.0",
@@ -181,6 +181,13 @@
     {kind: "mover-para-zonas"},
     {kind: "harness"},
     {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.19.1",
+   why: "exame sem histórico (campanha-iter33): o exame das sondas não pede nem pontua sondas de histórico quando a cópia do exame não tem histórico (alvo sem git, ou histórico com a pasta gerada por esta skill). O ponteiro grava o modo. O `excluded_no_history` vai para o relatório e não reprova. Reinstala o motor; `.swarm/events.jsonl` não é reescrito. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"}
    ]
   }
  ]

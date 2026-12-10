@@ -1,5 +1,6 @@
 import copy
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -45,9 +46,28 @@ def perfect(p):
     raise AssertionError(t)
 
 
+_GIT_ENV = dict(os.environ, GIT_AUTHOR_NAME="Ana", GIT_AUTHOR_EMAIL="ana@example.com",
+                GIT_COMMITTER_NAME="Ana", GIT_COMMITTER_EMAIL="ana@example.com", GIT_CONFIG_NOSYSTEM="1")
+
+
+def _git(cwd, *args):
+    subprocess.run(["git", "-C", cwd, "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false"] + list(args),
+                   check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_GIT_ENV)
+
+
+def git_init_target(root):
+    """Alvo COM histórico (CA-01 da iter33: só alvo com git recebe sondas `history`). `.swarm` fica fora do git."""
+    _git(root, "init", "-q")
+    with open(os.path.join(root, ".git", "info", "exclude"), "a") as fh:
+        fh.write(".swarm/\n")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "initial")
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.root = synth.make_repo()
+        git_init_target(self.root)
         derive(self.root)
         self.bank = generate(self.root)
 
