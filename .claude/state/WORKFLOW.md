@@ -1,8 +1,8 @@
 # WORKFLOW — codebase-specialists
 
 <!-- features:inicio (gerado por .claude/tools/feature.py; não edite à mão) -->
-**Estado:** IDLE
-**Features ativas:** nenhuma
+**Estado:** IN_PROGRESS
+**Features ativas:** iter35 (criar-feature)
 **Última entrega:** iter34 (2026-12-10T21:38:49-0300) — .claude/state/archive/iter34/iter34.md
 <!-- features:fim -->
 

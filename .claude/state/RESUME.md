@@ -1,9 +1,9 @@
 <!-- resume-stamp
-FEATURES: iter33,iter34
+FEATURES: iter35
 BRANCH: release/desenv-mac
-HEAD: 1219362
-PRODUTO: 53ea99220fb180d2e024926805cdedfb4ddbdedb
-ESTADO: 94b2361e795acc3a62bf703defeec821ebc06031
+HEAD: 3e1bb26
+PRODUTO: 3d45d064e0c305d42dc186211b401980bf898c48
+ESTADO: 9cc20a254641eab5cdc2cf3a1afefc608b3350ed
 GATE: PENDENTE
 -->
 
@@ -20,35 +20,30 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado: iter33 (B-111) e iter34 (B-113, B-115, B-116, B-118..B-122) em paralelo, /tech-lead autônomo
-  ("automomo"; "abre a iter34 em paralelo"; E1–E5 "ok"; campanha iter34 aprovada no terminal). Ampliações D-94 ("ok
-  nas três"): package_validar.py (iter34/02), gates.py (iter34/05, depois da 02), test_probes.py (iter33/03).
-- NÃO autorizado: editar `.claude/tools/tests/test_harness_dev.py` (pedido ao founder, sem resposta); B-117, B-114,
-  B-123/B-112 (feature própria depois da iter33, D-92/D-93); mexer no patch do par em `dist/.../probes/exam.py` (D-91);
-  `push`; commit de produto fora do /fechar-feature.
-- Aguardando decisão: ok para incluir `test_harness_dev.py` na iter34/02 (2 testes que exigem tests/ e evals/ fora do
-  pacote).
+- Autorizado: iter35 (B-123 + B-112, D-92) aberta com E5 "ok na E5" (D-99), 0/12 tasks; próximo é o oráculo
+  (task 01) por agente separado. iter34 entregue e commitada (3e1bb26, 0.20.0, GO com frase conferida).
+- NÃO autorizado: corrigir `.claude/tools/_comum.sh` (B-130) sem a decisão do founder; commitar `dist/` ou os zips
+  (decisão do founder); publicar o pacote; `push`; commit de produto fora do /fechar-feature.
+- Aguardando decisão: B-130 — incluir `_comum.sh` + 2 testes em test_harness_dev.py na iter35/task 10 (recomendado)
+  ou feature própria.
 
 ## Onde paramos
-- iter33 4/6: correções 02–04 DONE (oráculo 10/10, suíte probes 89 OK nos 2 Pythons). Portão (05-QA) disparado em
-  background → `local/portao-iter33/portao.out` (risco: `_history_unsafe` virou alias — o "def removido" pode acusar).
-- iter34 5/9: 01, 03, 04, 06, 07 DONE (revisões isoladas aprovadas). 02 implementada, BLOQUEADA no test_harness_dev.py;
-  05 parcial (kill-switch pronto; falta atestado das aprovações em gates.py, depois da 02).
+- /install da 0.20.0: pacote gerado e validado, link aponta para `dist/codebase-specialists` (0.20.0, origem 3e1bb26);
+  a conferência final (`instalar.sh --check`) reprova por B-130 — a skill instalada funciona.
+- iter35 aberta, campanha em intake (0/9); iter29 segue como legado na decisão.
 
 ## Próximos passos
-1. Ler `tail -25 local/portao-iter33/portao.out` (RESULTADO:). VERDE ⇒ Handoff da 05-TASK-QA e 06-REVIEW (revisor
-   isolado) ⇒ aceite ⇒ /fechar-feature iter33. VERMELHO por def ⇒ restaurar `def _history_unsafe` delegando.
-2. Com o ok: executor da iter34/02 ajusta os 2 testes de test_harness_dev.py → revisor → marcar; depois retomar a 05
-   (gates.py: approve/verify atestam aprovações por sha) → revisor opus.
-3. iter34: 08-QA (portão com `--lista local/portao-iter34.lista`) → 09-REVIEW → aceite.
+1. Founder decide B-130 (A: iter35/task 10 · B: feature própria).
+2. `/tech-lead iter35` → task 01 ORACULO por agente separado → `oracle freeze` →
+   `bash .claude/tools/script-aprovacao.sh iter35` (o founder roda no terminal dele).
+3. Depois da correção do B-130: `bash .claude/tools/instalar.sh --check` exit 0.
 
 ## Estado do ambiente
-- Cópias de trabalho: `local/work/iter33/` e `local/work/iter34/` (logs dos executores dentro delas).
-- Patch do par em `dist/codebase-specialists/scripts/probes/exam.py` (D-91). Fora do estado, não commitados:
-  `campanhas/iter33/`, `campanhas/iter34/`, `campanhas/README.md` (entram no commit de cada feature).
-- Fichas e scripts do tech-lead em `local/tech-lead/iter33/`, `local/tech-lead/iter34/`; rascunhos E1–E5 em
-  `local/criar-iter34/`.
+- Fora do commit de estado: `dist/` (0.20.0) e `dist/codebase-specialists-0.19.1.zip`/`-0.20.0.zip` (founder decide);
+  `campanhas/README.md` (linha da iter34 com sha e GO, ajustada depois do commit da feature — entra no próximo commit
+  de feature).
+- Cópia `local/work/iter34/` e `local/portao-iter34/` podem ser descartadas pelo founder; backup
+  `local/regras-privadas.json5.bak-0.20.0`; log `local/install-0.20.0.log`.
 
 ## Ponteiros
-- FEATURE iter33/iter34 · DECISIONS D-89..D-94 · BACKLOG B-111..B-125 · oráculos iter33 (c28ae13f5a0d) e iter34
-  (845e536a299d) · custo em logs/custo.jsonl
+- archive/iter34 · FEATURE iter35 · DECISIONS D-95..D-100 · BACKLOG B-126..B-130 · custo em logs/custo.jsonl

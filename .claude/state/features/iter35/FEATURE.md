@@ -1,0 +1,148 @@
+# iter35 — Árvore canônica do harness no alvo
+
+FEATURE-ID: iter35
+Nome: Árvore canônica do harness no alvo (o rastro da fábrica sai do repositório)
+
+## História
+Como dono de um projeto com o time instalado, quero que o repositório tenha só a árvore que o harness usa (D-92),
+com o rastro da fábrica guardado fora dele, para não versionar lixo, não ver o lixo voltar a cada upgrade e não
+perder nada do que os agentes leem.
+
+## Problema / Contexto
+A fábrica escreve no alvo 23 zonas fora da árvore canônica, mais o `LEIA-ME.md` (E2): 16 só da fábrica
+(`regeneracao/{sondas,painel,etapas,cartoes,roteiros,evidencias,entrevista,spotcheck,ledger,team-derivation,
+team-validation,manifesto-emit,report}`, `trabalho/temporario` com uma cópia do repositório, `sanitize.json5`,
+`fonte/`), 4 que o runtime lê mas estão fora do lugar (`regeneracao/{inventario,grafo}` lidos pelo `mem.py`,
+`docs/brief-schema.json5`, `trabalho/copias`), 1 do Codex (`projeto/contexto/`) e 2 alheias. No alvo .NET o par
+apagou à mão: `.swarm` 12,9 MB → 3,9 MB, com tudo verde. Mecanismos (E2): a escrita é travada em `<alvo>/.swarm/`
+(`scripts/cslib/paths.py:146`); quase todo escritor passa pelo resolvedor de zonas (`scripts/cslib/zonas.py:62`,
+191 + 66 chamadas); o emit escreve `fonte/` como fonte única (`scripts/emit/platforms.py:20-22`, D-66, emendada na
+D-91); o install lista e documenta as zonas antigas (`scripts/harness/install.py:107-125,618-627`).
+
+## Valor de negócio
+O repositório do dono fica com o que ele precisa versionar (cerca de 1/3 do tamanho no caso medido), sem cópia do
+próprio código dentro dele, e o upgrade deixa de recriar o que ele apagou. Nenhuma informação que os agentes usam se
+perde: o que o runtime lê continua no projeto; o rastro da fábrica continua na máquina que a rodou.
+
+## Personas / Stakeholders
+- dono do alvo (versiona `.swarm/` e decide o que entra no git)
+- agentes do time (leem memória, fatos, conhecimento, aprovações — não podem perder nada)
+- colega que clona o repositório (recebe o time e a certidão de aprovação, sem os rascunhos)
+- founder (definiu a árvore canônica na D-92)
+
+## Critérios de Aceitação
+- **CA-01 — Alvo novo só com a árvore canônica.** DADO um alvo sintético sem `.swarm/`, QUANDO roda o fluxo da
+  fábrica até `emit` e `harness install` para claude-code, ENTÃO todo caminho sob `.swarm/` pertence à árvore D-92
+  (`motor/`, `.engine/`, `projeto/{time.json5,execucao.json5,fatos/,conhecimento/,aprovacoes/}`,
+  `trabalho/{backlog,estado,arquivo,memoria,sessao,eventos.jsonl,INDICE.md}`) e não existem `regeneracao/`, `fonte/`,
+  `docs/`, `trabalho/temporario`, `trabalho/copias`, `sanitize.json5` nem `LEIA-ME.md`.
+  Prova: `cd campanhas/iter35/oraculo && python3 -m unittest test_iter35.TestCA01`
+- **CA-02 — O rastro da fábrica vai para a pasta da fábrica.** DADO o mesmo fluxo, QUANDO a fábrica grava sondas,
+  painel, etapas, cartões, roteiros, entrevista, derivação, manifesto, `sanitize.json5`, a cópia do exame e os
+  backups, ENTÃO eles existem em `~/.codebase-specialists/<nome>-<hash>/` (ou em `CS_FABRICA_DIR`), nada disso existe no
+  alvo, e `projeto/aprovacoes/` tem o veredito curto do exame e do painel (agente, nota, decisão, data).
+  Prova: `cd campanhas/iter35/oraculo && python3 -m unittest test_iter35.TestCA02`
+- **CA-03 — Nenhuma inteligência perdida.** DADO um alvo com inventário e grafo, QUANDO `cs-memoria buscar` roda com as
+  mesmas consultas antes e depois da mudança de lugar (inventário e grafo em `projeto/conhecimento/`), ENTÃO devolve
+  os mesmos resultados, na mesma ordem.
+  Prova: `cd campanhas/iter35/oraculo && python3 -m unittest test_iter35.TestCA03`
+- **CA-04 — Upgrade limpa sem perder nada e não recria.** DADO um alvo no layout 0.19.x com o rastro dentro, QUANDO
+  roda `cs.py upgrade`, ENTÃO o rastro é movido para a pasta da fábrica (com backup), inventário e grafo vão para
+  `projeto/conhecimento/`, `trabalho/{memoria,arquivo,sessao}`, `projeto/{fatos,aprovacoes}` e o resto da árvore ficam
+  idênticos byte a byte, o exit é 0, um segundo upgrade não muda nada, e um upgrade sobre alvo já podado à mão sai com
+  exit 0 sem recriar nada.
+  Prova: `cd campanhas/iter35/oraculo && python3 -m unittest test_iter35.TestCA04`
+- **CA-05 — O runtime funciona sem o rastro.** DADO um alvo só com a árvore canônica, QUANDO rodam `cs.py harness
+  selftest`, `cs-estado validar --strict`, o relatório de sessão e `cs.py verify`, ENTÃO todos passam lendo só a
+  árvore (aprovações em `projeto/aprovacoes/`) e nenhum recria zona fora dela.
+  Prova: `cd campanhas/iter35/oraculo && python3 -m unittest test_iter35.TestCA05`
+- **CA-06 — Emit sem `fonte/`.** DADO um time derivado, QUANDO `emit` e `emit validate` rodam para as 4 plataformas,
+  ENTÃO o G7 fica verde, `fonte/` não é escrita, as pastas nativas de cada plataforma escolhida saem como hoje e
+  `projeto/contexto/` só existe quando o Codex foi escolhido.
+  Prova: `cd campanhas/iter35/oraculo && python3 -m unittest test_iter35.TestCA06`
+- **CA-07 — A escrita fora do alvo só vai para a pasta da fábrica.** DADO a trava de escrita da fábrica, QUANDO um
+  estágio tenta gravar fora de `<alvo>/.swarm/` e fora da pasta da fábrica daquele alvo (outro alvo, `..`, symlink),
+  ENTÃO recusa com erro e não grava.
+  Prova: `cd campanhas/iter35/oraculo && python3 -m unittest test_iter35.TestCA07`
+- **CA-08 — Uma pasta da fábrica por alvo.** DADO dois alvos com o mesmo nome em caminhos diferentes, QUANDO a fábrica
+  roda nos dois, ENTÃO cada um tem a sua pasta (`<nome>-<hash do caminho real>`) e um nunca lê o rastro do outro.
+  Prova: `cd campanhas/iter35/oraculo && python3 -m unittest test_iter35.TestCA08`
+
+## RNFs
+- RNF-01: Python 3.9+ stdlib; verde em `python3` e `/usr/bin/python3` (o portão roda os dois).
+- RNF-02: nada é apagado do alvo sem cópia antes (backup na pasta da fábrica); escrita atômica como hoje.
+- RNF-03: a pasta da fábrica sai de `os.path.expanduser("~")` (funciona no Windows: registrar no PORTE-WINDOWS).
+- RNF-04: sem rede; nenhum dado do alvo sai da máquina.
+
+## Edge cases
+- HOME não gravável: a fábrica recusa com mensagem clara e não cai para dentro do alvo.
+- alvo movido ou renomeado: vira outra pasta da fábrica (o hash é do caminho real); a fábrica roda de novo; o time no
+  alvo não é afetado.
+- dois clones do mesmo repositório na mesma máquina: pastas distintas.
+- alvo com `.swarm/` de outra ferramenta: o upgrade não move o que não é desta skill.
+- upgrade interrompido no meio: rodar de novo termina (idempotente); o backup existe antes de qualquer remoção.
+
+## Dependências
+- iter34 fechada antes da abertura (E5): as duas mudam `VERSION`, `references/migrations.json5` e `README.md`, e
+  arquivos de `scripts/team/` e `scripts/verify/`.
+- D-92 (árvore canônica) e D-91 item (3) (emenda da D-66: `fonte/` sai).
+
+## Escopo IN
+- pasta da fábrica fora do alvo e a trava de escrita que a admite; resolvedor de zonas com destino por zona.
+- inventário e grafo para `projeto/conhecimento/`; `brief-schema.json5` para `motor/harness/`; backups para a fábrica.
+- veredito curto do exame e do painel em `projeto/aprovacoes/`.
+- emit sem `fonte/`; install sem `LEIA-ME.md` e com a lista nova do que é desta skill.
+- upgrade que move o rastro, preserva o resto e não recria; textos de docs/referências que descrevem as zonas.
+- mudança oficial dos oráculos antigos e do `TestFonteUnica` que exigem as zonas antigas; VERSION 0.20.0.
+
+## Escopo OUT
+- o formato e o conteúdo de memória, fatos, conhecimento, aprovações, time e execução.
+- as pastas nativas das plataformas (`.cursor/`, `.github/`, `.codex/`, `.agents/`, `AGENTS.md`) e `.claude/agent-memory/`.
+- o método da fábrica (scan, entrevista, derivação, sondas, painel continuam iguais, só mudam de lugar).
+- guard, gates, pacote e sessão (iter34); o motor do harness de desenvolvimento (`.claude/tools/`).
+
+## Escopo de escrita
+- `scripts/cslib/*.py`
+- `scripts/harness/engine/nomes.json5`
+- `scripts/harness/install.py`
+- `scripts/harness/replace.py`
+- `scripts/memory/*.py`
+- `scripts/emit/*.py`
+- `scripts/upgrade/*.py`
+- `scripts/probes/*.py`
+- `scripts/panel/*.py`
+- `scripts/stage/*.py`
+- `scripts/team/*.py`
+- `scripts/team/_shared_tmp/*.py`
+- `scripts/facts/*.py`
+- `scripts/interview/*.py`
+- `scripts/sanitize/*.py`
+- `scripts/verify/*.py`
+- `scripts/scan/*.py`
+- `scripts/harness/engine/hcore.py`
+- `scripts/cs.py`
+- `scripts/*/tests/*.py`
+- `docs/*.md`
+- `docs/fases/*.md`
+- `docs/exemplos/*.md`
+- `references/*.md`
+- `references/migrations.json5`
+- `references/prompts.json5`
+- `references/stages.json5`
+- `SKILL.md`
+- `MODO-DE-USO.md`
+- `README.md`
+- `VERSION`
+
+## Critério de parada
+oráculo iter35 8/8 CAs verdes em python3 e /usr/bin/python3; oráculos antigos afetados (iter10, 11, 15, 16, 19, 21,
+27, 31, 33) verdes depois das mudanças oficiais; suítes do produto e harness-dev verdes; 0 `def` removido; teto de 3
+ciclos de correção por task antes de escalar ao founder.
+
+## Métrica de sucesso
+Zonas fora da árvore canônica num alvo novo depois da fábrica completa: 0 (hoje 23 + `LEIA-ME.md`); tamanho da
+`.swarm/` do alvo sintético medido antes e depois; resultados do `cs-memoria buscar` iguais antes e depois (100%).
+
+## Aceite da Feature
+### Aceite QA — PENDENTE
+### Aceite Review — PENDENTE
