@@ -3,13 +3,13 @@
 # Gera o PACOTE da skill (só o que roda) em dist/codebase-specialists/ + dist/codebase-specialists-<VERSION>.zip,
 # por LISTA DE INCLUSÃO (nada entra por omissão):
 #   SKILL.md, MODO-DE-USO.md, VERSION, LICENSE, README.md (de .claude/package/README.md),
-#   scripts/** sem tests/ e sem __pycache__/*.pyc, assets/**, references/**, docs/ de usuário (docs/*.md,
-#   docs/fases/, docs/exemplos/) EXCETO os internos: PONTOS-DO-FOUNDER, ROADMAP-*, PENDENTE, AUTONOMIA-DESENHO,
+#   scripts/** (inclui scripts/*/tests/; sem __pycache__/*.pyc), assets/**, references/**, evals/reference/**,
+#   docs/ de usuário (docs/*.md, docs/fases/, docs/exemplos/) EXCETO os internos: PONTOS-DO-FOUNDER, ROADMAP-*, PENDENTE, AUTONOMIA-DESENHO,
 #   defeitos-abertos, 12-rodada-*.
 # Depois: limpezas de privacidade + referências internas (publicar_regras.py aplicar --pacote), guard-privacidade
 # no pacote (tem de voltar vazio), e VALIDAÇÃO (package_validar.py): instala o pacote num HOME temporário e roda
 # init + harness install + emit + emit validate + harness selftest num repositório git temporário; confere que nada
-# de .claude/, campanhas/, local/, tests/, evals/ vazou. Só então gera o .zip.
+# de .claude/, campanhas/, local/, evals/ (exceto evals/reference/) vazou. Só então gera o .zip.
 # O pacote novo é montado e validado FORA do lugar (dist/.montagem.*/) e só substitui dist/codebase-specialists
 # se passar: falha ⇒ o pacote anterior (e a skill instalada que aponta para ele) fica intacto.
 # Grava dist/codebase-specialists/.origem com o HEAD completo (40 hex, sem caminho; `+ worktree` com --worktree).
@@ -47,8 +47,9 @@ incluir() {  # lê caminhos relativos na stdin, imprime os que entram no pacote
     case "$f" in
       SKILL.md|MODO-DE-USO.md|VERSION|LICENSE) echo "$f";;
       scripts/*)
-        case "/$f/" in */tests/*|*/__pycache__/*) continue;; esac
+        case "/$f/" in */__pycache__/*) continue;; esac
         case "$f" in *.pyc) continue;; esac; echo "$f";;
+      evals/reference/*) case "$f" in */__pycache__/*|*.pyc|*.DS_Store) ;; *) echo "$f";; esac;;
       assets/*|references/*) case "$f" in */__pycache__/*|*.pyc|*.DS_Store) ;; *) echo "$f";; esac;;
       docs/*)
         printf '%s\n' "$f" | grep -qE "$INTERNOS" && continue
@@ -68,7 +69,7 @@ if [ "$DRY" -eq 1 ]; then
   echo "ENTRA ($N arquivos + README.md do pacote):"
   printf '%s\n' "$LISTA" | awk -F/ '{ k = (NF > 2 ? $1"/"$2"/" : (NF == 2 ? $1"/" : $0)); c[k]++ } END { for (k in c) printf "  %4d  %s\n", c[k], k }' | LC_ALL=C sort -k2
   echo "FICA DE FORA (por topo):"
-  printf '%s\n' "$TODOS" | grep -vxF -f <(printf '%s\n' "$LISTA") | awk -F/ '{ k = (NF > 1 ? $1"/" : $0); if ($0 ~ /\/tests\//) k = "scripts/*/tests/"; c[k]++ } END { for (k in c) printf "  %4d  %s\n", c[k], k }' | LC_ALL=C sort -k2
+  printf '%s\n' "$TODOS" | grep -vxF -f <(printf '%s\n' "$LISTA") | awk -F/ '{ k = (NF > 1 ? $1"/" : $0); c[k]++ } END { for (k in c) printf "  %4d  %s\n", c[k], k }' | LC_ALL=C sort -k2
   echo "saída seria: dist/codebase-specialists/ e dist/codebase-specialists-$VER.zip (nada escrito: dry-run)"
   exit 0
 fi

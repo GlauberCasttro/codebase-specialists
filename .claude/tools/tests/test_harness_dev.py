@@ -507,10 +507,14 @@ class Package(unittest.TestCase):
         fora = out.split("FICA DE FORA")[1]
         for d in ("SKILL.md", "scripts/harness/", "assets/templates/", "references/", "docs/fases/"):
             self.assertIn(d, entra)
-        for d in (".claude/", "campanhas/", "evals/", "local/", "PONTOS", "ROADMAP"):
+        for d in (".claude/", "campanhas/", "local/", "PONTOS", "ROADMAP"):
             self.assertNotIn(d, entra, d)
-        self.assertIsNone(re.search(r"(^|[\s/])tests/", entra), "nenhum tests/ entra no pacote")
-        for d in (".claude/", "campanhas/", "evals/", "scripts/*/tests/"):
+        # iter34/CA-01: o pacote leva scripts/<pkg>/tests/ e evals/reference/ (e só isso de evals/)
+        self.assertIn("evals/reference/", entra)
+        self.assertIsNone(re.search(r"evals/(?!reference/)", entra), "só evals/reference/ entra de evals/")
+        self.assertIsNone(re.search(r"(^|\s)tests/", entra), "nenhum tests/ de raiz entra no pacote")
+        self.assertNotIn("scripts/*/tests/", fora)
+        for d in (".claude/", "campanhas/"):
             self.assertIn(d, fora, d)
         self.assertIn("nada escrito", out)
 
@@ -522,14 +526,23 @@ class Package(unittest.TestCase):
             sys.path.remove(TOOLS)
         tmp = tempfile.mkdtemp()
         try:
-            for rel in ("SKILL.md", "scripts/a.py", "scripts/x/tests/t.py", ".claude/s.json", "evals/e.json",
-                        "campanhas/i/o.py", "local/n.md", "scripts/b.pyc"):
+            # iter34/CA-01: scripts/<pkg>/tests/ e evals/reference/ são permitidos; o resto continua vazamento
+            for rel in ("SKILL.md", "scripts/a.py", "scripts/x/tests/t.py", "evals/reference/g/c.md",
+                        "scripts/x/tests/local/y", "scripts/x/tests/.claude/a", "scripts/x/tests/evals/a",
+                        ".claude/s.json", "evals/e.json", "evals/tests/t.py", "tests/r.py", "dist/z",
+                        "campanhas/i/o.py", "local/n.md", "scripts/b.pyc", "scripts/x/__pycache__/m.py"):
                 escrever(tmp, rel, "x")
             v = pv.vazamentos(tmp)
-            self.assertEqual(sorted(v), sorted(["scripts/x/tests", "scripts/x/tests/t.py", ".claude",
-                                                ".claude/s.json", "evals", "evals/e.json", "campanhas",
-                                                "campanhas/i", "campanhas/i/o.py", "local", "local/n.md",
-                                                "scripts/b.pyc"]))
+            self.assertEqual(sorted(v), sorted(["scripts/x/tests/local", "scripts/x/tests/local/y",
+                                                "scripts/x/tests/.claude", "scripts/x/tests/.claude/a",
+                                                "scripts/x/tests/evals", "scripts/x/tests/evals/a",
+                                                ".claude", ".claude/s.json", "evals/e.json", "evals/tests",
+                                                "evals/tests/t.py", "tests", "tests/r.py", "dist", "dist/z",
+                                                "campanhas", "campanhas/i", "campanhas/i/o.py", "local",
+                                                "local/n.md", "scripts/b.pyc", "scripts/x/__pycache__",
+                                                "scripts/x/__pycache__/m.py"]))
+            for ok in ("scripts/x/tests", "scripts/x/tests/t.py", "evals/reference", "evals/reference/g/c.md"):
+                self.assertNotIn(ok, v, ok)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

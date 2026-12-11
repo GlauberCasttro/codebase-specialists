@@ -151,6 +151,19 @@ class RepoIndex(object):
         return True, ""
 
 
+SEEDABLE = ("docs/adr/**",)  # o que o derive semeia (scripts/team/derive.py, architect)
+
+
+def seeded_globs(agent):
+    """Globs de território semeados pelo derive (ex.: docs/adr/** do architect). Só vale o que TAMBÉM está no
+    território do mesmo agente: semente fora do território é ignorada, não brecha. Só a semente que o derive
+    produz vale (docs/adr/** no architect): time editado à mão não esconde glob sem arquivo."""
+    if agent.get("name") != "architect":
+        return set()
+    terr = set(agent.get("territory") or [])
+    return set(g for g in (agent.get("seeded") or []) if g in SEEDABLE and g in terr)
+
+
 def agent_refs(agent):
     refs = []
     for g in agent.get("territory") or []:
@@ -167,33 +180,37 @@ def existence_report(target, team=None, idx=None):
     rep = {"agents": {}, "core": {}}
     tot_c = tot_e = 0
 
-    def run(refs):
+    def run(refs, seeded=()):
         missing = []
         ok = 0
+        skipped = 0
         for where, kind, val, extra in refs:
             good, why = idx.check(kind, val, extra)
             if good:
                 ok += 1
+            elif where == "territory" and val in seeded:
+                skipped += 1  # semente declarada do derive sem arquivo ainda: não é citação inexistente
             else:
                 missing.append({"where": where, "type": kind, "value": val, "why": why})
-        return ok, missing
+        return ok, missing, skipped
 
     core_refs = []
     for ln in (team.get("core") or {}).get("lines") or []:
         for kind, val, line in extract_refs(ln.get("text", "") if isinstance(ln, dict) else str(ln)):
             core_refs.append(("core", kind, val, line))
-    ok, miss = run(core_refs)
+    ok, miss, _ = run(core_refs)
     rep["core"] = {"cited": len(core_refs), "existing": ok, "missing": miss,
                    "ratio": round(ok / float(len(core_refs)), 4) if core_refs else 1.0}
     tot_c += len(core_refs)
     tot_e += ok
     for a in team.get("agents") or []:
         refs = agent_refs(a)
-        ok, miss = run(refs)
-        tot_c += len(refs)
+        ok, miss, skipped = run(refs, seeded_globs(a))
+        n = len(refs) - skipped
+        tot_c += n
         tot_e += ok
-        rep["agents"][a.get("name")] = {"cited": len(refs), "existing": ok, "missing": miss,
-                                        "ratio": round(ok / float(len(refs)), 4) if refs else 1.0}
+        rep["agents"][a.get("name")] = {"cited": n, "existing": ok, "missing": miss,
+                                        "ratio": round(ok / float(n), 4) if n else 1.0}
     rep["cited"] = tot_c
     rep["existing"] = tot_e
     rep["ratio"] = round(tot_e / float(tot_c), 4) if tot_c else 0.0

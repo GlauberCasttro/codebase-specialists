@@ -6,10 +6,19 @@ Qualquer coisa que não dá para analisar vira `unanalyzable` → o guard bloque
 
 Limite honesto: um programa arbitrário (python foo.py, npm, make) pode escrever o que quiser; isso
 não é visível aqui. Ver references/harness.md (nível E3-parcial para Bash).
+Script de SHELL em arquivo (`bash x.sh`, `./x` com shebang de shell ou sem `#!`) tem o conteúdo lido (≤ 1 MiB,
+profundidade 2) e analisado: atos humanos (kill-switch, decisão do founder) valem para o comando; script fora do HEAD
+(não rastreado/alterado/fora do alvo) com qualquer trecho não analisável, inexistente ou escrito pelo próprio comando
+= não analisável. Escritas feitas PELO conteúdo NÃO são conferidas (segue opaco como antes).
+LIMITE DECLARADO: script de outro interpretador (`python3 .swarm/k.py` com subprocess, node x.js) continua opaco —
+pode atribuir CS_GUARD_OFF ou chamar a decisão do founder por dentro.
+TRABALHO FUTURO: a garantia mecânica contra o kill-switch vindo do agente (exigir terminal humano) fica para
+feature própria; até lá a defesa é só este filtro.
 """
 import os
 import re
 import shlex
+import subprocess
 
 import nomes
 
@@ -43,6 +52,7 @@ class Scan(object):
         self.harness_calls = []   # [{"tool": "state"|"validate"|"mem"|"guard", "argv": [...], "cwd": ...}]
         self.programs = []        # [basename]
         self.git = []             # [(subcmd, args)]
+        self.human = []           # [motivo]: atos HUMANOS (kill-switch no git de escrita, cs.py de decisão do founder)
 
     @property
     def ok(self):
@@ -74,7 +84,7 @@ def _expandable(tok):
     return any(c in tok for c in "$`*?[]{}~") or tok.startswith("~")
 
 
-def scan(command, cwd, root, harness_paths):
+def scan(command, cwd, root, harness_paths, _depth=0):
     """harness_paths: {"state": realpath, "validate": ..., "mem": ..., "guard": ..., "bin_state": ..., "bin_mem": ...}"""
     s = Scan()
     if not isinstance(command, str) or not command.strip():
@@ -111,7 +121,7 @@ def scan(command, cwd, root, harness_paths):
             cur.append(t)
     if cur:
         segs.append(cur)
-    state = {"cwd": cwd}
+    state = {"cwd": cwd, "depth": _depth}
     for seg in segs:
         _scan_segment(seg, state, s, root, harness_paths)
     return s
@@ -213,8 +223,244 @@ def _swarm_base(hp):
     return os.path.dirname(up) if os.path.basename(up) == "motor" and os.path.basename(d) == "harness" else up
 
 
+GIT_KILL_SUBS = {"commit", "merge", "am", "cherry-pick", "rebase", "revert", "pull"}
+KILL_VAR = "CS_GUARD_OFF"
+MSG_KILL = ("kill-switch é ato humano: qualquer atribuição de CS_GUARD_OFF (inclusive =0) é do humano — "
+            "rode no seu terminal")
+MSG_DECISAO = "aprovação é ato humano: rode no seu terminal"
+# Com CS_GUARD_OFF atribuído, só estes programas seguem liberados (leem; não gravam nem disparam hook do git).
+KILL_READ_PROGS = {"echo", "printf", "printenv", "grep", "egrep", "fgrep", "rg", "cat", "head", "tail", "wc", "ls",
+                   "pwd", "true", "false", "test", "[", ":", "cd", "unset"}
+KILL_READ_GIT = {"status", "diff", "log", "show", "rev-parse", "ls-files", "blame", "grep", "describe", "shortlog",
+                 "cat-file", "ls-tree", "rev-list", "show-ref", "merge-base", "version", "help"}
+KILL_ASSIGNERS = {"export", "declare", "typeset", "readonly", "local"}  # atribuição que pode persistir no shell
+CS_NAMES = {"cs.py", "cs"}  # a CLI da skill: script/binário (`cs.py`, alias `cs`) e módulo (`python3 -m cs`)
+SCRIPT_MAX = 1024 * 1024   # script em arquivo lido para análise (acima: só passa o rastreado e igual ao HEAD)
+SCRIPT_DEPTH = 2           # profundidade de `bash a.sh` → `bash b.sh` analisada
+SCRIPT_MARK = "script: "   # prefixo das recusas de script em arquivo (propagam do aninhado em qualquer nível)
+
+
+def _flag_given(args, full, short=None):
+    """A opção `full` (argparse aceita prefixo único de ≥ 1 letra: `--dec`, `--decision=GO`) ou `short` em args."""
+    for a in args:
+        if a == "--":
+            break
+        if short and a == short:
+            return True
+        name = a.split("=", 1)[0]
+        if a.startswith("--") and len(name) >= 3 and full.startswith(name):
+            return True
+    return False
+
+
+def _cs_command(rest):
+    """(subcomando, argumentos dele) do `cs.py [--target X] <sub> ...`; (None, []) se não houver."""
+    i = 0
+    while i < len(rest):
+        a = rest[i]
+        name = a.split("=", 1)[0]
+        if a.startswith("--") and "=" not in a and len(name) >= 3 and "--target".startswith(name):
+            i += 2
+            continue
+        if a.startswith("-"):
+            i += 1
+            continue
+        return a, rest[i + 1:]
+    return None, []
+
+
+def _decisao_humana(s, script, rest):
+    """Decisão do founder pela CLI da skill (qualquer caminho até o cs.py, alias `cs` ou `python3 -m cs`):
+    `approve --decision X` sem `--check`/`-h`/`--help`/`--simulated`, e `team approve` sem `--simulated`/`--help`.
+    `approve --check [--recorded]` (check de approve.2) e `approve --help` seguem liberados."""
+    if os.path.basename(script or "") not in CS_NAMES:
+        return
+    sub, after = _cs_command(rest)
+    if sub == "approve":
+        if not _flag_given(after, "--decision"):
+            return  # sem --decision o argparse/handler recusa: nada é gravado
+        if (_flag_given(after, "--check") or _flag_given(after, "--help", "-h")
+                or _flag_given(after, "--simulated")):
+            return
+        s.human.append(MSG_DECISAO)
+    elif sub == "team":
+        pos = [a for a in after if not a.startswith("-")]
+        if pos[:1] == ["approve"] and not (_flag_given(after, "--simulated") or _flag_given(after, "--help", "-h")):
+            s.human.append(MSG_DECISAO)
+
+
+def _kill_switch(s, state, prog, args, envs):
+    """CS_GUARD_OFF atribuído (prefixo, `env`, export/declare/typeset, `X=1;` + `set -a`) só deixa passar programa
+    de leitura (KILL_READ_PROGS, `git status/diff/log/show...`); qualquer outro → ato humano. `export/declare/...
+    CS_GUARD_OFF[=v]` é recusado já (pode persistir no shell). `unset CS_GUARD_OFF` remove a atribuição."""
+    env = state.setdefault("env", {})
+    named = [a for a in args if re.match(r"^(-\w*)?%s(=|$)" % KILL_VAR, a)]
+    if prog == "unset":
+        if KILL_VAR in args:
+            env.pop(KILL_VAR, None)
+        return
+    if prog in KILL_ASSIGNERS and named:
+        s.human.append(MSG_KILL)
+        return
+    if named and (prog in ("read", "mapfile", "readarray", "getopts", "let", "for", "select")
+                  or (prog == "printf" and any(a.startswith("-v") for a in args))):
+        env[KILL_VAR] = None  # atribui por nome: os comandos seguintes veem a variável
+        return
+    if KILL_VAR not in dict(env, **envs):
+        return
+    if prog in KILL_READ_PROGS:
+        return
+    if prog == "git":
+        sub_i = 0
+        while sub_i < len(args) and args[sub_i].startswith("-"):
+            sub_i += 2 if args[sub_i] in ("-C", "-c", "--git-dir", "--work-tree", "--config-env") else 1
+        if sub_i < len(args) and args[sub_i] in KILL_READ_GIT:
+            return
+    s.human.append(MSG_KILL)
+
+
+BIN_MAGIC = {b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xfe\xed\xfa\xcf", b"\xfe\xed\xfa\xce",
+             b"\xca\xfe\xba\xbe"}
+
+
+def _git_igual_head(root, sp):
+    """True se `sp` está DENTRO do alvo, rastreado no git e igual ao HEAD (autoria registrada). Qualquer erro,
+    timeout ou caminho fora do alvo = False (fail-closed: vale a regra estrita)."""
+    try:
+        rr = os.path.realpath(root)
+        rel = os.path.relpath(os.path.realpath(sp), rr)
+        if rel.startswith(".."):
+            return False
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        for argv in (["git", "-C", rr, "ls-files", "--error-unmatch", "--", rel],
+                     ["git", "-C", rr, "diff", "--quiet", "HEAD", "--", rel]):
+            if subprocess.run(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
+                              timeout=5).returncode != 0:
+                return False
+        return True
+    except Exception:
+        return False
+
+
+def _shell_shebang(path):
+    """True se `path` é arquivo cujo shebang aponta um shell (sh/bash/zsh..., direto ou por `env`)."""
+    try:
+        if not os.path.isfile(path):
+            return False
+        with open(path, "rb") as fh:
+            first = fh.readline(256).decode("utf-8", "replace")
+    except (IOError, OSError):
+        return False
+    if not first.startswith("#!"):
+        # sem `#!`: binário (ELF/Mach-O) roda pelo kernel; texto dá ENOEXEC e o bash o executa COMO SHELL
+        return not first.encode("utf-8", "replace")[:4] in BIN_MAGIC and "\x00" not in first
+    parts = first[2:].split()
+    if parts and os.path.basename(parts[0]) == "env":
+        parts = [p for p in parts[1:] if not p.startswith("-")]
+    return bool(parts) and os.path.basename(parts[0]) in SHELLS
+
+
+def _script_content(s, state, root, hp, path, depth):
+    """Script em arquivo (`bash x.sh`, `./x` de shell): lê o conteúdo e o passa pelo MESMO scan; os atos humanos do
+    conteúdo valem para o comando. Fail-closed (não analisável): caminho não resolvível, script inexistente na hora
+    do scan ou escrito pelo próprio comando, ilegível, profundidade excedida. Rigor por autoria: script fora do alvo,
+    não rastreado ou diferente do HEAD tem QUALQUER trecho não analisável bloqueado; rastreado e igual ao HEAD só
+    bloqueia trecho não analisável que cite kill-switch/approve. Acima de SCRIPT_MAX só passa o rastreado e igual."""
+    sp = None if _expandable(path) else _resolve(state, path)
+    if not sp:
+        if depth == 0:
+            return  # no comando do modelo segue como antes (opaco: `bash $PWD/x.sh`); limite declarado
+        s.unanalyzable.append(SCRIPT_MARK + "caminho de script não resolvível: %r" % path)
+        return
+    rsp = os.path.realpath(sp)
+    for w, wcwd in s.writes:
+        wp = w if os.path.isabs(w) else (os.path.join(wcwd, w) if wcwd else None)
+        wp = os.path.realpath(wp) if wp else None
+        if wp is None or rsp == wp or rsp.startswith(wp.rstrip("/") + "/"):
+            s.unanalyzable.append(SCRIPT_MARK + "script %r escrito pelo próprio comando: conteúdo não analisável" % path)
+            return
+    if os.path.dirname(rsp) in {os.path.dirname(v) for k, v in hp.items() if k.startswith("bin_") and v}:
+        return  # comando instalado do harness (motor/comandos, .swarm/bin): área protegida, o guard julga o argv
+    if not os.path.isfile(sp):
+        # inexistente: só não roda nada se NADA antes no comando pode tê-lo criado (programa não só-leitura antes)
+        antes = s.programs[:-1]
+        if depth > 0 or any(p not in READONLY or p == "git" for p in antes):
+            s.unanalyzable.append(SCRIPT_MARK + "script %r inexistente na hora da análise (pode ser criado antes "
+                                                "no mesmo comando)" % path)
+        return
+    if depth >= SCRIPT_DEPTH:
+        s.unanalyzable.append(SCRIPT_MARK + "script aninhado além da profundidade %d: %r" % (SCRIPT_DEPTH, path))
+        return
+    try:
+        big = os.path.getsize(sp) > SCRIPT_MAX
+        text = None
+        if not big:
+            with open(sp, "rb") as fh:
+                text = fh.read(SCRIPT_MAX + 1).decode("utf-8", "replace")
+    except (IOError, OSError) as e:
+        s.unanalyzable.append(SCRIPT_MARK + "script ilegível %r (%s)" % (path, e))
+        return
+    autoral = _git_igual_head(root, sp)
+    if big:
+        if not autoral:
+            s.unanalyzable.append(SCRIPT_MARK + "script grande demais para análise (> %d bytes) e fora do HEAD: %r" % (SCRIPT_MAX, path))
+        return
+    code = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))  # shebang/comentário de linha
+    inner = scan(code, state["cwd"], root, hp, _depth=depth + 1) if code.strip() else Scan()
+    s.human.extend(inner.human)
+    if not inner.unanalyzable:
+        return
+    if not autoral:
+        s.unanalyzable.append(SCRIPT_MARK + "script %r fora do HEAD com trecho não analisável (%s)"
+                              % (path, "; ".join(inner.unanalyzable[:2])))
+    elif KILL_VAR in code or re.search(r"\bapprove\b", code):
+        s.unanalyzable.append(SCRIPT_MARK + "script %r cita kill-switch/approve em trecho não analisável (%s)"
+                              % (path, "; ".join(inner.unanalyzable[:2])))
+    else:  # aninhamento além do limite/caminho de script não resolvível seguem fail-closed em qualquer nível
+        s.unanalyzable.extend(u for u in inner.unanalyzable if u.startswith(SCRIPT_MARK))
+
+
+def _shell_script_arg(args):
+    """(arquivo, argumentos dele, só_sintaxe) de `bash [opções] arquivo ...`: pula `-o/+o/-O/+O VALOR`;
+    só_sintaxe = `-n` (em qualquer cluster) ou `-o noexec`."""
+    i, noexec = 0, False
+    while i < len(args):
+        a = args[i]
+        if a == "--":
+            i += 1
+            break
+        if a in ("-o", "+o", "-O", "+O"):
+            if a == "-o" and i + 1 < len(args) and args[i + 1] == "noexec":
+                noexec = True
+            i += 2
+            continue
+        if a.startswith("-") and len(a) > 1 and not a.startswith("--"):
+            noexec = noexec or "n" in a[1:]
+            i += 1
+            continue
+        if a.startswith("--") or (a.startswith("+") and len(a) > 1):
+            noexec = noexec or a == "--noexec"
+            i += 1
+            continue
+        break
+    if i < len(args):
+        return args[i], args[i + 1:], noexec
+    return None, [], noexec
+
+
+def _cs_em_args(s, args):
+    """Wrappers de módulo (`-m cProfile|profile|trace|pdb|runpy ... cs.py approve`): a CLI da skill aparece como
+    argumento (`.../cs.py`, `cs`) ou como `-m cs`; o que vem depois dela passa pelo teste da decisão."""
+    for i, a in enumerate(args):
+        if os.path.basename(a) in CS_NAMES:
+            _decisao_humana(s, a, args[i + 1:])
+        elif a == "-m" and i + 1 < len(args) and args[i + 1].rsplit(".", 1)[-1] == "cs":
+            _decisao_humana(s, "cs.py", args[i + 2:])
+
+
 def _harness_script(s, state, hp, script, rest):
     """Script de arquivo (sh|bash <script>, python3 [-W v] <script>): se for do harness vira harness_call."""
+    _decisao_humana(s, script, rest)
     if _expandable(script):
         norm = os.path.normpath(script)  # fail-closed: '.swarm//harness', '.swarm/./bin', 'x/../harness' casam
         m = re.search(r"(?:^|/)\.swarm/((?:motor/(?:harness|comandos)|harness|bin)/.*)$", norm)
@@ -345,6 +591,9 @@ def _scan_segment(seg, state, s, root, hp):
     prog = os.path.basename(prog_tok)
     args = words[1:]
     s.programs.append(prog)
+    _kill_switch(s, state, prog, args, envs)
+    if prog in CS_NAMES:
+        _decisao_humana(s, prog, args)
     if prog != "git":
         _note_git_config_names(state, prog, args, envs)
     nonopt = [a for a in args if not a.startswith("-") or a == "-"]
@@ -358,6 +607,10 @@ def _scan_segment(seg, state, s, root, hp):
             if path and rp == path:
                 s.harness_calls.append({"tool": tool, "argv": args, "cwd": state["cwd"]})
                 return
+        if _shell_shebang(rp) or any(os.path.realpath(_resolve(state, w) or "") == rp for w, _ in s.writes
+                                     if not _expandable(w)) or not os.path.exists(rp):
+            # `./x` de shell (com shebang de shell ou sem `#!`), escrito pelo próprio comando ou ainda inexistente
+            _script_content(s, state, root, hp, prog_tok, state.get("depth", 0))
 
     canon = nomes.binario_en(prog)  # cs-estado == cs-state etc.: o mesmo veredito pelos dois nomes
     if canon in ("cs-state", "cs-mem", "cs-session", "cs-route"):
@@ -379,11 +632,14 @@ def _scan_segment(seg, state, s, root, hp):
         if any(a in ("-c",) or (a.startswith("-") and "c" in a[1:] and not a.startswith("--")) for a in args):
             s.unanalyzable.append("%s -c (código inline)" % prog)
             return
-        files = [a for a in nonopt if a != "-"]
-        if not files or any(a in STDIN_NAMES for a in nonopt[:1]) or (nonopt and nonopt[0] == "-"):
+        script, srest, so_sintaxe = _shell_script_arg(args)
+        if script is None or script in STDIN_NAMES:
             s.unanalyzable.append("%s lendo comandos do stdin" % prog)
             return
-        _harness_script(s, state, hp, files[0], args[args.index(files[0]) + 1:])
+        n_calls = len(s.harness_calls)
+        _harness_script(s, state, hp, script, srest)
+        if len(s.harness_calls) == n_calls and not so_sintaxe:  # `bash -n`: só confere a sintaxe, nada roda
+            _script_content(s, state, root, hp, script, state.get("depth", 0))
         return
     if prog in INTERPRETERS or re.match(r"^python\d+(\.\d+)?$", prog):
         info = _parse_interp(prog, args)
@@ -391,6 +647,12 @@ def _scan_segment(seg, state, s, root, hp):
             s.unanalyzable.append("%s com código inline/in-place (escreva um script em arquivo)" % prog)
             return
         if info["module"]:
+            if info["module"].rsplit(".", 1)[-1] == "cs":  # `python3 -m cs` / `-m scripts.cs` == cs.py
+                _decisao_humana(s, "cs.py", info["rest"])
+            _cs_em_args(s, info["rest"])  # -m cProfile/trace/pdb/runpy/profile ... cs.py approve
+            if info["module"] == "timeit":  # timeit executa os argumentos como código Python
+                s.unanalyzable.append("%s -m timeit executa código inline (escreva um script em arquivo)" % prog)
+                return
             tool = MODULE_TOOLS.get(info["module"])
             if tool:
                 s.harness_calls.append({"tool": tool, "argv": info["rest"], "cwd": state["cwd"]})
@@ -401,7 +663,7 @@ def _scan_segment(seg, state, s, root, hp):
             return
         _harness_script(s, state, hp, script, info["rest"])
         return
-    if prog == "export":  # `export VAR=x` vale para os comandos seguintes do mesmo comando
+    if prog in ("export", "declare", "typeset"):  # `export VAR=x` vale para os comandos seguintes do mesmo comando
         for a in args:
             if re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", a):
                 state.setdefault("env", {}).update([a.split("=", 1)])
@@ -564,6 +826,29 @@ def _is_listing(sub, args):
     return True
 
 
+def _restore_so_indice(args):
+    """`git restore --staged` (ou -S): só o índice. LISTA BRANCA de opções (o git aceita prefixo único de opção
+    longa: `--wor` = `--worktree`): só --staged/-S, --source=/-s REV, --, -p/--patch, -q/--quiet e pathspecs.
+    Qualquer outra opção (cluster com W, --w*, --worktree=...) => não é só índice."""
+    staged = False
+    it = iter(list(args))
+    for a in it:
+        if a == "--":
+            break
+        if a == "--staged" or a == "-S":
+            staged = True
+        elif a.startswith("--source="):
+            continue
+        elif a == "-s":
+            if next(it, None) is None:
+                return False
+        elif a in ("-p", "--patch", "-q", "--quiet"):
+            continue
+        elif a.startswith("-") and a != "-":
+            return False
+    return staged
+
+
 def git_effect(sub, args=None):
     """'read' | 'lead' | 'tree' (reescreve árvore de trabalho). Com `args`, branch/remote/config/reflog que
     alteram refs/config contam como 'lead' (o subagente não roda)."""
@@ -572,6 +857,8 @@ def git_effect(sub, args=None):
             return "lead"
         return "read"
     if sub in GIT_LEAD_OK:
+        return "lead"
+    if sub == "restore" and args is not None and _restore_so_indice(args):
         return "lead"
     return "tree"
 

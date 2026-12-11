@@ -45,5 +45,5 @@ preencha commit/decisão no `close-front`.
 | iter29 | Sessão e lições sem perda no modo árvore, consolidate da árvore e teste .NET de verdade no DoR (B-50 + B-81(a) + B-48) | 6ebc4d7 | GO (conferência pendente, D-63) |
 | iter30 | Guard sem porta lateral de config do git e sem falso "fora do projeto" sob symlink (B-54 + B-53) | — | em andamento |
 | iter31 | Harness em português e organizado no alvo, com os bugs achados no caminho (B-100 + B-99 + B-98 + B-97 + B-101 + B-103) | — | em andamento |
-| iter33 | Sondas de histórico só quando a cópia do exame tem histórico (B-111), 0.19.1 | (commit da entrega) | GO (frase conferida) |
+| iter33 | Sondas de histórico só quando a cópia do exame tem histórico (B-111), 0.19.1 | c438bc0 | GO (frase conferida) |
 | iter34 | O pacote instalado fecha o próprio ciclo sem furar o guard | — | em andamento |

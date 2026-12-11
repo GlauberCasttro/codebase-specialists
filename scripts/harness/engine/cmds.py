@@ -314,6 +314,20 @@ def _quick_defaults(spec, sess):
     spec["work_type"] = wt
 
 
+def _quick_tree_ops(ctx, spec, t):
+    """Estado em árvore: a --rapida nasce com o item de task (avulsa) já iniciado — a janela de commit (U5) e o `fechar`
+    o encontram. O id da M2 (T-n) entra como alias do item, de modo que `fechar T-n` resolve."""
+    import tree
+    tv = tree.T(ctx)
+    it = tree.add_task_item(tv, {"type": t["work_type"], "agent": t["agent"], "allowed_paths": t["allowed_paths"],
+                                 "verify_cmd": spec.get("verification_command"), "avulsa": True}, t["title"] or t["id"], "avulsa", None)
+    it = tv.items[it["id"]]
+    it["aliases"] = [t["id"]]
+    it["m2"], it["wave"], it["started_at"] = t["id"], t["wave"], _now()
+    tv.put(it)
+    return tv.ops
+
+
 def add_task(root, actor, spec, ready=False):
     """spec: dict no formato de brief-schema.json5 (campos do brief; o motor preenche o resto).
     spec["quick"]=True → faixa avulsa (story implícita STORY-AVULSA-<sessão>, só em trivial|pequena, já BRIEFED)."""
@@ -374,7 +388,10 @@ def add_task(root, actor, spec, ready=False):
             t["quick"] = True
             t["work_type"] = spec["work_type"]
         d = {"id": "%s.d1" % tid, "agent": t["agent"], "state": "PLANNED", "retries": 0, "created_at": _now()}
-        evs = pre + [Event("task.add", tid, [["create", "task", None, t], ["create", "deleg", tid, d]])]
+        add_ev = Event("task.add", tid, [["create", "task", None, t], ["create", "deleg", tid, d]])
+        if quick and hcore.tree_mode(root):
+            add_ev.ops.extend(_quick_tree_ops(ctx, spec, t))
+        evs = pre + [add_ev]
         if ready or quick:
             ctx2 = engine.Ctx(root, copy.deepcopy(ctx.board), actor)
             for ev in evs:

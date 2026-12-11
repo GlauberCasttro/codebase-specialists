@@ -6,6 +6,7 @@ skill (o mesmo código instalado no alvo): medidos pelas suítes da própria ski
 Saída: <alvo>/.swarm/projeto/aprovacoes/acceptance.json5 {gates[], decision: GO|NO-GO, at, commit}.
 """
 import os
+import re
 import subprocess
 import sys
 
@@ -58,10 +59,20 @@ def cs(target, *args):
 
 
 def suite(pkg, pattern, klass=None):
+    if not os.path.isdir(os.path.join(SCRIPTS, pkg, "tests")):
+        return 3, "NOT_RUN: scripts/%s/tests ausente no pacote (suíte não medida)" % pkg, \
+            "cd scripts/%s && python3 -m unittest discover -s tests -p %s" % (pkg, pattern)
     argv = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", pattern]
     if klass:
         argv += ["-k", klass]
     code, tail = _run(argv, os.path.join(SCRIPTS, pkg))
+    if code == 5 or re.search(r"Ran 0 tests?", tail):  # 3.12+: discover sem testes sai com 5
+        code, tail = 3, "NOT_RUN: nenhum teste executado (%s)" % tail
+    elif code == 0:
+        m = re.search(r"Ran (\d+) tests?", tail)
+        k = re.search(r"skipped=(\d+)", tail)
+        if m and k and int(k.group(1)) >= int(m.group(1)):
+            code, tail = 3, "NOT_RUN: todos os testes foram pulados (%s)" % tail
     return code, tail, "cd scripts/%s && python3 -m unittest discover -s tests -p %s%s" % (
         pkg, pattern, (" -k " + klass) if klass else "")
 
@@ -94,7 +105,7 @@ def g3(target, name, control):
     from probes.antitemplate import DEFAULT_CONTROL
     control = control or DEFAULT_CONTROL  # iteração 1: G3 ficava "não medido" sem fonte de controle
     if not os.path.exists(control):
-        return gate("G3", name, False, "não medido: controle ausente (%s)" % control,
+        return gate("G3", name, False, "NOT_RUN: controle ausente (%s)" % control,
                     "cs.py probes antitemplate --control <T>")
     c, t, cmd = cs(target, "probes", "antitemplate", "--control", control)
     return gate("G3", name, c == 0, "exit %d: %s" % (c, t), cmd)
@@ -316,6 +327,7 @@ def verify(target, control=None, gates_fn=None):
            "non_specialist": [a for a, _ in ns], "pending_reexam": [a for a, _ in pend]}
     store.write5(target, store.sp(target, "acceptance.json5"), doc,
                  "acceptance.json5 — gates G1–G16 e decisão GO/NO-GO; gerado por cs.py verify")
+    _avisa_atestado(attest_aprovacoes(target, "verify", approvals=False))
     return doc
 
 
@@ -323,6 +335,37 @@ def verify(target, control=None, gates_fn=None):
 
 def approvals_path(target):
     return store.sp(target, "approvals.jsonl")
+
+
+def _avisa_atestado(prob):
+    if prob:
+        sys.stderr.write("aviso: %s\n" % prob)
+
+
+def attest_aprovacoes(target, by, approvals=True):
+    """iter34 CA-03: atesta (sha256 do conteúdo INTEIRO) acceptance.json5 e approvals.jsonl que a ferramenta acabou
+    de gravar, para o pre-commit liberar o primeiro commit pós-init. Falha de atestado não derruba o comando
+    (sem atestado o pre-commit barra: fail-closed). → problema | None."""
+    try:
+        base = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        eng = os.path.join(base, "harness", "engine")
+        if eng not in sys.path:
+            sys.path.insert(0, eng)
+        import attest
+        root = os.path.realpath(str(target))
+        written = {}
+        for p in (store.sp(target, "acceptance.json5"),) + ((approvals_path(target),) if approvals else ()):
+            if os.path.isfile(p):
+                with open(p, "rb") as fh:
+                    written[os.path.relpath(os.path.realpath(p), root).replace(os.sep, "/")] = fh.read()
+        try:
+            with open(os.path.join(os.path.dirname(base), "VERSION"), encoding="utf-8") as fh:
+                ver = fh.read().strip() or None
+        except OSError:
+            ver = None
+        return attest.record(root, written, by, ver)[1]
+    except Exception as exc:
+        return "atestado não gravado (%s: %s)" % (type(exc).__name__, exc)
 
 
 def approve(target, by, decision, note, simulated=False):
@@ -345,6 +388,7 @@ def approve(target, by, decision, note, simulated=False):
     acc.update({"approval": kind, "approval_decision": decision, "approval_by": rec["by"], "approval_at": rec["ts"]})
     store.write5(target, ap, acc, "acceptance.json5 — gates G1–G16 e decisão GO/NO-GO; gerado por cs.py verify "
                                   "(approval* gravado por cs.py approve)")
+    _avisa_atestado(attest_aprovacoes(target, "cs.py approve"))
     return rec, acc
 
 

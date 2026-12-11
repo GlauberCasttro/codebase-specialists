@@ -4,7 +4,8 @@
 Uso:  package_validar.py <pacote> [--fixture ARQ] [--manter] [--json]
       package_validar.py --help
 
-1. Vazamento: nenhum caminho do pacote tem componente `.claude`, `campanhas`, `local`, `tests`, `evals`, `dist`,
+1. Vazamento: nenhum caminho do pacote tem componente `.claude`, `campanhas`, `local`, `tests`, `evals`, `dist`
+   (exceto `scripts/<pkg>/tests/` e `evals/reference/`),
    `__pycache__`, `.auto-correcao` nem arquivo `*.pyc` (lista explícita; achado = reprova).
 2. Instalação: copia o pacote para um HOME temporário em `$HOME/.claude/skills/codebase-specialists`.
 3. Alvo: repositório git temporário montado pela fixture do projeto (`scripts/emit/tests/fixture.py`: team.json5 +
@@ -23,6 +24,23 @@ import tempfile
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 PROJETO = os.path.realpath(os.environ.get("CS_DEV_SKILL_DIR") or os.path.join(TOOLS, "..", ".."))
 PROIBIDOS = {".claude", "campanhas", "local", "tests", "evals", "dist", "__pycache__", ".auto-correcao"}
+# permitidos (iter34/CA-01): só `scripts/<pkg>/tests/` e `evals/reference/` (e o que há abaixo deles)
+
+
+def _proibido(partes):
+    for i, p in enumerate(partes):
+        if p not in PROIBIDOS:
+            continue
+        if p == "tests" and i == 2 and partes[0] == "scripts":
+            if PROIBIDOS.intersection(partes[3:]):
+                return True  # abaixo de scripts/<pkg>/tests ainda valem os proibidos (local, .claude, evals...)
+            return False
+        if p == "evals" and i == 0 and (len(partes) == 1 or partes[1] == "reference"):
+            if len(partes) == 1 or not PROIBIDOS.intersection(partes[2:]):
+                return False
+            continue
+        return True
+    return False
 PLATAFORMAS = "claude-code,cursor,copilot,codex"
 
 
@@ -32,7 +50,7 @@ def vazamentos(pacote):
         for nome in dirs + files:
             rel = os.path.relpath(os.path.join(d, nome), pacote)
             partes = rel.split(os.sep)
-            if PROIBIDOS.intersection(partes) or rel.endswith(".pyc"):
+            if _proibido(partes) or rel.endswith(".pyc"):
                 out.append(rel)
     return sorted(set(out))
 
