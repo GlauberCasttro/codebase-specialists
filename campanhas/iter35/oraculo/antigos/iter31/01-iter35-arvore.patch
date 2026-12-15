@@ -1,0 +1,152 @@
+--- a/campanhas/iter31/oraculo/test_iter31.py
++++ b/campanhas/iter31/oraculo/test_iter31.py
+@@ -22,6 +22,7 @@
+ """
+ import hashlib
+ import io
++import glob
+ import json
+ import os
+ import re
+@@ -106,7 +107,9 @@
+                 "revisar-tarefa", "aceitar-tarefa", "rejeitar-tarefa", "abster-se-da-tarefa", "salvar-sessao",
+                 "carregar-sessao", "buscar-na-memoria", "iniciar-autonomia", "status-autonomia", "rodar-autoteste",
+                 "validar-estado", "conferir-integridade-do-motor", "ajuda")
+-ZONAS = ("LEIA-ME.md", "motor", "projeto", "trabalho", "regeneracao", "docs", "fonte")
++# mudança oficial 01 (iter35, D-92/D-102): a árvore canônica no alvo tem só motor/, projeto/ e trabalho/ (+ .engine);
++# regeneracao/, docs/, fonte/ e LEIA-ME.md saem (o rastro da fábrica vai para a pasta da fábrica, fora do alvo).
++ZONAS = ("motor", "projeto", "trabalho")
+ SWARM_TOP_OK = set(ZONAS) | {".gitignore", ".engine"}
+ GIT_KEYS = ("core.fsmonitor", "core.pager", "core.sshCommand", "core.editor", "diff.external", "credential.helper",
+             "alias.st", "filter.lfs.clean", "diff.ana.textconv")
+@@ -137,9 +140,54 @@
+     return _TMP["base"]
+ 
+ 
++# ---------------------------------------------------------------- mudança oficial 01-iter35-arvore (D-92, D-102)
++# O rastro da fábrica (sondas, painel, etapas, cartões, roteiros, entrevista, derivação, manifesto do emit, cópia do
++# exame, cópias de segurança) sai do alvo para a pasta da fábrica: $CS_FABRICA_DIR/<nome>-<hash do caminho real>
++# (padrão no HOME). O oráculo aponta CS_FABRICA_DIR para um temporário próprio: o HOME real fica intocado.
++_FABRICA = {}
++
++
++def setUpModule():
++    _FABRICA["antes"] = os.environ.get("CS_FABRICA_DIR")
++    _FABRICA["dir"] = os.path.realpath(tempfile.mkdtemp(prefix="cs-iter31-fabrica-"))
++    os.environ["CS_FABRICA_DIR"] = _FABRICA["dir"]
++
++
++def _fabrica_fim():
++    if _FABRICA.get("dir"):
++        shutil.rmtree(_FABRICA["dir"], ignore_errors=True)
++    if _FABRICA.get("antes") is None:
++        os.environ.pop("CS_FABRICA_DIR", None)
++    else:
++        os.environ["CS_FABRICA_DIR"] = _FABRICA["antes"]
++
++
++def fabricas_de(root):
++    """Pastas da fábrica do alvo `root`: `$CS_FABRICA_DIR/<nome>-*` (nome = basename do caminho real do alvo)."""
++    base = os.environ.get("CS_FABRICA_DIR") or ""
++    nome = os.path.basename(os.path.realpath(root))
++    return sorted(d for d in glob.glob(os.path.join(glob.escape(base), glob.escape(nome) + "-*")) if os.path.isdir(d))
++
++
++def na_fabrica(root, *parts):
++    """Caminho do rastro `parts` na pasta da fábrica do alvo: exatamente um, nunca dentro do alvo. A estrutura DENTRO
++    da pasta da fábrica é do produto: vale `<pasta>/<parts>` ou um único `<pasta>/**/<parts>`."""
++    rel = os.path.join(*parts)
++    got = []
++    for fab in fabricas_de(root):
++        direto = os.path.join(fab, rel)
++        got += [direto] if os.path.exists(direto) else sorted(
++            glob.glob(os.path.join(glob.escape(fab), "**", glob.escape(rel)), recursive=True))
++    if len(got) != 1:
++        raise AssertionError("rastro %s do alvo %s na pasta da fábrica (%s/<nome>-*): esperado 1, veio %s"
++                             % (rel, root, os.environ.get("CS_FABRICA_DIR"), got))
++    return got[0]
++
++
+ def tearDownModule():
+     if "base" in _TMP and not os.environ.get("CS_ORACLE_KEEP"):
+         shutil.rmtree(_TMP["base"], ignore_errors=True)
++    _fabrica_fim()
+ 
+ 
+ def _clean_env(extra=None):
+@@ -1131,14 +1179,19 @@
+         for rel in (["motor/comandos/%s" % b for b in NEW_BINS] +
+                     ["motor/harness/guard.py", "motor/harness/config.json5", "motor/atalhos.mk",
+                      "projeto/time.json5", "projeto/execucao.json5", "trabalho/eventos.jsonl",
+-                     "regeneracao/manifesto-emit.json5", "regeneracao/inventario.json5", "regeneracao/grafo.json5",
+-                     "docs/brief-schema.json5"]):
++                     "projeto/conhecimento/inventario.json5", "projeto/conhecimento/grafo.json5",
++                     "motor/harness/brief-schema.json5"]):
+             if not os.path.isfile(os.path.join(sw, rel)):
+                 probs.append("falta .swarm/%s" % rel)
+-        for rel in ("projeto/fatos", "projeto/conhecimento", "trabalho/estado", "fonte/skills"):
++        for rel in ("projeto/fatos", "projeto/conhecimento", "trabalho/estado"):
+             if not os.path.isdir(os.path.join(sw, rel)):
+                 probs.append("falta .swarm/%s/" % rel)
+-        self.no_problems(probs, ".swarm/ deveria seguir as zonas do mapa (§6) com LEIA-ME.md")
++        try:                                             # mo 01 (iter35): o manifesto do emit vai para a fábrica
++            na_fabrica(root, "manifesto-emit.json5")
++        except AssertionError as ex:
++            probs.append(str(ex))
++        self.no_problems(probs, ".swarm/ deveria seguir a árvore canônica (D-92), sem LEIA-ME.md, com o manifesto "
++                                "do emit na pasta da fábrica")
+ 
+     def test_ca09_makefile_so_com_opcao(self):
+         root = clone(base_claude()[0], "ca09-mk")
+@@ -1179,20 +1232,18 @@
+         self.no_problems(probs, "emit com uma plataforma deveria podar as outras")
+ 
+     def test_ca10_artefatos_saem_de_fonte(self):
++        # mudança oficial 01 (iter35, D-91 item 3 = emenda da D-66, B-112): a camada `.swarm/fonte/` sai — nenhuma
++        # plataforma a lê; a fonte única passa a ser o artefato nativo da plataforma em uso.
+         root, _ = self._pruned()
+-        fonte = os.path.join(root, SD, "fonte")
+-        probs = []
+-        for d in ("agentes", "skills", "regras"):
+-            if not os.path.isdir(os.path.join(fonte, d)) or not os.listdir(os.path.join(fonte, d)):
+-                probs.append("falta .swarm/fonte/%s/ com conteúdo" % d)
+-        if not probs:
+-            src_sk = os.listdir(os.path.join(fonte, "skills"))
+-            src_ag = os.listdir(os.path.join(fonte, "agentes"))
+-            probs += ["skill %s sem fonte" % n for n in skills_of(root, "claude-code")
+-                      if not any(s == n or s.startswith(n + ".") for s in src_sk)]
+-            probs += ["agente %s sem fonte" % a for a in os.listdir(os.path.join(root, ".claude", "agents"))
+-                      if not any(s.split(".")[0] == a.split(".")[0] for s in src_ag)]
+-        self.no_problems(probs, "artefatos deveriam sair de .swarm/fonte/")
++        probs = []
++        if os.path.exists(os.path.join(root, SD, "fonte")):
++            probs.append(".swarm/fonte/ existe (o emit não escreve mais a camada fonte)")
++        if not skills_of(root, "claude-code"):
++            probs.append("nenhuma skill gerada em .claude/skills/")
++        agents = os.path.join(root, ".claude", "agents")
++        if not os.path.isdir(agents) or not os.listdir(agents):
++            probs.append("nenhum agente gerado em .claude/agents/")
++        self.no_problems(probs, "artefatos deveriam sair direto na pasta nativa, sem .swarm/fonte/")
+ 
+     def test_ca10_controle_emit_validate_da_plataforma_em_uso(self):
+         root, _ = self._pruned()
+@@ -1514,7 +1565,7 @@
+             if ".swarm/facts" in out or ".swarm/knowledge" in out or ".swarm/team.json5" in out:
+                 probs.append("%s cita caminho antigo" % " ".join(args))
+         sw = os.path.join(root, SD)
+-        for rel in ("regeneracao/inventario.json5", "regeneracao/grafo.json5", "projeto/time.json5",
++        for rel in ("projeto/conhecimento/inventario.json5", "projeto/conhecimento/grafo.json5", "projeto/time.json5",
+                     "projeto/conhecimento/deps.json5"):
+             if not os.path.isfile(os.path.join(sw, rel)):
+                 probs.append("falta .swarm/%s" % rel)
+@@ -1601,8 +1652,8 @@
+ 
+     def test_ca16_brief_schema_instalado_em_swarm_docs(self):
+         root, _ = base_claude()
+-        p = os.path.join(root, SD, "docs", "brief-schema.json5")
+-        self.assertTrue(os.path.isfile(p), ".swarm/docs/brief-schema.json5 ausente")
++        p = os.path.join(root, SD, "motor", "harness", "brief-schema.json5")   # mo 01 (iter35): docs/ sai do alvo
++        self.assertTrue(os.path.isfile(p), ".swarm/motor/harness/brief-schema.json5 ausente")
+         self.assertEqual(read_bytes(p), read_bytes(os.path.join(SKILL, "references", "brief-schema.json5")))
+ 
+     def test_ca16_controle_catalogo_version_igual_a_version(self):

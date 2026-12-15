@@ -46,4 +46,5 @@ preencha commit/decisão no `close-front`.
 | iter30 | Guard sem porta lateral de config do git e sem falso "fora do projeto" sob symlink (B-54 + B-53) | — | em andamento |
 | iter31 | Harness em português e organizado no alvo, com os bugs achados no caminho (B-100 + B-99 + B-98 + B-97 + B-101 + B-103) | — | em andamento |
 | iter33 | Sondas de histórico só quando a cópia do exame tem histórico (B-111), 0.19.1 | c438bc0 | GO (frase conferida) |
-| iter34 | O pacote instalado fecha o próprio ciclo sem furar o guard | — | em andamento |
+| iter34 | O pacote instalado fecha o próprio ciclo sem furar o guard (B-113, B-115, B-116, B-118..B-122), 0.20.0 | 3e1bb26 | GO (frase conferida) |
+| iter35 | Árvore canônica do harness no alvo (o rastro da fábrica sai do repositório) | — | em andamento |
