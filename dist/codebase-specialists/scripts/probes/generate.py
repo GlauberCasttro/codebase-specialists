@@ -116,6 +116,7 @@ class Builder(object):
         self.symbols = self.f.symbols()
         self._words = None
         self.card_text = self._card_text()
+        self.history_reason = _history_reason(target)
 
     def _card_text(self):
         from team._shared_tmp.cardtext import walk_strings
@@ -231,7 +232,7 @@ class Builder(object):
                     (" (ferramenta: %s)" % d["tool"]) if d.get("tool") else "", scope_lbl),
                 answer={"exists": True, "enforced_at": ev, "fact": r["id"],
                         "file_level": all(e.get("file_level") for e in ev)}, atomic_facts=[r["id"]]))
-        for c in self.f.fix_commits():
+        for c in ([] if self.history_reason else self.f.fix_commits()):
             if not set(c["files"]) & F:
                 continue
             P["history"].append(dict(
@@ -489,7 +490,20 @@ class Builder(object):
             probes += ps
             meta[a["name"]] = m
         return {"schema_version": 1, "seed": self.seed, "generator": "facts-only", "agents": meta,
-                "probes": probes, "baseline": {}}
+                "probes": probes, "baseline": {}, "history_probes": history_status(self.history_reason)}
+
+
+def _history_reason(target):
+    """Motivo de a cópia do exame não levar histórico (mesmo critério do exam-pack) ou None. Import local: exam
+    importa este módulo."""
+    from probes import exam
+    if not exam._is_repo_root(target):
+        return "alvo sem histórico git"
+    return exam.history_unsafe(target)
+
+
+def history_status(reason):
+    return {"emitted": False, "reason": reason} if reason else {"emitted": True}
 
 
 def probe_sha(p):
@@ -533,6 +547,7 @@ def rotate(target, agent, seed=None):
     keep = [p for p in bank["probes"] if p["agent"] != agent]
     bank["probes"] = sorted(keep + probes, key=lambda p: (p["agent"], p["id"]))
     bank.setdefault("agents", {})[agent] = meta
+    bank["history_probes"] = history_status(b.history_reason)
     (bank.get("baseline") or {}).pop(agent, None)
     rot.append({"n": n, "seed": seed, "at": cslog.now_iso(), "retired": len(old), "new": len(probes)})
     mark_issued(target, [agent])

@@ -471,8 +471,9 @@ def run_tree(root, actor, a):
         out = ["%s %s ok" % ("feature drop" if c == "feature" else c, a.id)] + _plan_out(plan, "movido")
         if c == "close" and any(hcore.zlogic((m.get("para") or "")[len(hcore.STATE_DIR) + 1:]).startswith("archive/")
                                 for m in plan["mover"]):
-            out.append("orientação: o fechamento moveu arquivos para %s/%s/ — antes do commit rode `git add %s` "
-                       "(a pasta inteira, não só os arquivos que você editou) para o commit levar o que foi movido"
+            out.append("orientação: o fechamento moveu arquivos para %s/%s/ — o commit seguinte leva só o estado movido "
+                       "(o produto já foi commitado antes do fechar); rode `git add %s` (a pasta inteira, não só os "
+                       "arquivos que você editou) para esse commit levar o que foi movido"
                        % (hcore.STATE_DIR, hcore.zrel(root, "archive"), hcore.STATE_DIR))
         if c == "start" and tv is not None:
             it = tv.get(a.id)
@@ -549,6 +550,33 @@ LEGACY_LEVEL_TO_TREE = {
     ("sprint", "close"): ["encerrar a sprint: `cs-estado fechar <SPR-nnn> --resumo '<resumo>'`",
                           "itens abertos que não estão em andamento voltam ao backlog: " + _CLOSE_RETURN % "<SPR-nnn>"],
 }
+
+
+def _ledger_revisao_recusada(root, actor, err):
+    """`sessao revisar` recusado deixa rastro no ledger (a recusa não some com o exit 1)."""
+    try:
+        ctx = engine.Ctx(root, hcore.load_board(root))
+        s = cmds.active_session(ctx)
+        hcore.ledger_append(root, {"kind": "revisao_recusada", "session": s["id"] if s else None, "actor": actor,
+                                   "problems": [str(p)[:240] for p in (getattr(err, "problems", None) or [str(err)])[:4]]})
+    except Exception:
+        pass
+
+
+def _alerta_revisao_recusada(root):
+    """Alerta do relatório: houve revisão tentada e recusada nesta sessão (lido do ledger)."""
+    try:
+        ctx = engine.Ctx(root, hcore.load_board(root))
+        sess = [s for s in ctx.board["sessions"] if s["state"] != "IDLE"] or ctx.board["sessions"][-1:]
+        sid = sess[-1]["id"] if sess else None
+        recs, _, _ = hcore.read_chain(hcore.state_paths(root)["ledger"])
+        n = len([r for r in recs if r.get("kind") == "revisao_recusada" and r.get("session") == sid])
+    except Exception:
+        return []
+    if not n:
+        return []
+    return ["ALERTA: revisão tentada e recusada %d vez(es) nesta sessão (ver ledger, kind=revisao_recusada) — "
+            "a review não foi registrada" % n]
 
 
 def run(a):
@@ -685,9 +713,17 @@ def run(a):
             s = cmds.active_session(ctx)
             out.append(views.why(ctx, s["id"]) if s else "nenhuma sessão ativa")
         else:
-            cmds.session_cmd(root, actor, a.transition, {"class": a.klass, "why": a.why, "assume": a.assume, "note": a.note,
-                                                         "by": a.by, "verdict": a.verdict, "findings": a.findings})
+            try:
+                cmds.session_cmd(root, actor, a.transition, {"class": a.klass, "why": a.why, "assume": a.assume,
+                                                             "note": a.note, "by": a.by, "verdict": a.verdict,
+                                                             "findings": a.findings})
+            except hcore.Refused as e:
+                if a.transition == "review":
+                    _ledger_revisao_recusada(root, actor, e)
+                raise
             out.append("sessão: %s ok" % a.transition)
+            if a.transition == "report":
+                out += _alerta_revisao_recusada(root)
     elif c == "ready":
         cmds.ready(root, actor, _tid(a))
         ctx = engine.Ctx(root, hcore.load_board(root))
@@ -739,8 +775,10 @@ def run(a):
         cmds.accept(root, actor, _tid(a))
         out.append("ACCEPTED %s" % _tid(a))
         if tree_mode:
-            out.append("próximo: cs-estado fechar %s --resumo '<o que foi entregue>' (vai para archive/)" % (
-                a.task or a.task_pos or getattr(a, "task_id", None)))
+            out.append("próximo 1: commite o produto agora (o commit do produto vem antes do fechamento)")
+            out.append("próximo 2: depois feche: cs-estado fechar %s --resumo '<o que foi entregue>' "
+                       "(--resumo é obrigatório; vai para archive/)" % (
+                           a.task or a.task_pos or getattr(a, "task_id", None)))
     elif c == "reject":
         cmds.reject(root, actor, _tid(a), a.reason)
         out.append("REJECTED %s" % _tid(a))

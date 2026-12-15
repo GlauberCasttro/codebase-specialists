@@ -428,6 +428,8 @@ def decide_bash(root, board, cfg, team, actor, command, cwd):
     s = bashscan.scan(command, cwd or root, root, harness_paths(root))
     if s.unanalyzable:
         return "comando não analisável (%s) — divida em comandos simples, sem $(...), heredoc ou -c" % "; ".join(s.unanalyzable[:3])
+    if s.human:
+        return s.human[0]
     import autonomy
     auto = autonomy.active(root) if board is not None else None
     for sub, args in s.git:
@@ -465,6 +467,30 @@ def decide_bash(root, board, cfg, team, actor, command, cwd):
 
 
 # ================================================================ despacho (Agent|Task)
+_VALIDATE_FAIXA_RE = re.compile(r"^\s*validate\.([23])\s+(baseline|exame)\s+([A-Za-z0-9_-]+)\b")
+
+
+def _faixa_validate(root, st, desc, model=None):
+    """Faixa da fábrica no validate: baseline/exame (general-purpose, `validate.2|3 baseline|exame <agente>`) com o
+    run em current_stage == validate. Não vale para agente do time nem fora do validate. Registra no ledger."""
+    m = _VALIDATE_FAIXA_RE.match(desc or "")
+    if st != "general-purpose" or not m or not model:
+        return False
+    alvo = m.group(3)
+    if not alvo or hcore.team_agent(hcore.load_team(root), alvo) is None:
+        return False  # agente da description fora do elenco do alvo (projeto/time.json5): fail-closed
+    try:
+        import j5
+        with open(hcore.zpath(root, "run.json5"), "r", encoding="utf-8") as fh:
+            run = j5.loads(fh.read())
+    except Exception:
+        return False
+    if not isinstance(run, dict) or run.get("current_stage") != "validate":
+        return False
+    return ledger(root, {"kind": "validate_faixa", "stage": "validate", "substage": "validate." + m.group(1),
+                         "papel": m.group(2), "agente": alvo, "description": (desc or "")[:120]})
+
+
 def decide_agent(root, payload, actor):
     import engine
     import cmds
@@ -473,6 +499,8 @@ def decide_agent(root, payload, actor):
     st, desc, model = ti.get("subagent_type"), ti.get("description") or "", ti.get("model")
     if not actor["main"]:
         return "subagente não despacha subagente (delegação de nível único)"
+    if _faixa_validate(root, st, desc, model):
+        return None
     board = hcore.load_board(root)
     ctx = engine.Ctx(root, board)
     cids = [c for c in dict.fromkeys(engine.CONSULT_RE.findall(desc)) if hcore.find(board, "consult", c)]
@@ -857,6 +885,18 @@ def main(argv=None):
     mode = argv[0] if argv else ""
     if mode == "check-diff":
         root = hcore.resolve_root(argv[argv.index("--root") + 1] if "--root" in argv else None)
+        if os.environ.get("CS_GUARD_OFF") == "1":  # iter34 CA-03: kill-switch também no pre-commit, sempre registrado
+            try:
+                import autonomy
+                auto = autonomy.active(root)
+            except Exception:
+                auto = True  # estado do mandato ilegível: trata como autônomo (ignora o kill-switch)
+            if not ledger(root, {"kind": "killswitch_ignored" if auto else "killswitch", "mode": "check-diff",
+                                 "user": os.environ.get("USER"), "target": "check-diff" + (" --staged" if "--staged" in argv else "")}):
+                sys.stderr.write("cs-guard: kill-switch exige ledger gravável — bloqueado\n")
+                return 1
+            if not auto:
+                return 0  # modo autônomo ignora o kill-switch (RNF-03): segue para a checagem normal
         bad = check_diff(root, "--staged" in argv)
         for b in bad:
             print("FORA: " + b)

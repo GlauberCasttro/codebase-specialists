@@ -70,14 +70,16 @@ def validate(target, stage="auto", team=None, write=True):
                 err(2, "%s: veredito fora do enum citado no cartão: %s" % (a.get("name"), fv))
 
     # 3. territórios disjuntos por expansão real + cobertura 100%
+    from probes.existence import seeded_globs
     product = facts.product_files()
     owners = {}
     for a in agents:
         terr = a.get("territory") or []
+        seeded_ok = seeded_globs(a)
         for g in terr:
             if not isinstance(g, str) or g.startswith("!"):
                 err(3, "%s: padrão de território inválido/negação não suportada: %r" % (a.get("name"), g))
-            elif not expand([g], facts.all_files()):
+            elif not expand([g], facts.all_files()) and g not in seeded_ok:
                 warn(3, "%s: glob de território não casa nenhum arquivo: %s" % (a.get("name"), g))
             res_hit = [r for r in facts.all_files() if is_reserved(r) and expand([g], [r])]
             if res_hit:

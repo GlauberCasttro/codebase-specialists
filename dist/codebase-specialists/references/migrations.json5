@@ -26,7 +26,7 @@
 // Nunca refeito num upgrade (salvo migração explícita): entrevista, roster aprovado, cartões aprovados,
 // memória de lições, board/eventos.
 {
- version: "0.19.0",
+ version: "0.20.0",
  migrations: [
   {
    to: "0.5.0",
@@ -181,6 +181,20 @@
     {kind: "mover-para-zonas"},
     {kind: "harness"},
     {kind: "emit"}
+   ]
+  },
+  {
+   to: "0.19.1",
+   why: "exame sem histórico (campanha-iter33): o exame das sondas não pede nem pontua sondas de histórico quando a cópia do exame não tem histórico (alvo sem git, ou histórico com a pasta gerada por esta skill). O ponteiro grava o modo. O `excluded_no_history` vai para o relatório e não reprova. Reinstala o motor; `.swarm/events.jsonl` não é reescrito. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"}
+   ]
+  },
+  {
+   to: "0.20.0",
+   why: "bootstrap e guard (campanha-iter34): o primeiro commit do alvo passa pelo hook com atestado das aprovações; o guard recusa git de escrita com o kill-switch no ambiente do comando e libera `git restore --staged`; o pacote leva e mede as suítes; o architect recebe `docs/adr/**` semeado (aceito pela sonda de existência sem arquivo); orientações de sessão na ordem commit → fechar. Reinstala o motor; times já derivados não mudam (rode o derive de novo para semear o ADR). Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"}
    ]
   }
  ]

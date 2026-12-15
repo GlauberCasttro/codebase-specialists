@@ -455,7 +455,17 @@ class Deriver(object):
         add("qa", "dev", terr.get("qa", []), ["**"],
             "testes de topo (sempre; território vazio se não há diretório de testes de topo)" if not signal["qa"]
             else "dono dos diretórios de teste de topo (teste co-localizado é do dono do diretório)")
-        add("architect", "design", terr.get("architect", []), ["**"], "desenho, ADRs e docs (sempre)")
+        # o arquiteto sempre escreve ADRs: semente docs/adr/** mesmo sem docs/ no repo (decisão do founder)
+        arch_terr = list(terr.get("architect", []))
+        arch_seeded = []
+        adr_probe = "docs/adr/x.md"
+        if not any(glob_match(adr_probe, g) for g in arch_terr) and not any(
+                glob_match(adr_probe, g) for n, t in terr.items() if n != "architect" for g in t):
+            arch_terr.append("docs/adr/**")
+            arch_seeded.append("docs/adr/**")
+        add("architect", "design", arch_terr, ["**"], "desenho, ADRs e docs (sempre)")
+        if arch_seeded:  # semente declarada: a sonda e o validate não a contam como citação inexistente
+            agents[-1]["seeded"] = arch_seeded
         add("po", "product", terr.get("po", []), ["**"], "produto/requisitos (sempre)")
         if signal["ops"] or "ops" in terr:
             add("ops", "ops", terr.get("ops", []), ["**"], "sinal de CI/IaC/Docker")
