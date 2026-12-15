@@ -1,4 +1,4 @@
-# 10-TASK-DOCS-VERSAO — Docs e referências com a árvore nova; VERSION 0.20.0
+# 10-TASK-DOCS-VERSAO — Docs e referências com a árvore nova; VERSION 0.21.0
 
 id: 10-TASK-DOCS-VERSAO
 feature: iter35
@@ -11,7 +11,7 @@ status: PENDENTE
 gate: PENDENTE
 
 ## Goal
-Docs, referências, SKILL.md e MODO-DE-USO descrevem a árvore canônica e a pasta da fábrica; VERSION 0.20.0 com entrada em `references/migrations.json5` e a linha "Versão: **0.20.0**" no README. NÃO reescrever seções que não falam das zonas.
+Docs, referências, SKILL.md e MODO-DE-USO descrevem a árvore canônica e a pasta da fábrica; VERSION 0.21.0 com entrada em `references/migrations.json5` e a linha "Versão: **0.21.0**" no README (a 0.20.0 é da iter34). NÃO reescrever seções que não falam das zonas. O B-130 é da task 13.
 
 ## Contexto
 CA-01. Âncoras: 25 arquivos de docs/referências que citam `regeneracao`, `fonte/`, `LEIA-ME`, `temporario`, `copias`, `docs/brief-schema` (E2).
@@ -25,7 +25,7 @@ CA-01. Âncoras: 25 arquivos de docs/referências que citam `regeneracao`, `font
 - Só texto e versão; nenhum código.
 
 ## Scope IN / OUT
-IN: docs, referências, versão. OUT: código.
+IN: docs, referências, versão. OUT: código; conferência do instalado (task 13).
 
 ## Arquivos permitidos
 - `docs/01-conceitos.md`

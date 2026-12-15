@@ -78,3 +78,10 @@
       iter15 (1), iter16 (17), iter19 (7), iter21 (1), iter27 (1), iter31 (5), iter33 (13) — mudam só por mudança oficial.
     - Nenhum teste prova hoje que install/upgrade deixam SÓ a árvore canônica no alvo, nem que o upgrade não recria o que
       o dono apagou.
+
+## [NOTA] 01-TASK-ORACULO — 2026-12-14T21:45:04-0300
+- status: IN_PROGRESS · gate: PENDENTE
+
+## [PASS] 01-TASK-ORACULO — 2026-12-14T22:19:37-0300
+- status: DONE · gate: PASS
+- oráculo congelado 5d1fd2adfc0a; base 27 FAIL/0 ERROR nos 2 Pythons

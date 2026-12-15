@@ -67,6 +67,13 @@ perde: o que o runtime lê continua no projeto; o rastro da fábrica continua na
 - **CA-08 — Uma pasta da fábrica por alvo.** DADO dois alvos com o mesmo nome em caminhos diferentes, QUANDO a fábrica
   roda nos dois, ENTÃO cada um tem a sua pasta (`<nome>-<hash do caminho real>`) e um nunca lê o rastro do outro.
   Prova: `cd campanhas/iter35/oraculo && python3 -m unittest test_iter35.TestCA08`
+- **CA-09 — O instalado e o pacote conferem pela mesma regra (B-130).** DADO o pacote que leva `scripts/<pkg>/tests`
+  e `evals/reference` (B-113), QUANDO a conferência do instalado (`.claude/tools/_comum.sh`, usada por `instalar.sh
+  --check`) e a validação do pacote (`package_validar.py`) olham a mesma árvore, ENTÃO as duas aceitam e recusam o
+  mesmo (aceitam `scripts/<pkg>/tests` e `evals/reference`; recusam `.claude`, `campanhas`, `local`, `tests/` na
+  raiz, `evals/tests` e `evals/` solto), e a varredura de nomes internos do pacote roda num teste do harness-dev
+  sobre a árvore empacotada (um teste empacotado que cita documento interno é acusado no portão, não só no /install).
+  Prova: `cd campanhas/iter35/oraculo && python3 -m unittest test_iter35.TestCA09`
 
 ## RNFs
 - RNF-01: Python 3.9+ stdlib; verde em `python3` e `/usr/bin/python3` (o portão roda os dois).
@@ -93,7 +100,8 @@ perde: o que o runtime lê continua no projeto; o rastro da fábrica continua na
 - veredito curto do exame e do painel em `projeto/aprovacoes/`.
 - emit sem `fonte/`; install sem `LEIA-ME.md` e com a lista nova do que é desta skill.
 - upgrade que move o rastro, preserva o resto e não recria; textos de docs/referências que descrevem as zonas.
-- mudança oficial dos oráculos antigos e do `TestFonteUnica` que exigem as zonas antigas; VERSION 0.20.0.
+- mudança oficial dos oráculos antigos e do `TestFonteUnica` que exigem as zonas antigas; VERSION 0.21.0.
+- conferência do instalado alinhada à validação do pacote e varredura de nomes internos no portão (B-130, D-101).
 
 ## Escopo OUT
 - o formato e o conteúdo de memória, fatos, conhecimento, aprovações, time e execução.
@@ -133,9 +141,11 @@ perde: o que o runtime lê continua no projeto; o rastro da fábrica continua na
 - `MODO-DE-USO.md`
 - `README.md`
 - `VERSION`
+- `.claude/tools/_comum.sh`
+- `.claude/tools/tests/test_harness_dev.py`
 
 ## Critério de parada
-oráculo iter35 8/8 CAs verdes em python3 e /usr/bin/python3; oráculos antigos afetados (iter10, 11, 15, 16, 19, 21,
+oráculo iter35 9/9 CAs verdes em python3 e /usr/bin/python3; oráculos antigos afetados (iter10, 11, 15, 16, 19, 21,
 27, 31, 33) verdes depois das mudanças oficiais; suítes do produto e harness-dev verdes; 0 `def` removido; teto de 3
 ciclos de correção por task antes de escalar ao founder.
 

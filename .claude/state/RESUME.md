@@ -1,9 +1,9 @@
 <!-- resume-stamp
 FEATURES: iter35
 BRANCH: release/desenv-mac
-HEAD: 3e1bb26
-PRODUTO: 3d45d064e0c305d42dc186211b401980bf898c48
-ESTADO: 9cc20a254641eab5cdc2cf3a1afefc608b3350ed
+HEAD: 027af0b
+PRODUTO: 33489f2e436e1c87e068875172e66b661c758969
+ESTADO: ab505ba8a17f7693fd0b03ca12010028c20f0aba
 GATE: PENDENTE
 -->
 
@@ -20,30 +20,37 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado: iter35 (B-123 + B-112, D-92) aberta com E5 "ok na E5" (D-99), 0/12 tasks; próximo é o oráculo
-  (task 01) por agente separado. iter34 entregue e commitada (3e1bb26, 0.20.0, GO com frase conferida).
-- NÃO autorizado: corrigir `.claude/tools/_comum.sh` (B-130) sem a decisão do founder; commitar `dist/` ou os zips
-  (decisão do founder); publicar o pacote; `push`; commit de produto fora do /fechar-feature.
-- Aguardando decisão: B-130 — incluir `_comum.sh` + 2 testes em test_harness_dev.py na iter35/task 10 (recomendado)
-  ou feature própria.
+- Autorizado: executar a iter35 (B-123 + B-112 + B-130, D-92/D-99/D-101) no modo AUTÔNOMO ("sim nos dois,
+  autônomo", D-102, 2026-12-14): tasks 02..13 na cópia de trabalho, parando só nos gates humanos.
+- NÃO autorizado: aplicar os 8 patches dos oráculos antigos antes do "ok" do founder; tocar `.claude/tools/portao.sh`
+  sem o "sim" dele (fora dos Arquivos permitidos); commitar `dist/` ou os zips; publicar o pacote; `push`; commit de
+  produto fora do /fechar-feature; mexer em `publicar_regras.py`/`package.sh` sem escalar; rodar o script de aprovação.
+- Aguardando decisão: (1) o founder roda `sh local/aprovar-iter35.sh` com a senha (campanha em intake 0/3);
+  (2) aprova as 8 mudanças oficiais (iter10, 15, 16, 19, 21, 27, 31, 33 — inclusive a inversão do ca10 da iter31,
+  D-91) e deixa a iter11 sem patch (já falha no HEAD)? (3) inclui `.claude/tools/portao.sh` na task 13
+  (`CS_FABRICA_DIR` num temporário em `local/portao-*`, para 16 oráculos não escreverem no HOME)?
 
 ## Onde paramos
-- /install da 0.20.0: pacote gerado e validado, link aponta para `dist/codebase-specialists` (0.20.0, origem 3e1bb26);
-  a conferência final (`instalar.sh --check`) reprova por B-130 — a skill instalada funciona.
-- iter35 aberta, campanha em intake (0/9); iter29 segue como legado na decisão.
+- iter35 1/13: task 01 DONE — oráculo `campanhas/iter35/oraculo/` congelado (5d1fd2adfc0a, 44 testes; no HEAD
+  27 falhas nos 2 Pythons, todas dos CA-01..09); patches dos oráculos antigos em `oraculo/mudanca-oficial/` de cada
+  campanha (`git apply --check` rc=0 nos 8), não aplicados. `local/aprovar-iter35.sh` gerado.
+- Linha de base na cópia `local/work/iter35/` (HEAD 027af0b): suítes do produto verdes nos 2 Pythons; harness 774 OK
+  (skip 16) rodando sozinha — a 1 falha da rodada concorrente não reproduziu (B-131).
 
 ## Próximos passos
-1. Founder decide B-130 (A: iter35/task 10 · B: feature própria).
-2. `/tech-lead iter35` → task 01 ORACULO por agente separado → `oracle freeze` →
-   `bash .claude/tools/script-aprovacao.sh iter35` (o founder roda no terminal dele).
-3. Depois da correção do B-130: `bash .claude/tools/instalar.sh --check` exit 0.
+1. Com a aprovação: `python3 .claude/tools/ac/ac.py --work campanhas/iter35 check intake.3` exit 0; registrar a
+   decisão das mudanças oficiais (D-103), `git apply` dos 8 patches, `campanha.py mudanca-oficial` em iter19, 21, 27,
+   31 e 33; se "sim" ao portao.sh, ampliar task 13 + FEATURE + `ac.py set scope`.
+2. `/tech-lead iter35 --modo autonomo`: `tech_lead.py proxima --json` deve dar 02 e 13 em paralelo; depois G1
+   (03→04→05) e G2 (06→07→08), 09 → 10 → 11 QA → 12 REVIEW. Executor da 02: preservar o formato da lista `pastas` do
+   `nomes.json5` (o oráculo da iter33 lê por regex).
 
 ## Estado do ambiente
-- Fora do commit de estado: `dist/` (0.20.0) e `dist/codebase-specialists-0.19.1.zip`/`-0.20.0.zip` (founder decide);
-  `campanhas/README.md` (linha da iter34 com sha e GO, ajustada depois do commit da feature — entra no próximo commit
-  de feature).
-- Cópia `local/work/iter34/` e `local/portao-iter34/` podem ser descartadas pelo founder; backup
-  `local/regras-privadas.json5.bak-0.20.0`; log `local/install-0.20.0.log`.
+- Fora do commit de estado: `dist/` (0.20.0) e zips (founder decide); `campanhas/README.md` e os patches/PORQUE em
+  `campanhas/*/oraculo/mudanca-oficial/` + `campanhas/iter35/oraculo/` (entram no commit da feature).
+- `local/work/iter35/` (cópia de trabalho), `local/tech-lead/iter35/` (fichas, prompts, saídas da base),
+  `local/aprovar-iter35.sh`. Cópias antigas `local/work/iter34/`, `local/portao-iter34/` descartáveis pelo founder.
 
 ## Ponteiros
-- archive/iter34 · FEATURE iter35 · DECISIONS D-95..D-100 · BACKLOG B-126..B-130 · custo em logs/custo.jsonl
+- FEATURE/TASKS iter35 · `campanhas/iter35/oraculo/antigos/INVENTARIO.md` · DECISIONS D-99..D-102 ·
+  BACKLOG B-130..B-132 · custo em logs/custo.jsonl

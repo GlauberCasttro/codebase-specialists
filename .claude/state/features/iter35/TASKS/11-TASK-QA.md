@@ -5,8 +5,8 @@ feature: iter35
 tipo: QA
 grupo: —
 agente: QA
-CA: CA-01, CA-02, CA-03, CA-04, CA-05, CA-06, CA-07, CA-08
-depends: 10-TASK-DOCS-VERSAO (última correção)
+CA: CA-01, CA-02, CA-03, CA-04, CA-05, CA-06, CA-07, CA-08, CA-09
+depends: 10-TASK-DOCS-VERSAO (última correção da cadeia principal), 13-TASK-CONFERENCIA-INSTALADO (correção do B-130, fora da cadeia)
 status: PENDENTE
 gate: PENDENTE
 
@@ -14,7 +14,7 @@ gate: PENDENTE
 Rodar o portão (cópia limpa = HEAD + arquivos da feature, 2 Pythons, oráculo iter35 e os oráculos antigos afetados depois das mudanças oficiais, `def` removido) e conferir CA a CA. NÃO corrigir nada.
 
 ## Contexto
-CA-01..CA-08; Critério de parada do FEATURE.md.
+CA-01..CA-09; Critério de parada do FEATURE.md.
 
 ## Subtasks
 1. Montar a lista = união dos Arquivos permitidos das CORRECAO.
@@ -31,7 +31,7 @@ IN: execução e registro. OUT: código.
 - `.claude/state/features/iter35/TASKS/11-TASK-QA.md`
 
 ## AC
-- `RESULTADO: VERDE`; 8/8 CAs verdes nos 2 Pythons; oráculos antigos verdes.
+- `RESULTADO: VERDE`; 9/9 CAs verdes nos 2 Pythons; oráculos antigos verdes.
 
 ## DoD
 - Handoff com o caminho de `local/portao-iter35/portao.out` e o resultado por CA.
