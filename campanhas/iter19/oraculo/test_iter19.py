@@ -57,23 +57,28 @@ GENESIS = "0" * 64
 # novo, relativo a .swarm/, copiado de nomes.json5 `pastas` (casa por prefixo de segmentos; o mais longo vence).
 # O alvo 0.10.1 (template "old", antes do upgrade) continua no layout antigo: é a ENTRADA do upgrade. Os testes seguem
 # escrevendo caminhos no layout antigo (chave canônica); `sd_rel` os traduz quando o alvo está em zonas.
+# mudança oficial 06 (iter35, D-92/D-102/B-123): inventário e grafo vão para projeto/conhecimento/, o brief-schema
+# para motor/harness/; as chaves do RASTRO DA FÁBRICA saem do alvo (prefixo FORA): `mover_para_zonas` as tira da
+# .swarm/ (para <alvo>.fabrica, fora do alvo), como o upgrade da 0.21.0 as tira para a pasta da fábrica.
+FORA = "<fabrica>/"
 PASTAS = {
     "bin": "motor/comandos", "harness": "motor/harness", "harness/adapters": "motor/harness/adaptadores",
     "specialists.mk": "motor/atalhos.mk", "facts": "projeto/fatos",
-    "facts/inventory.json5": "regeneracao/inventario.json5", "facts/graph.json5": "regeneracao/grafo.json5",
+    "facts/inventory.json5": "projeto/conhecimento/inventario.json5",
+    "facts/graph.json5": "projeto/conhecimento/grafo.json5",
     "knowledge": "projeto/conhecimento", "team.json5": "projeto/time.json5", "run.json5": "projeto/execucao.json5",
     "territories": "projeto/contexto/territorios", "state": "trabalho/estado", "backlog": "trabalho/backlog",
     "archive": "trabalho/arquivo", "events.jsonl": "trabalho/eventos.jsonl", "memory": "trabalho/memoria",
     "state/memory": "trabalho/memoria", "session": "trabalho/sessao", "state/sessoes": "trabalho/sessao",
     "INDEX.md": "trabalho/INDICE.md", "approvals.jsonl": "projeto/aprovacoes/approvals.jsonl",
     "team-approvals.jsonl": "projeto/aprovacoes/team-approvals.jsonl",
-    "acceptance.json5": "projeto/aprovacoes/acceptance.json5", "emit/manifest.json5": "regeneracao/manifesto-emit.json5",
-    "playbooks": "regeneracao/roteiros", "probes": "regeneracao/sondas", "panel": "regeneracao/painel",
-    "cards": "regeneracao/cartoes", "stages": "regeneracao/etapas", "evidence": "regeneracao/evidencias",
-    "interview.jsonl": "regeneracao/entrevista.jsonl", "team-derivation.json5": "regeneracao/team-derivation.json5",
-    "team-validation.json5": "regeneracao/team-validation.json5", "spotcheck.jsonl": "regeneracao/spotcheck.jsonl",
-    "ledger.jsonl": "regeneracao/ledger.jsonl", "report.md": "regeneracao/report.md", "tmp": "trabalho/temporario",
-    "backups": "trabalho/copias", "brief-schema.json5": "docs/brief-schema.json5",
+    "acceptance.json5": "projeto/aprovacoes/acceptance.json5", "emit/manifest.json5": FORA + "manifesto-emit.json5",
+    "playbooks": FORA + "roteiros", "probes": FORA + "sondas", "panel": FORA + "painel",
+    "cards": FORA + "cartoes", "stages": FORA + "etapas", "evidence": FORA + "evidencias",
+    "interview.jsonl": FORA + "entrevista.jsonl", "team-derivation.json5": FORA + "team-derivation.json5",
+    "team-validation.json5": FORA + "team-validation.json5", "spotcheck.jsonl": FORA + "spotcheck.jsonl",
+    "ledger.jsonl": FORA + "ledger.jsonl", "report.md": FORA + "report.md", "tmp": FORA + "temporario",
+    "backups": FORA + "copias", "brief-schema.json5": "motor/harness/brief-schema.json5",
 }
 
 
@@ -123,14 +128,17 @@ def mover_para_zonas(root):
             rel = os.path.relpath(os.path.join(dp, fn), base).replace(os.sep, "/")
             if pelo_mapa(rel) != rel:
                 moves.append(rel)
+    fora = root.rstrip(os.sep) + ".fabrica"              # mudança oficial 06 (iter35): o rastro sai do alvo
     for rel in moves:
-        dst = os.path.join(base, pelo_mapa(rel))
+        novo = pelo_mapa(rel)
+        dst = os.path.join(fora, novo[len(FORA):]) if novo.startswith(FORA) else os.path.join(base, novo)
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.move(os.path.join(base, rel), dst)
     for dp, dns, fns in os.walk(base, topdown=False):         # pasta antiga vazia: nasce a nova, a antiga sai
         rel = os.path.relpath(dp, base).replace(os.sep, "/")
         if dp != base and not os.listdir(dp) and pelo_mapa(rel) != rel:
-            os.makedirs(os.path.join(base, pelo_mapa(rel)), exist_ok=True)
+            if not pelo_mapa(rel).startswith(FORA):         # mo 06 (iter35): zona da fábrica não nasce no alvo
+                os.makedirs(os.path.join(base, pelo_mapa(rel)), exist_ok=True)
             os.rmdir(dp)
 
 VERIFY = "python3 -m unittest tests.test_ok"
@@ -262,9 +270,32 @@ def _base_tmp():
     return _TMP["base"]
 
 
+# ---------------------------------------------------------------- mudança oficial 06-iter35-arvore (D-92, D-102)
+# O rastro da fábrica (sondas, painel, etapas, cartões, roteiros, entrevista, derivação, manifesto do emit, cópia do
+# exame, cópias de segurança) sai do alvo para a pasta da fábrica: $CS_FABRICA_DIR/<nome>-<hash do caminho real>
+# (padrão no HOME). O oráculo aponta CS_FABRICA_DIR para um temporário próprio: o HOME real fica intocado.
+_FABRICA = {}
+
+
+def setUpModule():
+    _FABRICA["antes"] = os.environ.get("CS_FABRICA_DIR")
+    _FABRICA["dir"] = os.path.realpath(tempfile.mkdtemp(prefix="cs-iter19-fabrica-"))
+    os.environ["CS_FABRICA_DIR"] = _FABRICA["dir"]
+
+
+def _fabrica_fim():
+    if _FABRICA.get("dir"):
+        shutil.rmtree(_FABRICA["dir"], ignore_errors=True)
+    if _FABRICA.get("antes") is None:
+        os.environ.pop("CS_FABRICA_DIR", None)
+    else:
+        os.environ["CS_FABRICA_DIR"] = _FABRICA["antes"]
+
+
 def tearDownModule():
     if "base" in _TMP:
         shutil.rmtree(_TMP["base"], ignore_errors=True)
+    _fabrica_fim()
 
 
 def new_dir(name):

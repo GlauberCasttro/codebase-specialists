@@ -383,9 +383,31 @@ def _base_tmp():
     return _TMP["base"]
 
 
+# ---------------------------------------------------------------- mudança oficial 05-iter35-arvore (D-92, D-102)
+# O rastro da fábrica (sondas, painel, etapas, cartões, roteiros, entrevista, derivação, manifesto do emit, cópia do
+# exame, cópias de segurança) sai do alvo para a pasta da fábrica: $CS_FABRICA_DIR/<nome>-<hash do caminho real>
+# (padrão no HOME). O oráculo aponta CS_FABRICA_DIR para um temporário próprio: o HOME real fica intocado.
+_FABRICA = {}
+
+
+def setUpModule():
+    _FABRICA["antes"] = os.environ.get("CS_FABRICA_DIR")
+    _FABRICA["dir"] = os.path.realpath(tempfile.mkdtemp(prefix="cs-iter27-fabrica-"))
+    os.environ["CS_FABRICA_DIR"] = _FABRICA["dir"]
+
+
+def _fabrica_fim():
+    if _FABRICA.get("dir"):
+        shutil.rmtree(_FABRICA["dir"], ignore_errors=True)
+    if _FABRICA.get("antes") is None:
+        os.environ.pop("CS_FABRICA_DIR", None)
+    else:
+        os.environ["CS_FABRICA_DIR"] = _FABRICA["antes"]
+
 def tearDownModule():
     if "base" in _TMP and not os.environ.get("CS_ORACLE_KEEP"):
         shutil.rmtree(_TMP["base"], ignore_errors=True)
+    _fabrica_fim()
 
 
 def _archive(commit, env_name, version, name):

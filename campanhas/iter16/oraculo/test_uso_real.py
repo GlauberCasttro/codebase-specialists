@@ -32,6 +32,7 @@ Comportamento observável: `cs.py` em subprocesso e funções públicas da skill
 Skill sob teste: $CS_SKILL_DIR, senão ~/.claude/skills/codebase-specialists.
 Python 3.9+, unittest puro. Rodar (de dentro desta pasta):  python3 -m unittest -v test_uso_real
 """
+import glob
 import importlib.util
 import json
 import os
@@ -97,6 +98,54 @@ def json5_load(path):
     return json5io.load(path)
 
 
+# ---------------------------------------------------------------- mudança oficial 04-iter35-arvore (D-92, D-102)
+# O rastro da fábrica (sondas, painel, etapas, cartões, roteiros, entrevista, derivação, manifesto do emit, cópia do
+# exame, cópias de segurança) sai do alvo para a pasta da fábrica: $CS_FABRICA_DIR/<nome>-<hash do caminho real>
+# (padrão no HOME). O oráculo aponta CS_FABRICA_DIR para um temporário próprio: o HOME real fica intocado.
+_FABRICA = {}
+
+
+def setUpModule():
+    _FABRICA["antes"] = os.environ.get("CS_FABRICA_DIR")
+    _FABRICA["dir"] = os.path.realpath(tempfile.mkdtemp(prefix="cs-iter16-fabrica-"))
+    os.environ["CS_FABRICA_DIR"] = _FABRICA["dir"]
+
+
+def _fabrica_fim():
+    if _FABRICA.get("dir"):
+        shutil.rmtree(_FABRICA["dir"], ignore_errors=True)
+    if _FABRICA.get("antes") is None:
+        os.environ.pop("CS_FABRICA_DIR", None)
+    else:
+        os.environ["CS_FABRICA_DIR"] = _FABRICA["antes"]
+
+
+def fabricas_de(root):
+    """Pastas da fábrica do alvo `root`: `$CS_FABRICA_DIR/<nome>-*` (nome = basename do caminho real do alvo)."""
+    base = os.environ.get("CS_FABRICA_DIR") or ""
+    nome = os.path.basename(os.path.realpath(root))
+    return sorted(d for d in glob.glob(os.path.join(glob.escape(base), glob.escape(nome) + "-*")) if os.path.isdir(d))
+
+
+def na_fabrica(root, *parts):
+    """Caminho do rastro `parts` na pasta da fábrica do alvo: exatamente um, nunca dentro do alvo. A estrutura DENTRO
+    da pasta da fábrica é do produto: vale `<pasta>/<parts>` ou um único `<pasta>/**/<parts>`."""
+    rel = os.path.join(*parts)
+    got = []
+    for fab in fabricas_de(root):
+        direto = os.path.join(fab, rel)
+        got += [direto] if os.path.exists(direto) else sorted(
+            glob.glob(os.path.join(glob.escape(fab), "**", glob.escape(rel)), recursive=True))
+    if len(got) != 1:
+        raise AssertionError("rastro %s do alvo %s na pasta da fábrica (%s/<nome>-*): esperado 1, veio %s"
+                             % (rel, root, os.environ.get("CS_FABRICA_DIR"), got))
+    return got[0]
+
+
+def tearDownModule():
+    _fabrica_fim()
+
+
 # ================================================================================================ U1 — BOM
 # Cada aresta isola UM lado do defeito:
 #   Runner.cs  (sem BOM) `using Cobaia.Core;`  → SwiftMapException.cs (BOM + `namespace` na linha 1): lado NAMESPACE
@@ -144,7 +193,7 @@ class TestU1BomGrafoDoScan(unittest.TestCase):
         code, out, err = cs(cls.root, "scan", "--no-exec")
         if code != 0:
             raise AssertionError("scan falhou (%d): %s" % (code, out + err))
-        g = json5_load(os.path.join(cls.root, ".swarm", "regeneracao", "grafo.json5"))
+        g = json5_load(os.path.join(cls.root, ".swarm", "projeto", "conhecimento", "grafo.json5"))  # mo 04 (iter35)
         cls.edges = set((e[0], e[1]) for e in g["edges"])
         cls.edge_lines = {(e[0], e[1]): e[3] for e in g["edges"]}
         cls.nodes = {n["path"]: n for n in g["nodes"]}
@@ -379,7 +428,10 @@ class TestU3RefinoNoFastSemPainel(unittest.TestCase):
         code, o, e = res
         self.assertEqual(code, 2, o + e)
         self.assertIn("não consolidado", e)
-        self.assertIn(".swarm/regeneracao/painel/%s.json5" % AGENT, e)
+        # mudança oficial 04 (iter35, D-92/D-102): o painel é rastro da fábrica; a mensagem aponta o arquivo dele na
+        # pasta da fábrica do alvo (<nome>-<hash>/.../painel/<agente>.json5), não mais em .swarm/regeneracao/.
+        nome = re.escape(os.path.basename(os.path.realpath(self.root)))
+        self.assertRegex(e, r"%s-[^/\s]+/(?:\S*/)?painel/%s\.json5" % (nome, re.escape(AGENT)))
 
     # ---- defeito: o refino liberado pelo exame reprovado era recusado sem painel
     def test_reprovado_com_refino_aberto_revisa_com_file(self):
@@ -649,7 +701,8 @@ class TestU11CopiaDoExameComPainelPendente(unittest.TestCase):
         shutil.rmtree(self.out, ignore_errors=True)
 
     def report(self):
-        return json5_load(os.path.join(self.root, ".swarm", "regeneracao", "sondas", "reports", "%s.json5" % self.AGENT))
+        # mudança oficial 04 (iter35): o relatório do exame é rastro da fábrica (sondas/reports na pasta da fábrica)
+        return json5_load(na_fabrica(self.root, "sondas", "reports", "%s.json5" % self.AGENT))
 
     def test_copia_fica_com_painel_pendente_e_sai_depois_do_painel(self):
         from probes.generate import load_bank
@@ -894,7 +947,7 @@ class TestU12NamespaceEmStringCSharp(unittest.TestCase):
         code, out, err = cs(cls.root, "scan", "--no-exec")
         if code != 0:
             raise AssertionError("scan falhou (%d): %s" % (code, out + err))
-        g = json5_load(os.path.join(cls.root, ".swarm", "regeneracao", "grafo.json5"))
+        g = json5_load(os.path.join(cls.root, ".swarm", "projeto", "conhecimento", "grafo.json5"))  # mo 04 (iter35)
         cls.edges = set((e[0], e[1]) for e in g["edges"])
 
     @classmethod

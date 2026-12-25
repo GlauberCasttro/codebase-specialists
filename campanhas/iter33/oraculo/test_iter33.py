@@ -9,6 +9,7 @@ Skill sob teste: $CS_SKILL_DIR, senão a raiz deste projeto (`../../..`). Tempor
 Pessoa nos fixtures: Ana. Python 3.9+, unittest, só stdlib. Rodar (desta pasta): python3 -m unittest -v test_iter33
 """
 import ast
+import glob
 import json
 import os
 import re
@@ -51,6 +52,56 @@ with open(sys.argv[2], encoding="utf-8") as fh:
 """
 
 
+# ---------------------------------------------------------------- mudança oficial 01-iter35-arvore (D-92, D-102)
+# O rastro da fábrica (sondas, painel, etapas, cartões, roteiros, entrevista, derivação, manifesto do emit, cópia do
+# exame, cópias de segurança) sai do alvo para a pasta da fábrica: $CS_FABRICA_DIR/<nome>-<hash do caminho real>
+# (padrão no HOME). O oráculo aponta CS_FABRICA_DIR para um temporário próprio: o HOME real fica intocado.
+_FABRICA = {}
+
+
+def setUpModule():
+    _FABRICA["antes"] = os.environ.get("CS_FABRICA_DIR")
+    _FABRICA["dir"] = os.path.realpath(tempfile.mkdtemp(prefix="cs-iter33-fabrica-"))
+    os.environ["CS_FABRICA_DIR"] = _FABRICA["dir"]
+    GIT_ENV["CS_FABRICA_DIR"] = _FABRICA["dir"]   # GIT_ENV é o env de todo subprocesso
+
+
+def _fabrica_fim():
+    if _FABRICA.get("dir"):
+        shutil.rmtree(_FABRICA["dir"], ignore_errors=True)
+    if _FABRICA.get("antes") is None:
+        os.environ.pop("CS_FABRICA_DIR", None)
+    else:
+        os.environ["CS_FABRICA_DIR"] = _FABRICA["antes"]
+    GIT_ENV.pop("CS_FABRICA_DIR", None)
+
+
+def fabricas_de(root):
+    """Pastas da fábrica do alvo `root`: `$CS_FABRICA_DIR/<nome>-*` (nome = basename do caminho real do alvo)."""
+    base = os.environ.get("CS_FABRICA_DIR") or ""
+    nome = os.path.basename(os.path.realpath(root))
+    return sorted(d for d in glob.glob(os.path.join(glob.escape(base), glob.escape(nome) + "-*")) if os.path.isdir(d))
+
+
+def na_fabrica(root, *parts):
+    """Caminho do rastro `parts` na pasta da fábrica do alvo: exatamente um, nunca dentro do alvo. A estrutura DENTRO
+    da pasta da fábrica é do produto: vale `<pasta>/<parts>` ou um único `<pasta>/**/<parts>`."""
+    rel = os.path.join(*parts)
+    got = []
+    for fab in fabricas_de(root):
+        direto = os.path.join(fab, rel)
+        got += [direto] if os.path.exists(direto) else sorted(
+            glob.glob(os.path.join(glob.escape(fab), "**", glob.escape(rel)), recursive=True))
+    if len(got) != 1:
+        raise AssertionError("rastro %s do alvo %s na pasta da fábrica (%s/<nome>-*): esperado 1, veio %s"
+                             % (rel, root, os.environ.get("CS_FABRICA_DIR"), got))
+    return got[0]
+
+
+def tearDownModule():
+    _fabrica_fim()
+
+
 def run(args, cwd=None):
     p = subprocess.run(args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=GIT_ENV)
     return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
@@ -85,10 +136,9 @@ def build_target(tmp):
 
 
 def probes_dir(root):
-    for d in (".swarm/regeneracao/sondas", ".swarm/probes"):
-        if os.path.isdir(os.path.join(root, d)):
-            return os.path.join(root, d)
-    raise AssertionError("pasta de sondas não achada")
+    # mudança oficial 01 (iter35, D-92/D-102): as sondas são rastro da fábrica — moram na pasta da fábrica do alvo
+    # ($CS_FABRICA_DIR/<nome>-<hash>/.../sondas), não mais em .swarm/regeneracao/sondas nem em .swarm/probes.
+    return na_fabrica(root, "sondas")
 
 
 def generate(root):
