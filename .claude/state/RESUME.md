@@ -1,8 +1,8 @@
 <!-- resume-stamp
 FEATURES: iter35
 BRANCH: release/desenv-mac
-HEAD: 17b981b
-PRODUTO: 33489f2e436e1c87e068875172e66b661c758969
+HEAD: 6f5c4ac
+PRODUTO: 915c8868e48fdbaa2db9ccafa650c36113b082bb
 ESTADO: ab505ba8a17f7693fd0b03ca12010028c20f0aba
 GATE: PENDENTE
 -->
@@ -46,8 +46,10 @@ arquivos sujos da skill: 4
    `nomes.json5` (o oráculo da iter33 lê por regex).
 
 ## Estado do ambiente
-- Fora do commit de estado: `dist/` (0.20.0) e zips (founder decide); `campanhas/README.md` e os patches/PORQUE em
-  `campanhas/*/oraculo/mudanca-oficial/` + `campanhas/iter35/oraculo/` (entram no commit da feature).
+- Worktree limpo e publicado (o founder fez o push; origin = HEAD). `dist/` 0.20.0 + zips commitados (d13f971);
+  oráculo iter35 + patches/PORQUE dos oráculos antigos commitados como PROPOSTAS NÃO APLICADAS (17b981b) — patch
+  recusado pelo founder sai num commit seguinte.
+- Carimbo pode acusar `produto-mudou` falso por `.DS_Store`/`obj/` ignorados (B-132): HEAD e worktree iguais = nada mudou.
 - `local/work/iter35/` (cópia de trabalho), `local/tech-lead/iter35/` (fichas, prompts, saídas da base),
   `local/aprovar-iter35.sh`. Cópias antigas `local/work/iter34/`, `local/portao-iter34/` descartáveis pelo founder.
 
