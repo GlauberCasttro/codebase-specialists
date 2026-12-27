@@ -163,7 +163,10 @@ SESSION_PT_KEYS = {"blocos", "titulo", "linhas"}
 def _env(extra=None):
     e = dict(os.environ)
     for k in list(e):
-        if k.startswith("CS_") or k in ("CLAUDE_PROJECT_DIR", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        # mudança oficial 06-iter35-fabrica-env (D-106): CS_FABRICA_DIR (o temporário do setUpModule) passa adiante;
+        # sem ele o produto grava a pasta da fábrica no HOME real.
+        if (k.startswith("CS_") and k != "CS_FABRICA_DIR") or k in ("CLAUDE_PROJECT_DIR", "GIT_DIR", "GIT_WORK_TREE",
+                                                                    "GIT_INDEX_FILE"):
             e.pop(k, None)
     e.update(GIT_ENV)
     e["PYTHONDONTWRITEBYTECODE"] = "1"

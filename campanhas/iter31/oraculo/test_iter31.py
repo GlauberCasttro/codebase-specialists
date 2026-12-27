@@ -193,7 +193,9 @@ def tearDownModule():
 def _clean_env(extra=None):
     e = dict(os.environ)
     for k in list(e):
-        if k.startswith("CS_") or k.startswith("GIT_") or k == "CLAUDE_PROJECT_DIR":
+        # mudança oficial 02-iter35-fabrica-env (D-106): CS_FABRICA_DIR (o temporário do setUpModule) passa adiante;
+        # sem ele o produto grava a pasta da fábrica no HOME real e `na_fabrica` não acha o rastro.
+        if (k.startswith("CS_") and k != "CS_FABRICA_DIR") or k.startswith("GIT_") or k == "CLAUDE_PROJECT_DIR":
             e.pop(k, None)
     e["PYTHONDONTWRITEBYTECODE"] = "1"
     e.update(extra or {})
@@ -308,6 +310,19 @@ def clone(src, tag):
     dst = os.path.join(_base_tmp(), "t-%s-%d" % (tag, _N[0]))
     shutil.rmtree(dst, ignore_errors=True)
     shutil.copytree(src, dst, symlinks=True)
+    # mudança oficial 02-iter35-fabrica-env (D-106, D-103): o rastro do alvo (ex.: manifesto do emit) mora na pasta da
+    # fábrica, cuja chave depende do caminho real do alvo; o clone leva junto a pasta da origem, se existir, na chave
+    # do destino. Mesma fórmula do produto: <basename(realpath)>-<sha256(realpath)[:12]>.
+    base = os.environ.get("CS_FABRICA_DIR") or ""
+
+    def chave(root):
+        real = os.path.realpath(root)
+        return "%s-%s" % (os.path.basename(real), hashlib.sha256(real.encode("utf-8")).hexdigest()[:12])
+    fab_src = os.path.join(base, chave(src))
+    if base and os.path.isdir(fab_src):
+        fab_dst = os.path.join(base, chave(dst))
+        shutil.rmtree(fab_dst, ignore_errors=True)
+        shutil.copytree(fab_src, fab_dst, symlinks=True)
     return dst
 
 
