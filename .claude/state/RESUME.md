@@ -1,10 +1,10 @@
 <!-- resume-stamp
 FEATURES: iter35
 BRANCH: release/desenv-mac
-HEAD: 6f5c4ac
+HEAD: c6a0f1e
 PRODUTO: 915c8868e48fdbaa2db9ccafa650c36113b082bb
-ESTADO: ab505ba8a17f7693fd0b03ca12010028c20f0aba
-GATE: PENDENTE
+ESTADO: 762f14db9ca66263eae94a06e1e71243d42da489
+GATE: VERDE
 -->
 
 <!-- carimbo:inicio (gerado por tools/carimbo.sh --write; não edite à mão) -->
@@ -21,38 +21,35 @@ arquivos sujos da skill: 4
 
 ## Escopo autorizado e limites
 - Autorizado: executar a iter35 (B-123 + B-112 + B-130, D-92/D-99/D-101) no modo AUTÔNOMO ("sim nos dois,
-  autônomo", D-102, 2026-12-14): tasks 02..13 na cópia de trabalho, parando só nos gates humanos.
-- NÃO autorizado: aplicar os 8 patches dos oráculos antigos antes do "ok" do founder; tocar `.claude/tools/portao.sh`
-  sem o "sim" dele (fora dos Arquivos permitidos); commitar `dist/` ou os zips; publicar o pacote; `push`; commit de
-  produto fora do /fechar-feature; mexer em `publicar_regras.py`/`package.sh` sem escalar; rodar o script de aprovação.
-- Aguardando decisão: (1) o founder roda `sh local/aprovar-iter35.sh` com a senha (campanha em intake 0/3);
-  (2) aprova as 8 mudanças oficiais (iter10, 15, 16, 19, 21, 27, 31, 33 — inclusive a inversão do ca10 da iter31,
-  D-91) e deixa a iter11 sem patch (já falha no HEAD)? (3) inclui `.claude/tools/portao.sh` na task 13
-  (`CS_FABRICA_DIR` num temporário em `local/portao-*`, para 16 oráculos não escreverem no HOME)?
+  autônomo", D-102), com as ampliações D-103..D-108, parando só nos gates humanos. Nesta sessão (2026-12-27): a ideia
+  do grafo de código virou o B-136 (P1), com a análise de encaixe; portão de valor da fase A decidido pelo founder:
+  "20% menos chamadas, repetido em duas tarefas" (D-109).
+- NÃO autorizado: abrir a feature do B-136 antes do fechamento da iter35 (pré-requisito e colisão de escopo) ou
+  implementar qualquer peça dele (`cs-grafo`, SQLite, seção no brief) por fora de feature; ampliar o CA-07 além da
+  fábrica (D-108: o resto é B-135); commitar `dist/`; publicar o pacote; `push`; commit de produto fora do
+  /fechar-feature; rodar a aprovação humana pelo founder.
+- Aguardando decisão: — (o próximo gate humano é a conferência do founder no /fechar-feature da iter35).
 
 ## Onde paramos
-- iter35 1/13: task 01 DONE — oráculo `campanhas/iter35/oraculo/` congelado (5d1fd2adfc0a, 44 testes; no HEAD
-  27 falhas nos 2 Pythons, todas dos CA-01..09); patches dos oráculos antigos em `oraculo/mudanca-oficial/` de cada
-  campanha (`git apply --check` rc=0 nos 8), não aplicados. `local/aprovar-iter35.sh` gerado.
-- Linha de base na cópia `local/work/iter35/` (HEAD 027af0b): suítes do produto verdes nos 2 Pythons; harness 774 OK
-  (skip 16) rodando sozinha — a 1 falha da rodada concorrente não reproduziu (B-131).
+- iter35 9/13: review ciclo 4 CHANGES_REQUESTED (14:31) — CA-04 FAIL: comando da skill nova rodado ANTES do upgrade
+  grava na fábrica e o upgrade dá conflito (ledger). Reabertas 02 (detector em `zonas.py`; mensagem da trava com `~`)
+  e 04 (porteiro em `cs.py`); 11 QA a refazer depois delas; 12 REVIEW em aberto.
+- Último portão VERDE nos 2 Pythons (`local/portao-iter35/portao.out`), anterior às reaberturas: refazer.
 
 ## Próximos passos
-1. Com a aprovação: `python3 .claude/tools/ac/ac.py --work campanhas/iter35 check intake.3` exit 0; registrar a
-   decisão das mudanças oficiais (D-103), `git apply` dos 8 patches, `campanha.py mudanca-oficial` em iter19, 21, 27,
-   31 e 33; se "sim" ao portao.sh, ampliar task 13 + FEATURE + `ac.py set scope`.
-2. `/tech-lead iter35 --modo autonomo`: `tech_lead.py proxima --json` deve dar 02 e 13 em paralelo; depois G1
-   (03→04→05) e G2 (06→07→08), 09 → 10 → 11 QA → 12 REVIEW. Executor da 02: preservar o formato da lista `pastas` do
-   `nomes.json5` (o oráculo da iter33 lê por regex).
+1. `/tech-lead iter35 --modo autonomo`: `python3 .claude/tools/tech_lead.py proxima --json` → corrigir 02 e 04 na
+   cópia `local/work/iter35/`, revisor isolado, régua seletiva.
+2. Portão de novo (`bash .claude/tools/portao.sh iter35 ... --lista local/portao-iter35.lista`, background) → 11 QA
+   → 12 REVIEW (ciclo 5) → `/fechar-feature iter35`.
+3. Depois da iter35: abrir a B-136 fase A (ou a B-135, conforme `ac.py overlap`) por `/criar-feature`.
 
 ## Estado do ambiente
-- Worktree limpo e publicado (o founder fez o push; origin = HEAD). `dist/` 0.20.0 + zips commitados (d13f971);
-  oráculo iter35 + patches/PORQUE dos oráculos antigos commitados como PROPOSTAS NÃO APLICADAS (17b981b) — patch
-  recusado pelo founder sai num commit seguinte.
-- Carimbo pode acusar `produto-mudou` falso por `.DS_Store`/`obj/` ignorados (B-132): HEAD e worktree iguais = nada mudou.
-- `local/work/iter35/` (cópia de trabalho), `local/tech-lead/iter35/` (fichas, prompts, saídas da base),
-  `local/aprovar-iter35.sh`. Cópias antigas `local/work/iter34/`, `local/portao-iter34/` descartáveis pelo founder.
+- Fora do commit do save (trabalho da iter35, de sessões anteriores): `campanhas/iter27/oraculo/test_iter27.py` e
+  `campanhas/iter31/oraculo/test_iter31.py` com as mudanças oficiais da D-107 aplicadas + os 4 arquivos
+  `mudanca-oficial/` (patch e PORQUE) não rastreados; entram num commit de campanhas, não aqui.
+- `local/work/iter35/` (cópia de trabalho), `local/portao-iter35/`, `local/tech-lead/iter35/`. Cópias antigas
+  `local/work/iter27..iter34/` descartáveis pelo founder.
+- Carimbo pode acusar `produto-mudou` falso por `.DS_Store`/`obj/` ignorados (B-132).
 
 ## Ponteiros
-- FEATURE/TASKS iter35 · `campanhas/iter35/oraculo/antigos/INVENTARIO.md` · DECISIONS D-99..D-102 ·
-  BACKLOG B-130..B-132 · custo em logs/custo.jsonl
+- FEATURE/TASKS/HISTORICO iter35 · DECISIONS D-102..D-109 · BACKLOG B-133..B-136 · custo em logs/custo.jsonl

@@ -177,6 +177,25 @@ task, não caminho — ok); `test_iter28_transicoes.py` lê `tree.py` com `encod
 `"\n"` (CRLF no checkout muda o texto do segmento, não o token — conferir); `aceite.ok` aberto sem `encoding`; as dicas
 e recusas novas têm acentos e crases (console cp1252 — `PYTHONIOENCODING`).
 
+## 0.21.0 — iter35 · em andamento (commit no fechamento) · B-123, B-112, B-130 (D-92, D-103..D-106)
+
+Árvore canônica do alvo: o rastro da fábrica (sondas, painel, etapas, cartões, entrevista, ledger, relatório, manifesto
+do emit, `sanitize.json5`, cópia do exame, backups) sai do alvo para a PASTA DA FÁBRICA, `$CS_FABRICA_DIR` (absoluto) ou
+`~/.codebase-specialists`, + `/<basename(realpath)>-<sha256(realpath)[:12]>` (`scripts/cslib/fabrica.py`,
+`scripts/cslib/zonas.py`, seção `fabrica` de `scripts/harness/engine/nomes.json5`); inventário, grafo e roteiros em
+`.swarm/projeto/conhecimento/`; install sem `LEIA-ME.md`/`docs/`; emit sem `.swarm/fonte/`; upgrade com a ação
+`mover-para-fabrica`; trava de escrita fora do alvo (`ensure_inside_fabrica`: recusa `..`, outro alvo e symlink).
+Arquivos para cherry-pick: lista em `.claude/state/archive/iter35/iter35.md` (seção Arquivos da feature), depois do fechamento.
+Riscos Windows: (1) a chave da pasta é o sha256 do `realpath` — no Windows o caminho real muda com letra de unidade e
+caixa (`C:\` × `c:\`), e dois caminhos do mesmo alvo podem dar pastas diferentes: normalizar (`os.path.normcase`) antes
+do hash; (2) `~` vem de `expanduser` (USERPROFILE/HOMEDRIVE no Windows); `zonas._abrevia_home` compara com caixa
+(revisor da iter35): no Windows não abrevia se a caixa diferir — usar `normcase` na comparação (falha segura: só deixa
+de abreviar); (3) a trava e o replace recusam symlink em cada nível (`os.path.islink`) — junction/reparse point do
+Windows não é `islink`: conferir `os.path.realpath` + comparação de prefixo como segunda barreira; (4) o portão confere
+`~/.codebase-specialists` antes/depois e os testes usam `CS_FABRICA_DIR` temporário — no Windows o HOME dos testes é
+`USERPROFILE`, que os helpers que trocam `HOME` não cobrem; (5) mensagens com o caminho real da fábrica (erro de
+conserto) mostram `\` — os oráculos casam `/` em regex (iter16 U3): conferir.
+
 ## Pendentes no BACKLOG que também afetarão o Windows
 
 B-19 (descarte de task não iniciada), B-21 (chaves do mandato em inglês), B-25, B-26, B-27, B-28 (`cs-state add` →

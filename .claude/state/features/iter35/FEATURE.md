@@ -143,6 +143,7 @@ perde: o que o runtime lê continua no projeto; o rastro da fábrica continua na
 - `VERSION`
 - `.claude/tools/_comum.sh`
 - `.claude/tools/tests/test_harness_dev.py`
+- `.claude/tools/portao.sh`
 
 ## Critério de parada
 oráculo iter35 9/9 CAs verdes em python3 e /usr/bin/python3; oráculos antigos afetados (iter10, 11, 15, 16, 19, 21,
@@ -154,5 +155,45 @@ Zonas fora da árvore canônica num alvo novo depois da fábrica completa: 0 (ho
 `.swarm/` do alvo sintético medido antes e depois; resultados do `cs-memoria buscar` iguais antes e depois (100%).
 
 ## Aceite da Feature
-### Aceite QA — PENDENTE
+### Aceite QA — ACCEPT
+- **QA:** Claude Code · general-purpose · sonnet, instância isolada.
+  - Ciclo 5, em 2026-12-27. Veio depois das reaberturas 05/07/08, 03/04/09 e 03 (`probes existence`), pedidas pela review por causa do CA-07 (D-108).
+  - O ciclo 1 deu REJECT. Os ciclos 2 a 4 deram ACCEPT, mas ficaram superados.
+- **Portão:** `local/portao-iter35/portao.out` (2026-12-27 12:31, HEAD c6a0f1e, 154 arquivos) deu **RESULTADO: VERDE · FIM**.
+  - 2 Pythons, 83 OK, 0 falhas.
+  - 0 `def` removido, sem "FABRICA NO HOME".
+  - Suítes: harness 803, emit 152, verify 38, upgrade 157, probes 105, sanitize 12.
+  - Oráculos verdes: iter35, 15, 16 (por classe, sem o U5 guard_off), 19, 21, 27, 31 e 33.
+- **Matriz** (oráculo iter35; 3.13 em modo verboso, 3.9 pelo agregado do portão):
+
+  | CA | Testes | 3.13 | 3.9 |
+  |---|---|---|---|
+  | CA-01 | TestCA01 (4) | PASS | PASS |
+  | CA-02 | TestCA02 (5) | PASS | PASS |
+  | CA-03 | TestCA03 (3) | PASS | PASS |
+  | CA-04 | TestCA04 (7) | PASS | PASS |
+  | CA-05 | TestCA05 (4) | PASS | PASS |
+  | CA-06 | TestCA06 (5) | PASS | PASS |
+  | CA-07 | TestCA07 (5) + travas novas em 6 suítes (61 testes) | PASS | PASS |
+  | CA-08 | TestCA08 (4) | PASS | PASS |
+  | CA-09 | TestCA09 (4) | PASS | PASS |
+
+- **D-106** (fora do portão; HEAD × cópia; 2 Pythons):
+
+  | Oráculo | Falhas no HEAD | Falhas na cópia | Novas |
+  |---|---|---|---|
+  | iter10 | 29 | 21 | 0 |
+  | iter16 U5 guard_off | 1 | 1 | 0 |
+  | iter11 | 10 | 10 | 0 |
+
+- **`.swarm` do alvo-fixture:**
+
+  | | Arquivos | Bytes | O que há |
+  |---|---|---|---|
+  | HEAD | 124 | 1.063.502 | com LEIA-ME, docs, fonte, regeneracao, sanitize.json5 |
+  | Cópia | 59 | 940.083 | só `.engine .gitignore motor projeto trabalho` |
+  | Pasta da fábrica (fora do repositório) | 31 | 64.001 | |
+
+- **`oracle verify`:** intacto.
+
 ### Aceite Review — PENDENTE
