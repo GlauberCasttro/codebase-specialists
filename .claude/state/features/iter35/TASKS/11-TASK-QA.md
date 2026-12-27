@@ -7,8 +7,8 @@ grupo: —
 agente: QA
 CA: CA-01, CA-02, CA-03, CA-04, CA-05, CA-06, CA-07, CA-08, CA-09
 depends: 10-TASK-DOCS-VERSAO (última correção da cadeia principal), 13-TASK-CONFERENCIA-INSTALADO (correção do B-130, fora da cadeia)
-status: IN_PROGRESS
-gate: PENDENTE
+status: DONE
+gate: PASS
 
 ## Goal
 Rodar o portão (cópia limpa = HEAD + arquivos da feature, 2 Pythons, oráculo iter35 e os oráculos antigos afetados depois das mudanças oficiais, `def` removido) e conferir CA a CA. NÃO corrigir nada.
@@ -159,3 +159,27 @@ bash .claude/tools/portao.sh iter35 --oraculo campanhas/iter35/oraculo:test_iter
   - Cópia: 59 arquivos / 940.083 B, mais a pasta da fábrica com 31 arquivos / 64.001 B.
 - `oracle verify`: intacto.
 - Snapshots: o QA não escreveu.
+
+### Ciclo 6: ACCEPT (depois da reabertura de 02 e 04, porteiro do rastro, CA-04)
+
+**Portão** (`rodar-portao.sh`, de 2026-12-27 15:07 a 15:44)
+- HEAD 4b01129, que é c6a0f1e mais um commit que só mexe em `.claude/state/`; 154 arquivos.
+- **RESULTADO: VERDE · FIM** nos 2 Pythons: 83 OK, 0 falhas, nenhum `def` removido, sem FABRICA NO HOME.
+- Suítes: cslib 76, harness 803, emit 152, verify 38, upgrade 157, probes 105, sanitize 12.
+- Oráculos: iter35 44/44, iter15, iter16 (por classe, sem o guard_off), iter19, iter21, iter27, iter31 e iter33.
+- Saída guardada em `portao-7-verde.out`.
+
+**D-106** (`apart.out`): idêntico nos 2 Pythons, nenhuma falha nova. HOME temporário vazio nas 12 execuções.
+
+| Oráculo | HEAD | Cópia | Novas |
+|---|---|---|---|
+| iter10 | 29 | 21 | 0 |
+| iter16-U5 guard_off | 1 | 1 | 0 |
+| iter11 | 10 | 10 | 0 |
+
+**QA ciclo 6:** Claude Code · general-purpose · sonnet, instância nova.
+- `test_iter35` em python3: 44/44 em 79 s.
+- Matriz CA-01 a CA-09: toda PASS. O 3.9 vem do agregado do portão.
+- SWARM: o HEAD tem 124 arquivos / 1.063.652 B. A cópia tem 59 arquivos / 940.114 B, mais a pasta da fábrica com 31 arquivos / 64.001 B.
+- `oracle verify`: intacto.
+- Snapshots: o QA não escreveu nada.

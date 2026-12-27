@@ -7,8 +7,8 @@ grupo: G1
 agente: corretor
 CA: CA-02, CA-05
 depends: 04-TASK-ESTAGIOS-FABRICA (mesmo grupo, em série; lê o rastro já movido)
-status: DONE
-gate: PASS
+status: IN_PROGRESS
+gate: PENDENTE
 
 ## Goal
 O `verify` lê o rastro na pasta da fábrica e grava em `projeto/aprovacoes/` um veredito curto por agente (nota, decisão, data); sem a pasta da fábrica (outra máquina), os gates dizem NOT_RUN com o motivo, nunca PASS falso. NÃO mudar o formato de approvals/acceptance.

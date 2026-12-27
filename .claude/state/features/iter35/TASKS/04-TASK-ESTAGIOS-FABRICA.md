@@ -8,7 +8,7 @@ agente: corretor
 CA: CA-02
 depends: 03-TASK-SONDAS-PAINEL (mesmo grupo, em série)
 status: IN_PROGRESS
-gate: FAIL
+gate: PENDENTE
 
 ## Goal
 Etapas, spot-check, entrevista, `sanitize.json5`, evidências do scan, cartões, roteiros e derivação/validação do time passam a gravar na pasta da fábrica; textos de ajuda citam o lugar novo. NÃO mudar o que cada estágio decide.
@@ -125,3 +125,26 @@ for s in stage facts interview sanitize scan team doctests; do (cd scripts/$s &&
   - O `sanitize --apply` normal produz saída e árvore idênticas às do portão anterior.
   - Criar a fábrica no começo do `apply` não é regressão: "nada a sanear" continua não criando nada.
 - **Portão final** (2026-12-27 09:57 → 11:54, depois das reaberturas 03/04/09): `local/portao-iter35/portao.out` **RESULTADO: VERDE · FIM**, 2 Pythons, 83 OK, 0 falhas; upgrade 157/7 skips, probes 98, sanitize 12, harness 803, oráculo iter35 44/44 nos 2; nenhum `def` removido; sem FABRICA NO HOME; oracle verify intacto (cópia em `local/tech-lead/iter35/11/portao-5-verde.out`).
+
+### Reabertura pela REVIEW da feature, ciclo 4 (CA-04: porteiro do rastro)
+- **Motivo:** o mesmo da 02. O `_layout_gate` não barrava um alvo 0.19/0.20 que ainda tinha rastro na `.swarm/`.
+- **Executor:** Claude Code · general-purpose · opus.
+  - Em `scripts/cs.py` entra `_upgrade_pendente`. A versão vem do `run.json5`, que precisa ser menor que VERSION e ter uma ação no catálogo. É fail-closed: se o run estiver ilegível, ou o catálogo ou o import falharem, o porteiro recusa.
+  - O `_layout_gate` recusa com exit 3, antes de escrever, quando há rastro E upgrade pendente.
+  - Isenções: `upgrade` e `harness validate`. O `harness validate` só lê e é rodado pelo próprio upgrade; sem a isenção, `test_iter19_upgrade` ganhava 6 falhas.
+  - Teste: `PorteiroRastroCLI` (6).
+  - Regressão, todos verdes:
+    - quem planta rastro num alvo da versão atual não é afetado: iter16 `test_uso_real`, iter33, probes, panel, team;
+    - scan 90, panel 13, memory 96, probes 105, emit 152, harness (10 módulos) 239, upgrade 157;
+    - oráculos iter35, 33, 19, 20, 21 e 31; o iter16 tem só a falha PRÉ-EXISTENTE (U5 guard_off).
+- **Revisor:** Claude Code · general-purpose · opus, instância isolada, sem escrita (snapshot). Veredito: APPROVED, sem findings.
+  - Alvo 0.19.1 real (c438bc0) e alvo 0.20.0 real (3e1bb26):
+    - 21 subcomandos rodados antes do upgrade saem todos com exit 3; o alvo fica idêntico, nenhuma fábrica é criada e o HOME fica intacto;
+    - `harness validate` sai com 0 sem escrever;
+    - `upgrade --apply` sai com 0 e deixa a árvore canônica;
+    - depois disso, os comandos saem com 0 e um 2º upgrade também sai com 0.
+  - Oráculo TestCA04+CA05+CA07: 16 OK nos 2 Pythons.
+  - Isenções e condição conferidas na prática: um alvo novo ou podado passa; com run ilegível e rastro, o porteiro recusa (fail-closed).
+  - RED provado num mutante.
+  - Alvo sem `run.json5` e com rastro passa o porteiro. Isso não reabre o defeito por caminho real: `execucao.json5` é versionado, e sem ele o próprio upgrade recusa.
+- **Portão final** (2026-12-27 15:07 → 15:44, HEAD 4b01129 = c6a0f1e + commit só de estado): `local/portao-iter35/portao.out` **RESULTADO: VERDE · FIM**, 2 Pythons, 83 OK, 0 falhas; cslib 76, harness 803, upgrade 157, probes 105, oráculo iter35 44/44 nos 2; nenhum `def` removido; sem FABRICA NO HOME; oracle verify intacto (cópia em `local/tech-lead/iter35/11/portao-7-verde.out`).

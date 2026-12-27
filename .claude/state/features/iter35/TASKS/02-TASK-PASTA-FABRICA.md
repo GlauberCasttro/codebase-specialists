@@ -7,8 +7,8 @@ grupo: G1
 agente: corretor
 CA: CA-07, CA-08
 depends: 01-TASK-ORACULO (o oráculo congelado é a régua)
-status: IN_PROGRESS
-gate: FAIL
+status: DONE
+gate: PASS
 
 ## Goal
 Criar o resolvedor da pasta da fábrica (`~/.codebase-specialists/<nome>-<hash do caminho real>/`, `CS_FABRICA_DIR` para testes), marcar no mapa de zonas quais zonas são da fábrica, fazer o resolvedor mandar essas zonas para a pasta da fábrica e abrir a trava de escrita SÓ para ela. Inventário e grafo passam a `projeto/conhecimento/`; `brief-schema.json5` a `motor/harness/`; backups do motor a `copias/` da fábrica. NÃO mudar o formato de nenhum arquivo; NÃO abrir a trava para outro caminho.
@@ -97,3 +97,15 @@ cd campanhas/iter35/oraculo && CS_SKILL_DIR=<cópia> python3 -m unittest test_it
 - **Convenção (D-106, tech-lead):** erro que pede para abrir ou consertar um arquivo da fábrica mostra o caminho real; ajuda, docs e aviso usam `fabrica:`; o caminho real só vai para mensagem, nunca para arquivo do alvo (nenhum chamador grava, conferido por grep).
 - **Régua do tech-lead** (`e2e.py rodar --suites cslib,team,stage,panel,probes,interview,verify`, com `CS_FABRICA_DIR` temporário), VERDE nos 2 Pythons: cslib 61, team 72, stage 54, panel 13, probes 89, interview 8, verify 34. Oráculo iter16 inteiro, com HOME temporário: 47/48 nos 2 Pythons; a única falha é `TestU5…test_guard_off_nao_afeta_o_check_diff`, pré-existente e fora do portão pela D-106. As 5 falhas de `TestU3RefinoNoFastSemPainel` sumiram. guard-privacidade: 0; `comm -23`: vazio; `~/.codebase-specialists`: inexistente.
 - **Revisão:** revisor isolado sonnet, APPROVED para a 02, a 03 e a 04. Uma só instância revisou as três reaberturas, com uma matriz por task; o snapshot confirma que não escreveu. MENORES em ressalva: `_abrevia_home` compara com caixa, o que no Windows só deixa de abreviar (registrado no `PORTE-WINDOWS.md`); com HOME `/`, não abrevia.
+
+### Reabertura pela REVIEW da feature, ciclo 4 (CA-04: rastro antes do upgrade)
+- **Motivo:** a review ciclo 4 (opus, isolada) achou um [BLOQUEANTE·REGRESSÃO·CONFIRMADO]. Num alvo 0.19/0.20 com rastro na `.swarm/`, um comando da skill nova rodado ANTES do upgrade gravava na fábrica. Depois disso, o `upgrade --apply` dava conflito (exit 3). O tech-lead decidiu estender o porteiro único da D-85 (task 04, `cs.py`); a task 02 entrega o detector. Na mesma review apareceu um [MENOR·REGRESSÃO]: a mensagem da trava da fábrica não abreviava o HOME com `~`.
+- **Executor:** Claude Code · general-purpose · opus, com a 04 no mesmo despacho.
+  - Em `scripts/cslib/zonas.py`:
+    - `RASTRO_FORA_DAS_ZONAS` é uma cópia de `upgrade.core`, com um teste que confere a igualdade;
+    - `achados_rastro_fabrica` usa a mesma regra de `_tem_rastro`;
+    - nova função `mensagem_rastro_fabrica`.
+  - Em `scripts/cslib/fabrica.py`, as mensagens de erro abreviam o caminho com `~`.
+  - Testes: `TravaMostraTil` (4) e `DetectorRastro` (5). cslib: 76 OK nos 2 Pythons.
+- **Revisor:** Claude Code · general-purpose · opus, instância isolada, sem escrita (snapshot). Veredito: APPROVED, sem findings. A prova completa está no Handoff da 04.
+- **Portão final** (2026-12-27 15:07 → 15:44, HEAD 4b01129 = c6a0f1e + commit só de estado): `local/portao-iter35/portao.out` **RESULTADO: VERDE · FIM**, 2 Pythons, 83 OK, 0 falhas; cslib 76, harness 803, upgrade 157, probes 105, oráculo iter35 44/44 nos 2; nenhum `def` removido; sem FABRICA NO HOME; oracle verify intacto (cópia em `local/tech-lead/iter35/11/portao-7-verde.out`).

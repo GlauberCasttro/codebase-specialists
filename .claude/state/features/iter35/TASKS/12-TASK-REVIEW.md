@@ -7,8 +7,8 @@ grupo: —
 agente: revisor isolado (/revisor)
 CA: CA-01, CA-02, CA-03, CA-04, CA-05, CA-06, CA-07, CA-08, CA-09
 depends: 11-TASK-QA (revisa o que passou no portão)
-status: IN_PROGRESS
-gate: FAIL
+status: DONE
+gate: PASS
 
 ## Goal
 Revisar o diff contra os CAs, com foco em perda de informação (CA-03/CA-04) e na trava de escrita (CA-07). Parecer APPROVED ou CHANGES_REQUESTED. NÃO escrever código.
@@ -110,3 +110,21 @@ cd campanhas/iter35/oraculo && CS_SKILL_DIR=<cópia> python3 -m unittest test_it
     - O que foi decidido: o tech-lead escolheu a opção (a), estender o porteiro único `_layout_gate` (D-85) para alvo com rastro na `.swarm/`. Todo subcomando, menos `upgrade`, recusa antes de escrever. **Reabre a 04 (`cs.py`) e a 02 (detector em `zonas.py`).**
   - [MENOR·REGRESSÃO·CONFIRMADO] `cslib/fabrica.py:90-94`: a recusa da trava mostra o caminho absoluto sem `~`. Entra na reabertura da 02.
 - **Observado** (não é finding do CA-07): com `regeneracao/` de A em symlink para a de B, o `verify`/`report` lê o rastro de B pelo link e regrava o `veredito.md` de A com os dados de B, dentro da `.swarm/` de A.
+
+### Ciclo 5: APPROVED
+- **Revisor:** Claude Code · general-purpose · opus, instância isolada e nova (nenhuma revisão anterior).
+  - Leu 17 arquivos do diff. Nos 153 da lista conferiu, por script, privacidade, `def` removido e testes ou asserts a menos.
+  - Snapshot do projeto vivo: só as escritas do tech-lead. O revisor não escreveu na cópia nem em `campanhas/`.
+- **Matriz:** CA-01 a CA-09 PASS. Oráculo inteiro (44) nos 2 Pythons; `oracle verify` intacto.
+- **CA-04 num alvo 0.20.0 real**, gerado pela skill do HEAD, com fábrica completa:
+  - antes do upgrade, 15 subcomandos saem com exit 3 e nada é escrito; `harness validate` sai com 0;
+  - `upgrade --apply` sai com 0, e o 2º upgrade não tem nada a fazer;
+  - depois do upgrade, 15 comandos de uso rodam sem bloqueio e sem trazer rastro de volta;
+  - falha provocada no meio do mover-para-fabrica sai com exit 1, restaura o backup e deixa o alvo byte a byte igual; o rerun sai com 0.
+- **CA-07:** 8 variantes de symlink na fábrica de A apontando para a de B, cada uma rodada contra 31 subcomandos, mais o `verify` e o backup do settings. O snapshot de B ficou intacto em todas.
+- **Finding:** [MENOR·REGRESSÃO·CONFIRMADO] em `scripts/stage/tests/test_check_audit.py:110,136,409` e `scripts/sanitize/tests/test_sanitize.py:75`.
+  - Esses testes criam alvos temporários sem isolar `CS_FABRICA_DIR`.
+  - O `cs.py verify` roda a suíte do stage (G16, `verify/gates.py:61-67`), e os testes entram no pacote. Cada `verify` num alvo real deixa 5 pastas órfãs em `~/.codebase-specialists`.
+  - O portão não vê isso: ele exporta `CS_FABRICA_DIR` antes de comparar o HOME.
+  - Não bate em CA. Vai para o BACKLOG (B-134 item 14).
+- **Observado, não é finding:** o porteiro da D-85 também bloqueia subcomandos que não tocam o alvo (`skills-guide`) num alvo 0.19/0.20 com rastro.

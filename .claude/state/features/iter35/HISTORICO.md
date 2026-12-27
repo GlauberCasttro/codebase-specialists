@@ -376,3 +376,27 @@ Founder: "sim, aplica as três mudanças e segue autônomo". Task 02: o critéri
 ## [NOTA] 11-TASK-QA — 2026-12-27T14:31:03-0300
 - status: IN_PROGRESS · gate: PENDENTE
 - QA a refazer depois das reaberturas 02/04
+
+## [PASS] 02-TASK-PASTA-FABRICA — 2026-12-27T15:44:55-0300
+- status: DONE · gate: PASS
+- reabertura review ciclo 4 (CA-04): porteiro do rastro antes do upgrade; revisor APPROVED; portão VERDE 2 Pythons
+
+## [PASS] 04-TASK-ESTAGIOS-FABRICA — 2026-12-27T15:44:55-0300
+- status: DONE · gate: PASS
+- reabertura review ciclo 4 (CA-04): porteiro do rastro antes do upgrade; revisor APPROVED; portão VERDE 2 Pythons
+
+## [PASS] 11-TASK-QA — 2026-12-27T15:51:43-0300
+- status: DONE · gate: PASS
+- QA ciclo 6 ACCEPT: portão VERDE 2 Pythons (15:07); CA-01..09 PASS; D-106 0 novas
+
+## [PASS] 12-TASK-REVIEW — 2026-12-27T16:04:33-0300
+- status: DONE · gate: PASS
+- review ciclo 5 APPROVED: CA-01..09 PASS; 1 MENOR (B-134 item 14)
+
+## [NOTA] 05-TASK-VEREDITO-APROVACOES — 2026-12-27T18:38:29-0300
+- status: IN_PROGRESS · gate: PENDENTE
+- reabre (aceite do founder): B-134 item 14 — verify vaza pastas órfãs no HOME pela suíte do stage; isolar CS_FABRICA_DIR no suite()
+
+## [NOTA] 04-TASK-ESTAGIOS-FABRICA — 2026-12-27T18:38:29-0300
+- status: IN_PROGRESS · gate: PENDENTE
+- reabre (aceite do founder): B-134 item 14 — test_check_audit/test_sanitize criam alvos sem isolar CS_FABRICA_DIR

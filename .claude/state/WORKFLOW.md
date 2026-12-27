@@ -8,7 +8,7 @@
 
 Feature = campanha no motor embutido, em `campanhas/<feature>/` (oráculo versionado; `.auto-correcao/` local).
 O estado mecânico é do `feature.py status` e do `ac.py status`; aqui fica o porquê e a ordem.
-Atualizado em 2026-11-27.
+Atualizado em 2026-12-27.
 
 ## Sequência de features
 
@@ -27,16 +27,31 @@ Atualizado em 2026-11-27.
   (B-50 + B-81(a) + B-48) · `6ebc4d7` (+ `c533786` oráculo iter28) · instalado nesta máquina (2026-11-24)
 - [x] iter30 — 0.18.0: guard fecha as portas de config do git e o falso "fora do projeto" sob symlink (B-54 + B-53) ·
   `4a69380` (+ `30ae743` oráculo iter29) · NÃO instalado (founder: `/install` só depois da iter31)
-- [ ] 1. iter31 — 0.19.0: harness do alvo em português (D-64..D-70, D-73, D-74) e `.swarm/` em zonas (D-66), com
-  B-97/B-100/B-101/B-103 · EM EXECUÇÃO (fase 1 quase fechada) — prioridade máxima do founder (D-66)
-- [ ] 2. iter32 — guard: B-104 + B-106 (D-72) · depois da iter31 (colide em `scripts/harness/**`)
-- [ ] 3. depois: harness do fechamento (B-93 + B-17 + B-92 + B-96, B-105); lixo/estado do alvo (B-80, B-76, B-81(b));
-  task melhor; métricas.
+- [x] iter31 — 0.19.0: harness do alvo em português e `.swarm/` em zonas (D-64..D-70, D-73, D-74) · `24fdea5`
+  (+ `d6e0a49` oráculos iter10..iter30) · instalado nesta máquina
+- [x] iter33 — 0.19.1: histórico das sondas sem lixo de outra ferramenta (B-111) · `c438bc0`
+- [x] iter34 — 0.20.0: o pacote fecha o próprio ciclo sem furar o guard (B-113, B-115, B-116, B-118..B-122) · `3e1bb26`
+  (+ `d13f971` dist 0.20.0)
+- [ ] 1. iter35 — 0.21.0: árvore canônica do alvo (B-123 + B-112 + B-130; D-92, D-99..D-108) · EM EXECUÇÃO, 9/13
+  (02 e 04 reabertas no review ciclo 4)
+- [ ] 2. iter32 — guard: B-106 (P0) + B-104 + B-107 + B-108 + B-109 (D-72, D-77) · adiada desde a iter31; P0 bloqueia
+  entrega, por isso vem antes de qualquer feature nova
+- [ ] 3. B-136 fase A — consulta de impacto `cs-grafo` sobre o `grafo.json5` (portão de valor D-109) · depende da
+  iter35, que leva o grafo para `projeto/conhecimento/`; escopo provável (`engine/grafo.py`, `brief.py`, `install.py`,
+  `emit/render.py`, `templates/bin/`) fora do guard: candidata a abrir EM PARALELO à iter32 (2ª vaga) se o
+  `ac.py overlap` provar escopos disjuntos e o founder aprovar a abertura paralela
+- [ ] 4. B-135 — trava universal de escrita (P1) · colide com a iter32 no motor e com a B-136 no `install.py`: só
+  depois das duas
+- [ ] 5. depois: harness do fechamento (B-93 + B-17 + B-92 + B-96, B-105, B-128); B-127 (kill-switch só em terminal
+  humano); lixo/estado do alvo (B-80, B-76, B-81(b)); B-114, B-117; task melhor; métricas.
 
 ## Últimas entregas
 
 | commit | data | o quê |
 |---|---|---|
+| `3e1bb26` | 2026-12-10 21:39 | 0.20.0: o pacote fecha o próprio ciclo sem furar o guard (iter34); `d13f971` dist 0.20.0 |
+| `c438bc0` | 2026-12-09 23:02 | 0.19.1: histórico das sondas sem lixo de outra ferramenta (iter33) |
+| `24fdea5` | 2026-12-07 15:45 | 0.19.0: harness gerado em português e organizado por zonas, com upgrade (iter31); `d6e0a49` oráculos |
 | `4a69380` | 2026-11-26 | 0.18.0: guard fecha portas de config do git e falso "fora do projeto" sob symlink (iter30); `30ae743` oráculo iter29 |
 | `6ebc4d7` | 2026-11-19 20:15 | 0.17.0: sessão e lições sem perda no modo árvore, teste .NET no DoR (iter29); `c533786` oráculo iter28 |
 | `53a1034` | 2026-10-29 22:56 | 0.16.0: ciclo de vida de story/feature/épico no modo árvore (iter28); `bfa17b8` oráculo iter26 |

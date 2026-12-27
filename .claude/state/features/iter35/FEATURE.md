@@ -157,12 +157,14 @@ Zonas fora da árvore canônica num alvo novo depois da fábrica completa: 0 (ho
 ## Aceite da Feature
 ### Aceite QA — ACCEPT
 - **QA:** Claude Code · general-purpose · sonnet, instância isolada.
-  - Ciclo 5, em 2026-12-27. Veio depois das reaberturas 05/07/08, 03/04/09 e 03 (`probes existence`), pedidas pela review por causa do CA-07 (D-108).
-  - O ciclo 1 deu REJECT. Os ciclos 2 a 4 deram ACCEPT, mas ficaram superados.
-- **Portão:** `local/portao-iter35/portao.out` (2026-12-27 12:31, HEAD c6a0f1e, 154 arquivos) deu **RESULTADO: VERDE · FIM**.
+  - Ciclo 6, em 2026-12-27. Veio depois das reaberturas pedidas pela review:
+    - CA-07 (D-108): 05/07/08, 03/04/09 e 03 (`probes existence`);
+    - CA-04: 02/04, com o porteiro do rastro antes do upgrade.
+  - O ciclo 1 deu REJECT. Os ciclos 2 a 5 deram ACCEPT, mas ficaram superados.
+- **Portão:** `local/portao-iter35/portao.out` (2026-12-27 15:07, HEAD 4b01129 = c6a0f1e + commit só de estado, 154 arquivos) deu **RESULTADO: VERDE · FIM**.
   - 2 Pythons, 83 OK, 0 falhas.
   - 0 `def` removido, sem "FABRICA NO HOME".
-  - Suítes: harness 803, emit 152, verify 38, upgrade 157, probes 105, sanitize 12.
+  - Suítes: cslib 76, harness 803, emit 152, verify 38, upgrade 157, probes 105, sanitize 12.
   - Oráculos verdes: iter35, 15, 16 (por classe, sem o U5 guard_off), 19, 21, 27, 31 e 33.
 - **Matriz** (oráculo iter35; 3.13 em modo verboso, 3.9 pelo agregado do portão):
 
@@ -171,7 +173,7 @@ Zonas fora da árvore canônica num alvo novo depois da fábrica completa: 0 (ho
   | CA-01 | TestCA01 (4) | PASS | PASS |
   | CA-02 | TestCA02 (5) | PASS | PASS |
   | CA-03 | TestCA03 (3) | PASS | PASS |
-  | CA-04 | TestCA04 (7) | PASS | PASS |
+  | CA-04 | TestCA04 (7) + porteiro do rastro (`PorteiroRastroCLI` 6, `DetectorRastro` 5) | PASS | PASS |
   | CA-05 | TestCA05 (4) | PASS | PASS |
   | CA-06 | TestCA06 (5) | PASS | PASS |
   | CA-07 | TestCA07 (5) + travas novas em 6 suítes (61 testes) | PASS | PASS |
@@ -190,10 +192,23 @@ Zonas fora da árvore canônica num alvo novo depois da fábrica completa: 0 (ho
 
   | | Arquivos | Bytes | O que há |
   |---|---|---|---|
-  | HEAD | 124 | 1.063.502 | com LEIA-ME, docs, fonte, regeneracao, sanitize.json5 |
-  | Cópia | 59 | 940.083 | só `.engine .gitignore motor projeto trabalho` |
+  | HEAD | 124 | 1.063.652 | com LEIA-ME, docs, fonte, regeneracao, sanitize.json5 |
+  | Cópia | 59 | 940.114 | só `.engine .gitignore motor projeto trabalho` |
   | Pasta da fábrica (fora do repositório) | 31 | 64.001 | |
 
 - **`oracle verify`:** intacto.
 
-### Aceite Review — PENDENTE
+### Aceite Review — APPROVED
+- **Revisor:** Claude Code · general-purpose · opus. Ciclo 5, 2026-12-27, instância isolada que nunca executou nada na feature.
+- **Ciclos anteriores** (todos CHANGES_REQUESTED, cada um com as reaberturas que gerou):
+  - ciclo 1: CA-07 em report, emit e install → 05/07/08;
+  - ciclo 2: upgrade `do_fabrica`. Com o explorador e a D-108, entraram também sanitize e probes → 03/04/09;
+  - ciclo 3: `probes existence` → 03;
+  - ciclo 4: CA-04, comando antes do upgrade → 02/04.
+- **Matriz:** CA-01 a CA-09 PASS. Oráculo iter35 44/44 nos 2 Pythons.
+  - CA-04 num alvo 0.20.0 real, antes e depois do upgrade, com falha provocada e restauração byte a byte.
+  - CA-07 com 8 variantes de symlink × 31 subcomandos: o outro alvo ficou intacto em todas.
+- **Ressalvas:**
+  - MENOR: testes do stage e do sanitize deixam pastas órfãs em `~/.codebase-specialists` quando rodam pelo `cs.py verify` (B-134 item 14).
+  - Itens B-134 1–13 e B-135, fora desta feature por decisão do founder (D-108).
+- **Independência:** revisão por instância isolada, não humana.
