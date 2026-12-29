@@ -1,10 +1,10 @@
 <!-- resume-stamp
-FEATURES: —
+FEATURES: iter32
 BRANCH: release/desenv-mac
-HEAD: f5c2d55
+HEAD: 2e98677
 PRODUTO: f41a9d60948b15881c99e4b43a4205f6f04cfd02
-ESTADO: 877a12b1a31b9a566458d403fe5d193814cdd42f
-GATE: —
+ESTADO: dc8368aa2d8413a98a34f5d0f45a74363f8c4cf4
+GATE: PENDENTE
 -->
 
 <!-- carimbo:inicio (gerado por tools/carimbo.sh --write; não edite à mão) -->
@@ -20,35 +20,36 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado (2026-12-28): retomar e concluir a iter35 ("sim" ao briefing). O founder aceitou ("aceito sim"), fez a
-  conferência da campanha no terminal dele e pediu "siga com o commit e push" e depois "Commitar os dois" (dist/ e
-  estado). Feitos: `/fechar-feature iter35` (commit `916904b`), `/install` 0.21.0, commit do pacote (`da484e3`),
-  `campanhas/README.md` (`f5c2d55`) e este save.
-- NÃO autorizado: `push` (é do founder; o hook bloqueia); publicar o pacote; abrir a próxima feature (iter32, B-136
-  fase A ou B-135) sem o founder escolher; promover item do BACKLOG a P0; abrir duas features em paralelo sem o
-  `ac.py overlap` e o aval do founder.
-- Aguardando decisão: o push dos commits locais; qual feature vem agora; alinhar o autor dos commits (o CLAUDE.md
-  pede o e-mail noreply, a decisão do founder pede o e-mail global; `guard-privacidade --git-log` acusa 66 vezes).
+- Autorizado (2026-12-28): "pushei, abre a iter32". Criação completa pelo /criar-feature com E1–E5 aprovadas ("ok"
+  em cada etapa, D-112); feature aberta (campanha `campanhas/iter32`, 9 tasks, 10 CAs). Antes: iter35 entregue e
+  enviada pelo founder (`916904b`, `da484e3`, `f5c2d55`, `2e98677`).
+- NÃO autorizado: rodar o script de aprovação da campanha ou pedir a senha (é do founder, no terminal dele); corrigir
+  antes do oráculo congelado E da aprovação do founder (`ac.py check intake.3`); ampliar o escopo além dos 10 globs da
+  E3 (teste antigo que quebrar volta ao founder); abrir a B-136 em paralelo sem `ac.py overlap` e aval; `push`;
+  commit de produto fora do /fechar-feature.
+- Aguardando decisão: seguir para o `/tech-lead iter32` (oráculo primeiro); depois, o modo do /tech-lead (autônomo ou
+  iterativo) quando a correção começar.
 
 ## Onde paramos
-- iter35 ENTREGUE (0.21.0): 13/13, QA ciclo 7 ACCEPT, Review ciclo 6 APPROVED, portão VERDE (2026-12-28, 44/44 nos 2
-  Pythons), campanha concluída com GO. Archive em `.claude/state/archive/iter35/iter35.md`. Estado IDLE.
-- Skill instalada nesta máquina = pacote 0.21.0 (origem `916904b`); `instalar.sh --check` em dia; nenhuma pasta da
-  fábrica no HOME depois do install.
+- iter32 ABERTA, 0/9: "O guard recusa o que não entende" (B-106 P0, B-104, B-107, B-108, B-109). Base da E2 no HEAD
+  2e98677: 50 de 57 formas passam (30 nos 2 atores, 20 só no principal); 11/11 controles recusados.
+- Medição reprodutível: `local/criar-iter32/medir.py` → `medicao-head.tsv`; propostas em `local/criar-iter32/`.
 
 ## Próximos passos
-1. Founder: `git push origin release/desenv-mac` (commits locais: `916904b`, `da484e3`, `f5c2d55` e o deste save).
-2. Founder escolhe a próxima feature pela fila do WORKFLOW: iter32 (guard, B-106 P0) é a 1ª; a B-136 fase A só em
-   paralelo se `ac.py overlap` provar escopos disjuntos e o founder aprovar; a B-135 depois das duas. Então
-   `/criar-feature <id>`.
-3. B-128 (o `campanha.py fechar` grava `run record` sem nota e reprova a remedição; contornado na iter34 e na iter35
-   com um 2º registro com o grading) entra no lote do harness de fechamento (último item da fila).
+1. `/tech-lead iter32`: task 01-TASK-ORACULO por agente separado (persona oraculista via `/rh`), só em
+   `campanhas/iter32/oraculo/`; conferir por snapshot; `oracle freeze` dos 2 arquivos.
+2. Gerar o script de aprovação (`bash .claude/tools/script-aprovacao.sh iter32`) e pedir ao founder que rode no
+   terminal dele, com a senha.
+3. Depois da aprovação: G1 (02→03→04) e G2 (05→06) em paralelo na cópia (`bash .claude/tools/copia.sh iter32`),
+   G3 (07), portão, QA, Review, aceite do founder.
 
 ## Estado do ambiente
-- Árvore limpa depois deste save (o `custo.jsonl` entra nele).
-- `local/work/iter35/`, `local/portao-iter35/`, `local/tech-lead/iter35/` e `local/fechar-iter35/` ficam como
-  evidência; cópias antigas `local/work/iter27..iter34/` descartáveis pelo founder.
+- Sujos: só o estado da criação da iter32 (features/, logs/, features.json, WORKFLOW, BACKLOG, DECISIONS, RESUME) e
+  `campanhas/README.md` (linha da iter32); a campanha local `campanhas/iter32/.auto-correcao/` não é versionada.
+- `local/work/iter35/`, `local/portao-iter35/`, `local/tech-lead/iter35/`, `local/fechar-iter35/` e as cópias antigas
+  `local/work/iter27..iter34/` são descartáveis pelo founder.
 - Carimbo pode acusar `produto-mudou` falso por `.DS_Store`/`obj/` ignorados (B-132).
 
 ## Ponteiros
-- archive/iter35 · LAST_DELIVERY · DECISIONS D-102..D-110 · BACKLOG B-128, B-133..B-136 · custo em logs/custo.jsonl
+- features/iter32 (FEATURE, TASKS, INDEX, HISTORICO, CHECKLIST) · DECISIONS D-112 · BACKLOG B-104, B-106..B-109 ·
+  archive/iter35
