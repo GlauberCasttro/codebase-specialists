@@ -1,9 +1,9 @@
 <!-- resume-stamp
 FEATURES: iter32
 BRANCH: release/desenv-mac
-HEAD: 2e98677
-PRODUTO: f41a9d60948b15881c99e4b43a4205f6f04cfd02
-ESTADO: dc8368aa2d8413a98a34f5d0f45a74363f8c4cf4
+HEAD: 29b572c
+PRODUTO: f1614977e22e26e47c363d41cd1805d97b9ea860
+ESTADO: aac0e5e5f50fbb6e99edb1e0e3a2502a2bb8246d
 GATE: PENDENTE
 -->
 
@@ -20,36 +20,34 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado (2026-12-28): "pushei, abre a iter32". Criação completa pelo /criar-feature com E1–E5 aprovadas ("ok"
-  em cada etapa, D-112); feature aberta (campanha `campanhas/iter32`, 9 tasks, 10 CAs). Antes: iter35 entregue e
-  enviada pelo founder (`916904b`, `da484e3`, `f5c2d55`, `2e98677`).
-- NÃO autorizado: rodar o script de aprovação da campanha ou pedir a senha (é do founder, no terminal dele); corrigir
-  antes do oráculo congelado E da aprovação do founder (`ac.py check intake.3`); ampliar o escopo além dos 10 globs da
-  E3 (teste antigo que quebrar volta ao founder); abrir a B-136 em paralelo sem `ac.py overlap` e aval; `push`;
-  commit de produto fora do /fechar-feature.
-- Aguardando decisão: seguir para o `/tech-lead iter32` (oráculo primeiro); depois, o modo do /tech-lead (autônomo ou
-  iterativo) quando a correção começar.
+- Autorizado: `/tech-lead iter32` em modo AUTÔNOMO ("pode ser em modo autonomo") até a feature fechar; respostas do
+  founder de 2026-12-29 na D-113 (ciclos 5 e 6 da 03, regra de bloqueio, `SKILL.md`, limitações aceitas, B-144 a B-148,
+  apagar as 930 pastas de teste de `~/.codebase-specialists` depois do portão). Este checkpoint: "comite apenas para nao
+  correr risco".
+- NÃO autorizado: commit de PRODUTO fora do /fechar-feature (o código está em `local/work/iter32/`, não no git); aceitar a
+  feature pelo founder; pedir a senha ou rodar script de aprovação/conferência; abrir a próxima feature; 7º ciclo da 03;
+  `push`.
+- Aguardando decisão: aceite final da iter32, depois do portão VERDE e do QA ACCEPT.
 
 ## Onde paramos
-- iter32 ABERTA, 0/9: "O guard recusa o que não entende" (B-106 P0, B-104, B-107, B-108, B-109). Base da E2 no HEAD
-  2e98677: 50 de 57 formas passam (30 nos 2 atores, 20 só no principal); 11/11 controles recusados.
-- Medição reprodutível: `local/criar-iter32/medir.py` → `medicao-head.tsv`; propostas em `local/criar-iter32/`.
+- iter32, 7/9: tasks 01 a 07 DONE/PASS. QA (08) com a parte 1 feita: oráculo 589/589 nos 2 Pythons, 0 das 57 formas da E2
+  passa (50 no HEAD), upgrade real 0.21.0 → 0.22.0 ok. REVIEW (09) já APPROVED, condicionada ao portão e ao QA.
+- 2ª rodada do portão em curso em `local/portao-iter32/portao.out`. A 1ª deu VERMELHO só por pastas criadas no HOME por
+  rodadas paralelas do tech-lead (B-147); todos os testes estavam OK.
 
 ## Próximos passos
-1. `/tech-lead iter32`: task 01-TASK-ORACULO por agente separado (persona oraculista via `/rh`), só em
-   `campanhas/iter32/oraculo/`; conferir por snapshot; `oracle freeze` dos 2 arquivos.
-2. Gerar o script de aprovação (`bash .claude/tools/script-aprovacao.sh iter32`) e pedir ao founder que rode no
-   terminal dele, com a senha.
-3. Depois da aprovação: G1 (02→03→04) e G2 (05→06) em paralelo na cópia (`bash .claude/tools/copia.sh iter32`),
-   G3 (07), portão, QA, Review, aceite do founder.
+1. Ler o fim de `local/portao-iter32/portao.out`. Se parou no meio: `bash local/tech-lead/iter32/portao.sh`, em background
+   e sem suíte paralela sem `CS_FABRICA_DIR`.
+2. VERDE: veredito final do QA, fechar a 08 e a 09 (`feature.py task marcar`), pacote de aceite ao founder.
+3. Com o aceite: `/fechar-feature` (portar, conferir-commit, a conferência da campanha é do founder no terminal dele),
+   depois `/install`. Próxima da fila: B-136 fase A, a confirmar com o founder.
 
 ## Estado do ambiente
-- Sujos: só o estado da criação da iter32 (features/, logs/, features.json, WORKFLOW, BACKLOG, DECISIONS, RESUME) e
-  `campanhas/README.md` (linha da iter32); a campanha local `campanhas/iter32/.auto-correcao/` não é versionada.
-- `local/work/iter35/`, `local/portao-iter35/`, `local/tech-lead/iter35/`, `local/fechar-iter35/` e as cópias antigas
-  `local/work/iter27..iter34/` são descartáveis pelo founder.
+- Produto da iter32: só em `local/work/iter32/codebase-specialists` (16 arquivos em `local/portao-iter32.lista`), com cópia
+  idêntica em `local/portao-iter32/codebase-specialists`. `local/` não é versionado: não apagar antes do /fechar-feature.
+- Evidências, sondas e o script do portão: `local/tech-lead/iter32/`. `iter32-g2` e `iter32-g3` já foram integradas.
 - Carimbo pode acusar `produto-mudou` falso por `.DS_Store`/`obj/` ignorados (B-132).
 
 ## Ponteiros
-- features/iter32 (FEATURE, TASKS, INDEX, HISTORICO, CHECKLIST) · DECISIONS D-112 · BACKLOG B-104, B-106..B-109 ·
+- features/iter32 (FEATURE, TASKS com Handoff, REVIEWS, HISTORICO) · DECISIONS D-112, D-113 · BACKLOG B-137 a B-148 ·
   archive/iter35

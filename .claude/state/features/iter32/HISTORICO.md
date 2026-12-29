@@ -103,3 +103,142 @@
     - O oráculo da iter30 cobre as portas de config conhecidas (`-c`, `--config-env`, `GIT_CONFIG_*`, `config`) para as
       chaves da lista única; a iter31 acrescentou as chaves que executam comando (B-97). A feature estende essas listas e
       as portas; os oráculos antigos têm de seguir verdes (o portão roda iter30 e iter31).
+
+## [NOTA] 01-TASK-ORACULO — 2026-12-28T22:09:21-0300
+- status: IN_PROGRESS · gate: PENDENTE
+
+## [PASS] 01-TASK-ORACULO — 2026-12-28T22:24:49-0300
+- status: DONE · gate: PASS
+- oráculo congelado 09525a57b476: 251 D vermelhos e 338 R verdes no HEAD nos 2 Pythons; calibração e cobertura repetidas pelo tech-lead
+
+## [NOTA] 02-TASK-ENV-WRAPPER-LINK — 2026-12-28T22:27:04-0300
+- status: IN_PROGRESS · gate: PENDENTE
+
+## [NOTA] 05-TASK-CAIXA-DO-CAMINHO — 2026-12-28T22:27:04-0300
+- status: IN_PROGRESS · gate: PENDENTE
+
+## [REJECT] 02-TASK-ENV-WRAPPER-LINK — 2026-12-28T22:57:24-0300
+- status: IN_PROGRESS · gate: FAIL
+- [REJECT] ciclo 1: revisor CHANGES_REQUESTED, 3 bloqueantes reproduzidos pelo tech-lead (REVIEWS/02-TASK-ENV-WRAPPER-LINK.attempt-1.md); ciclo 2 com executor novo em opus
+
+## [PASS] 05-TASK-CAIXA-DO-CAMINHO — 2026-12-28T23:44:17-0300
+- status: DONE · gate: PASS
+- régua harness 817 PASS nos 2 Pythons; oráculo CA-09/CA-10 verde; revisor isolado APPROVED; menor do parecer corrigido
+
+## [NOTA] 06-TASK-FLAG-REPETIDA — 2026-12-28T23:44:18-0300
+- status: IN_PROGRESS · gate: PENDENTE
+
+## [REJECT] 02-TASK-ENV-WRAPPER-LINK — 2026-12-28T23:54:54-0300
+- status: IN_PROGRESS · gate: FAIL
+- [REJECT] ciclo 2: revisor CHANGES_REQUESTED, 1 bloqueante novo (argumento real tomado por comentário) reproduzido pelo tech-lead; os 3 do ciclo 1 resolvidos; régua harness 819 PASS; ciclo 3 (último do teto) com executor novo em opus
+
+## [REJECT] 06-TASK-FLAG-REPETIDA — 2026-12-29T00:02:01-0300
+- status: IN_PROGRESS · gate: FAIL
+- [REJECT] ciclo 1: revisor CHANGES_REQUESTED, 2 bloqueantes reproduzidos pelo tech-lead (-- antes do subcomando; texto livre --algo= contado como flag); ciclo 2 com executor novo em opus
+
+## [REJECT] 02-TASK-ENV-WRAPPER-LINK — 2026-12-29T00:29:15-0300
+- status: IN_PROGRESS · gate: FAIL
+- [REJECT] ciclo 3 (teto): revisor CHANGES_REQUESTED, 1 bloqueante reproduzido (isenção de pasta chamada git, decidida pelo tech-lead); demais resolvidos; régua harness 824 PASS; escalado ao founder
+
+## [PASS] 06-TASK-FLAG-REPETIDA — 2026-12-29T00:30:57-0300
+- status: DONE · gate: PASS
+- régua harness 832 PASS nos 2 Pythons; oráculo CA-08/09/10 verde; revisor isolado APPROVED no ciclo 2
+
+## [NOTA] 02-TASK-ENV-WRAPPER-LINK — 2026-12-29T11:06:06-0300
+- status: IN_PROGRESS · gate: PENDENTE
+- ciclo 4 autorizado pelo founder em 2026-12-29 ('sim'): remover a isenção de pasta chamada git; executor novo em opus
+
+## [PASS] 02-TASK-ENV-WRAPPER-LINK — 2026-12-29T11:19:41-0300
+- status: DONE · gate: PASS
+- ciclo 4: régua harness 826 PASS nos 2 Pythons; oráculo CA-01/02/03/10 verde; revisor isolado APPROVED
+
+## [NOTA] 03-TASK-CONFIG-AMBIENTE — 2026-12-29T11:19:41-0300
+- status: IN_PROGRESS · gate: PENDENTE
+
+## [REJECT] 03-TASK-CONFIG-AMBIENTE — 2026-12-29T11:43:35-0300
+- status: IN_PROGRESS · gate: FAIL
+- [REJECT] ciclo 1: revisor CHANGES_REQUESTED, 3 bloqueantes reproduzidos pelo tech-lead (flag de consulta lida de valor; expansão em opção do git config; unset que não vale para o shell); régua harness 839 PASS; ciclo 2 com executor novo em opus
+
+## [NOTA] 03-TASK-CONFIG-AMBIENTE — 2026-12-29T11:43:35-0300
+- status: IN_PROGRESS · gate: PENDENTE
+
+## [REJECT] 03-TASK-CONFIG-AMBIENTE — 2026-12-29T12:50:58-0300
+- status: IN_PROGRESS · gate: FAIL
+- [REJECT] ciclo 2: revisor CHANGES_REQUESTED, 3 bloqueantes reproduzidos pelo tech-lead (valor de GIT_CONFIG_KEY_n trocado sem valer; opção global do git fora da lista; unset em lista de fundo); régua harness 857 PASS; ciclo 3 (último do teto) com executor novo em opus
+
+## [NOTA] 03-TASK-CONFIG-AMBIENTE — 2026-12-29T12:50:58-0300
+- status: IN_PROGRESS · gate: PENDENTE
+
+## [REJECT] 03-TASK-CONFIG-AMBIENTE — 2026-12-29T13:19:42-0300
+- status: IN_PROGRESS · gate: FAIL
+- [REJECT] ciclo 3 (teto): revisor B APPROVED, revisor A CHANGES_REQUESTED com 1 bloqueante reproduzido (continuação de linha vira separador em _tokenize; já passava no HEAD); ciclo 2 resolvido; régua harness 869 PASS; escalado ao founder
+
+## [NOTA] 03-TASK-CONFIG-AMBIENTE — 2026-12-29T13:42:50-0300
+- status: IN_PROGRESS · gate: PENDENTE
+- ciclo 4 autorizado pelo founder em 2026-12-29 ('sim'): continuação de linha em _tokenize e 2 testes pedidos pelos revisores. Regra de bloqueio aprovada na mesma resposta, para o resto da iter32: só reprovam recusa do HEAD perdida, forma escrita no CA ou forma simples; forma rebuscada vai para o BACKLOG
+
+## [NOTA] 04-TASK-VARIAVEL-NO-CAMINHO — 2026-12-29T13:42:50-0300
+- status: IN_PROGRESS · gate: PENDENTE
+- em paralelo com a 03, autorizado pelo founder em 2026-12-29 ('sim'): cópia separada iter32-g3, merge com a 03 depois
+
+## [REJECT] 04-TASK-VARIAVEL-NO-CAMINHO — 2026-12-29T14:16:58-0300
+- status: IN_PROGRESS · gate: FAIL
+- [REJECT] ciclo 1: revisor CHANGES_REQUESTED, 2 bloqueantes simples reproduzidos pelo tech-lead (bash -euo pipefail toma pipefail por script; valor separado de opção de node/php/ruby/perl/osascript tomado por script); ciclo 2 com executor novo em opus
+
+## [NOTA] 04-TASK-VARIAVEL-NO-CAMINHO — 2026-12-29T14:16:58-0300
+- status: IN_PROGRESS · gate: PENDENTE
+
+## [REJECT] 03-TASK-CONFIG-AMBIENTE — 2026-12-29T14:21:58-0300
+- status: IN_PROGRESS · gate: FAIL
+- [REJECT] ciclo 4: revisor CHANGES_REQUESTED, 1 bloqueante (recusa do HEAD perdida: comentário com aspa depois de continuação esconde comando dentro de script); CA-04/05/06/10 PASS; escalado ao founder
+
+## [NOTA] 04-TASK-VARIAVEL-NO-CAMINHO — 2026-12-29T16:00:49-0300
+- status: IN_PROGRESS · gate: PENDENTE
+- decisão do founder em 2026-12-29 ('sim, autorizo manter o critério e ajustar o teste antigo'): o CA-07 fica como está e os 5 casos de test_iter24_guard.py com variável no caminho do script passam a esperar recusa; esse arquivo entra nos permitidos da 04 só para isso
+
+## [PASS] 04-TASK-VARIAVEL-NO-CAMINHO — 2026-12-29T16:10:58-0300
+- status: DONE · gate: PASS
+- régua harness 929 PASS nos 2 Pythons; oráculo iter32 589, iter30 35 e iter31 82 PASS; revisor APPROVED no ciclo 2; ciclo 3 só de testes, por decisão do founder, conferido pelo tech-lead
+
+## [NOTA] 07-TASK-VERSAO-DOCS — 2026-12-29T16:11:47-0300
+- status: IN_PROGRESS · gate: PENDENTE
+- em paralelo com a 03 (o script a deu por elegível: 04 e 06 DONE), na cópia iter32-g3; se a 03 mudar algo documentado, a doc é revista
+
+## [PASS] 07-TASK-VERSAO-DOCS — 2026-12-29T16:28:55-0300
+- status: DONE · gate: PASS
+- régua PASS 2 Pythons (harness 929, upgrade 166, doctests 26); revisor APPROVED; ajustes de texto posteriores conferidos pelo tech-lead
+
+## [NOTA] 03-TASK-CONFIG-AMBIENTE — 2026-12-29T16:35:17-0300
+- status: IN_PROGRESS · gate: PENDENTE
+- ciclo 5 autorizado pelo founder em 2026-12-29 ('sim'), acima do teto de 3: B-138 junto (comentário descartado antes das aspas), correção do cs-autonomo com continuação de linha em guard.py, e a linha 36 do SKILL.md (fora dos globs da E3)
+
+## [REJECT] 06-TASK-FLAG-REPETIDA — 2026-12-29T16:36:53-0300
+- status: IN_PROGRESS · gate: FAIL
+- [REJECT] reaberta pelo tech-lead: o oráculo antigo iter27 (TestCA05, textos do código sem flag en) falha por causa da forma das tabelas de flags do guard.py; comportamento do guard certo; ajuste de forma, com executor novo
+
+## [NOTA] 07-TASK-VERSAO-DOCS — 2026-12-29T16:36:53-0300
+- status: IN_PROGRESS · gate: PENDENTE
+- reaberta para a linha 36 do SKILL.md, autorizada pelo founder em 2026-12-29 ('sim')
+
+## [REJECT] 03-TASK-CONFIG-AMBIENTE — 2026-12-29T17:15:48-0300
+- status: IN_PROGRESS · gate: FAIL
+- [REJECT] ciclo 5: revisor CHANGES_REQUESTED, 1 bloqueante reproduzido (linha # que fecha texto, depois de ponto incerto, dentro de script); B-138 no comando direto e cs-autonomo resolvidos; oráculo 589 e harness 935 PASS; escalado ao founder com protótipo medido
+
+## [NOTA] 03-TASK-CONFIG-AMBIENTE — 2026-12-29T18:06:17-0300
+- status: IN_PROGRESS · gate: PENDENTE
+- ciclo 6 autorizado pelo founder em 2026-12-29 ('sim, autorizo o 6º ciclo da 03'), proposto como o último; causa diagnosticada pelo tech-lead com protótipo descartável
+
+## [PASS] 03-TASK-CONFIG-AMBIENTE — 2026-12-29T19:06:50-0300
+- status: DONE · gate: PASS
+- ciclo 6: régua harness 938 PASS nos 2 Pythons; oráculo iter32 589 PASS; 0 das 57 formas da E2 passa; revisor APPROVED, 3 MENOR; ressalvas de uso legítimo vão ao aceite do founder
+
+## [PASS] 06-TASK-FLAG-REPETIDA — 2026-12-29T19:06:50-0300
+- status: DONE · gate: PASS
+- ciclo 3: forma das tabelas, conteúdo idêntico; iter27 84 PASS, CA-08 PASS, harness 938 PASS nos 2 Pythons
+
+## [PASS] 07-TASK-VERSAO-DOCS — 2026-12-29T19:06:50-0300
+- status: DONE · gate: PASS
+- SKILL.md l. 36-38 com ok do founder; doctests 26, upgrade 166, iter27 e iter31 PASS nos 2 Pythons
+
+## [NOTA] 08-TASK-QA — 2026-12-29T19:06:50-0300
+- status: IN_PROGRESS · gate: PENDENTE

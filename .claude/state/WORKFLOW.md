@@ -35,7 +35,7 @@ Atualizado em 2026-12-27.
 - [x] iter35 — 0.21.0: árvore canônica do harness no alvo, o rastro da fábrica sai do repositório (B-112, B-123,
   B-130; D-92, D-99..D-108, D-110) · `916904b` (+ `da484e3` dist 0.21.0) · instalado nesta máquina
 - [ ] 1. iter32 — 0.22.0: o guard recusa o que não entende (B-106 P0, B-104, B-107, B-108, B-109; D-72, D-77, D-112) ·
-  ABERTA 2026-12-28, 0/9; P0 bloqueia entrega, por isso vem antes de qualquer feature nova
+  ABERTA 2026-12-28, 7/9 em 2026-12-29 (faltam QA e REVIEW fecharem com o portão); P0 bloqueia entrega, por isso vem antes de qualquer feature nova
 - [ ] 2. B-136 fase A — consulta de impacto `cs-grafo` sobre o `grafo.json5` (portão de valor D-109) · depende da
   iter35, que leva o grafo para `projeto/conhecimento/`; escopo provável (`engine/grafo.py`, `brief.py`, `install.py`,
   `emit/render.py`, `templates/bin/`) fora do guard: candidata a abrir EM PARALELO à iter32 (2ª vaga) se o

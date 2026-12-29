@@ -7,7 +7,7 @@ grupo: —
 agente: QA (instância isolada; só leitura no projeto vivo)
 CA: CA-01, CA-02, CA-03, CA-04, CA-05, CA-06, CA-07, CA-08, CA-09, CA-10
 depends: 04-TASK-VARIAVEL-NO-CAMINHO (fim do G1), 06-TASK-FLAG-REPETIDA (fim do G2), 07-TASK-VERSAO-DOCS (fim do G3 e da cadeia)
-status: PENDENTE
+status: IN_PROGRESS
 gate: PENDENTE
 
 ## Goal
