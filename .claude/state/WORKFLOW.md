@@ -32,23 +32,24 @@ Atualizado em 2026-12-27.
 - [x] iter33 — 0.19.1: histórico das sondas sem lixo de outra ferramenta (B-111) · `c438bc0`
 - [x] iter34 — 0.20.0: o pacote fecha o próprio ciclo sem furar o guard (B-113, B-115, B-116, B-118..B-122) · `3e1bb26`
   (+ `d13f971` dist 0.20.0)
-- [ ] 1. iter35 — 0.21.0: árvore canônica do alvo (B-123 + B-112 + B-130; D-92, D-99..D-108) · EM EXECUÇÃO, 9/13
-  (02 e 04 reabertas no review ciclo 4)
-- [ ] 2. iter32 — guard: B-106 (P0) + B-104 + B-107 + B-108 + B-109 (D-72, D-77) · adiada desde a iter31; P0 bloqueia
+- [x] iter35 — 0.21.0: árvore canônica do harness no alvo, o rastro da fábrica sai do repositório (B-112, B-123,
+  B-130; D-92, D-99..D-108, D-110) · `916904b` (+ `da484e3` dist 0.21.0) · instalado nesta máquina
+- [ ] 1. iter32 — guard: B-106 (P0) + B-104 + B-107 + B-108 + B-109 (D-72, D-77) · adiada desde a iter31; P0 bloqueia
   entrega, por isso vem antes de qualquer feature nova
-- [ ] 3. B-136 fase A — consulta de impacto `cs-grafo` sobre o `grafo.json5` (portão de valor D-109) · depende da
+- [ ] 2. B-136 fase A — consulta de impacto `cs-grafo` sobre o `grafo.json5` (portão de valor D-109) · depende da
   iter35, que leva o grafo para `projeto/conhecimento/`; escopo provável (`engine/grafo.py`, `brief.py`, `install.py`,
   `emit/render.py`, `templates/bin/`) fora do guard: candidata a abrir EM PARALELO à iter32 (2ª vaga) se o
   `ac.py overlap` provar escopos disjuntos e o founder aprovar a abertura paralela
-- [ ] 4. B-135 — trava universal de escrita (P1) · colide com a iter32 no motor e com a B-136 no `install.py`: só
+- [ ] 3. B-135 — trava universal de escrita (P1) · colide com a iter32 no motor e com a B-136 no `install.py`: só
   depois das duas
-- [ ] 5. depois: harness do fechamento (B-93 + B-17 + B-92 + B-96, B-105, B-128); B-127 (kill-switch só em terminal
+- [ ] 4. depois: harness do fechamento (B-93 + B-17 + B-92 + B-96, B-105, B-128); B-127 (kill-switch só em terminal
   humano); lixo/estado do alvo (B-80, B-76, B-81(b)); B-114, B-117; task melhor; métricas.
 
 ## Últimas entregas
 
 | commit | data | o quê |
 |---|---|---|
+| `916904b` | 2026-12-28 21:42 | 0.21.0: árvore canônica do harness no alvo (iter35); `da484e3` dist 0.21.0 |
 | `3e1bb26` | 2026-12-10 21:39 | 0.20.0: o pacote fecha o próprio ciclo sem furar o guard (iter34); `d13f971` dist 0.20.0 |
 | `c438bc0` | 2026-12-09 23:02 | 0.19.1: histórico das sondas sem lixo de outra ferramenta (iter33) |
 | `24fdea5` | 2026-12-07 15:45 | 0.19.0: harness gerado em português e organizado por zonas, com upgrade (iter31); `d6e0a49` oráculos |
