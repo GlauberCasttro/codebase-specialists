@@ -4,7 +4,7 @@
   cs.py verify --recorded                                               check de validate.6 (não roda gates)
   cs.py approve --by <nome> --decision GO|NO-GO [--note "..."] [--simulated]
   cs.py approve --check [--recorded]                                     exit 0 · 1 falta · 2 entrada inválida
-  cs.py report [--check]                                                 relatório → .swarm/regeneracao/report.md
+  cs.py report [--check]                                                 relatório → fabrica:regeneracao/report.md
 """
 import argparse
 import os
@@ -47,7 +47,7 @@ def h_approve(args):
     from verify import report
     if os.path.isfile(report.report_path(args.target)):
         report.write(args.target)
-        print("relatório atualizado: .swarm/regeneracao/report.md")
+        print("relatório atualizado: fabrica:regeneracao/report.md")
     if rec["decision"] == "GO" and acc.get("decision") != "GO":
         sys.stderr.write("aviso: acceptance é %s — `approve --check` continuará falhando\n" % acc.get("decision"))
     return 0
@@ -61,7 +61,7 @@ def h_report(args):
         return 0 if ok else 1
     text = report.write(args.target)
     sys.stdout.write(text)
-    sys.stderr.write("gravado: .swarm/regeneracao/report.md\n")
+    sys.stderr.write("gravado: fabrica:regeneracao/report.md\n")
     return 0
 
 
@@ -73,7 +73,7 @@ def register(subparsers):
                    help="check de validate.6: verify já rodou sobre o estado atual (GO ou NO-GO); não roda os gates")
     v.set_defaults(func=h_verify)
     r = subparsers.add_parser("report", help="relatório final (decisão, time, garantias por plataforma, lacunas, pulos)")
-    r.add_argument("--check", action="store_true", help="check de approve.1: .swarm/regeneracao/report.md gerado sobre o acceptance atual")
+    r.add_argument("--check", action="store_true", help="check de approve.1: fabrica:regeneracao/report.md gerado sobre o acceptance atual")
     r.set_defaults(func=h_report)
     a = subparsers.add_parser("approve", help="decisão do founder sobre .swarm/projeto/aprovacoes/acceptance.json5 (ou --check)")
     a.add_argument("--by", default=None)

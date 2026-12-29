@@ -61,9 +61,28 @@ def sha(path):
         return hashlib.sha256(fh.read()).hexdigest()
 
 
+_FAB = {}
+
+
+def fab_root():
+    """Raiz das pastas da fábrica dos testes: a do ambiente, ou uma temporária (nunca o HOME real)."""
+    d = os.environ.get("CS_FABRICA_DIR")
+    if not d:
+        if "dir" not in _FAB:
+            _FAB["dir"] = tempfile.mkdtemp(prefix="cs-fab-upgrade-")
+        d = _FAB["dir"]
+    return d
+
+
+def tearDownModule():
+    if "dir" in _FAB:
+        shutil.rmtree(_FAB["dir"], ignore_errors=True)
+
+
 def cs(target, *args, env=None):
     e = dict(env or os.environ)
     e.pop("CLAUDE_PROJECT_DIR", None)
+    e.setdefault("CS_FABRICA_DIR", fab_root())
     p = subprocess.run([sys.executable, CS, "--target", target] + list(args), stdout=subprocess.PIPE,
                        stderr=subprocess.PIPE, env=e, timeout=1800)
     return p.returncode, p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
@@ -157,7 +176,8 @@ class Upgrade(unittest.TestCase):
         self.assertEqual(run["skill_version"], NEXT)
         self.assertEqual([h["to"] for h in run["upgrade_history"]], [self.current, NEXT])
         self.assertEqual(run["upgrade_history"][-1]["migrations"], [NEXT])   # só o intervalo (atual, NEXT]
-        self.assertTrue(os.path.isdir(os.path.join(t, STATE_DIR, "backups",
+        from cslib import fabrica      # o backup do upgrade mora na pasta da fábrica do alvo (D-103), não na .swarm/
+        self.assertTrue(os.path.isdir(os.path.join(fab_root(), fabrica.nome_da_pasta(t), "copias",
                                                    "upgrade-%s-%s" % (self.current, NEXT))))
 
     def test_upgrade_2_board_events_memory_survive(self):

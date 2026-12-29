@@ -1,4 +1,4 @@
-"""Ledger append-only em <alvo>/.swarm/regeneracao/ledger.jsonl (zona pelo mapa: `cslib.zonas`).
+"""Ledger append-only em <pasta da fábrica do alvo>/regeneracao/ledger.jsonl (zona pelo mapa: `cslib.zonas`).
 
 Todo bloqueio, kill-switch e execução de fase grava uma linha. Campos: ts (UTC ISO-8601), event,
 actor + campos livres (JSON-serializáveis). O ledger NÃO entra em comparação de determinismo.

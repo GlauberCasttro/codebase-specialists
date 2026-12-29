@@ -36,6 +36,32 @@ def team_of(root):
     return {a["name"]: a for a in read_json(sp_path(root, "team.json5"))["agents"]}
 
 
+def fabrica_temp(tc):
+    """CS_FABRICA_DIR temporário só deste teste (os subprocessos de `cs` herdam o os.environ). Chame ANTES de
+    `synth.make_repo`; o `tearDown` (synth.cleanup) ainda roda com ele, e as limpezas o desfazem depois."""
+    import shutil
+    from unittest import mock
+    d = tempfile.mkdtemp(prefix="cs-fab-rot-")
+    p = mock.patch.dict(os.environ, {"CS_FABRICA_DIR": d})
+    p.start()
+    tc.addCleanup(shutil.rmtree, d, True)
+    tc.addCleanup(p.stop)
+    return d
+
+
+def assert_caminho_real(tc, root, rel_fab, msg):
+    """D-106: erro de conserto mostra o caminho REAL na pasta da fábrica (`<nome>-<hash12>/<rel_fab>`), não o rótulo
+    `fabrica:` nem a zona antiga `.swarm/regeneracao`."""
+    import re
+    from cslib import fabrica
+    nome = fabrica.nome_da_pasta(root)
+    tc.assertRegex(nome, r"-[0-9a-f]{12}$")
+    tc.assertIn(os.path.join(nome, *rel_fab.split("/")), msg)
+    tc.assertNotIn(".swarm/regeneracao", msg)
+    tc.assertNotIn("fabrica:", msg)
+    tc.assertIsNotNone(re.search(re.escape(os.path.basename(os.environ["CS_FABRICA_DIR"])), msg), msg)
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.root = synth.make_repo()
@@ -183,6 +209,33 @@ class RosterTest(Base):
         self.assertNotEqual(code, 0)
         self.assertIn("sobreposição", e)
         self.assertEqual(team_of(self.root)["dev-catalog"]["territory"], ["src/catalog/**"])
+
+
+class RotuloRealTest(unittest.TestCase):
+    """D-106 (reabertura pelo QA): os erros que pedem para abrir/consertar um arquivo da pasta da fábrica mostram o
+    caminho real (`zonas.rotulo(rel, target)`)."""
+
+    def setUp(self):
+        fabrica_temp(self)
+        self.root = synth.make_repo()
+        derive(self.root)
+
+    def tearDown(self):
+        synth.cleanup(self.root)
+
+    def test_core_from_panel_sem_nada_mostra_candidatos_reais(self):
+        code, o, e = cs(self.root, "team", "core", "from-panel")
+        self.assertEqual(code, 2, o + e)
+        self.assertIn("nada para o core", e)
+        assert_caminho_real(self, self.root, "regeneracao/painel/core-candidates.json5", e)
+
+    def test_validate_derive_sem_derivacao_mostra_caminho_real(self):
+        os.remove(sp_path(self.root, "team-derivation.json5"))
+        code, o, e = cs(self.root, "team", "validate", "--stage", "derive")
+        self.assertEqual(code, 1, o + e)
+        self.assertIn("ausente", e)
+        assert_caminho_real(self, self.root, "regeneracao/team-derivation.json5", e)
+        self.assertIn(".swarm/projeto/time.json5", e)  # zona do alvo continua relativa
 
 
 if __name__ == "__main__":

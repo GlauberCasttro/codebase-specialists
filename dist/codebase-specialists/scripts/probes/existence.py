@@ -228,9 +228,9 @@ CORE_FIX = "_core"
 
 def author_feedback(target, rep):
     """Resultado devolvido ao AUTOR (iteração 5, --fast): um pacote por cartão com falta de existência em
-    `.swarm/regeneracao/sondas/existence-fix/<agente>.json5` (+ `_core.json5` para core.lines) — o orquestrador entrega
+    `<pasta da fábrica>/regeneracao/sondas/existence-fix/<agente>.json5` (+ `_core.json5` para core.lines) — o orquestrador entrega
     o caminho ao subagente autor, que conserta e grava com `team card revise <agente> --file` (aceito sem painel
-    consolidado). Pacote de quem não tem mais falta é apagado. → {agente|_core: caminho relativo ao alvo}."""
+    consolidado). Pacote de quem não tem mais falta é apagado. → {agente|_core: caminho absoluto}."""
     d = sp_path(target, *FIX_DIR)
     want = {}
     for name, r in sorted((rep.get("agents") or {}).items()):
@@ -244,16 +244,28 @@ def author_feedback(target, rep):
     if (rep.get("core") or {}).get("missing"):
         want[CORE_FIX] = {"agent": None, "missing": rep["core"]["missing"],
                           "fix": "corrija as linhas do core e grave com `cs.py team core set --file <core>`"}
+    # trava da fábrica (CA-07) ANTES de listar/apagar: a pasta, cada destino que será gravado (existence.json5 e os
+    # pacotes) e cada pacote velho a apagar — symlink em qualquer componente, `..` ou fora da pasta da fábrica deste
+    # alvo recusa (CsError) sem nada apagado nem gravado
+    from probes.exam import _trava_fabrica
+    _trava_fabrica(target, d)
+    for p in [sp_path(target, "probes", "existence.json5")] + [os.path.join(d, "%s.json5" % n) for n in sorted(want)]:
+        _trava_fabrica(target, p)
+    stale = []
     if os.path.isdir(d):
-        for fn in os.listdir(d):
+        for fn in sorted(os.listdir(d)):
             if fn.endswith(".json5") and fn[:-len(".json5")] not in want:
-                os.remove(os.path.join(d, fn))
+                stale.append(os.path.join(d, fn))
+    for p in stale:
+        _trava_fabrica(target, p)
+    for p in stale:
+        os.remove(p)
     out = {}
     for name, doc in sorted(want.items()):
         p = os.path.join(d, "%s.json5" % name)
         write_json(target, p, dict(doc, schema_version=1),
                    "faltas de existência de %s — devolvidas ao autor; gerado por cs.py probes existence" % name)
-        out[name] = os.path.relpath(p, target)
+        out[name] = p  # absoluto: o pacote mora na pasta da fábrica, fora do alvo
     return out
 
 

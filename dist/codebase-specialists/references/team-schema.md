@@ -86,7 +86,7 @@ vira um dev próprio (`dev-shared`); núcleo de domínio por fan-in continua bou
   **recusa rascunho mais velho que o registrado** (redator atrasado/duplicado), salvo `--force`. Cartão que não cita
   nenhum fato não conta como redigido; `knows` que cita só `gap.*` é recusado (lacuna não é conhecimento).
 - `cs.py team card revise <agente> [--file f] --note "..."` — uma revisão por consolidação do painel (rt.4); no
-  refino (validate.4) cada exame reprovado em `.swarm/regeneracao/sondas/cycles.json5` libera mais uma (`refines[]`). Toda revisão roda
+  refino (validate.4) cada exame reprovado em `fabrica:regeneracao/sondas/cycles.json5` libera mais uma (`refines[]`). Toda revisão roda
   o `probes existence` no cartão (o novo, com `--file`; o atual, sem) e **recusa** caminho/símbolo/glob inexistente
   ou comando fora de `operations.json5` `verified` sem `[unverified]` — nada é gravado e a revisão continua livre.
   **Conserto de existência**: com a revisão travada (ex.: reexame aprovado), `revise --file` ainda é aceito quando o
@@ -102,14 +102,14 @@ vira um dev próprio (`dev-shared`); núcleo de domínio por fan-in continua bou
 - `cs.py team approve --by <nome> [--note ...] [--simulated]` — `--simulated` (eval/CI, sem humano) grava
   `approval: simulated` e o `team approved` mostra `[simulado]`.
 - `cs.py team core set --file f.json5` ({lines:[{text, facts}]}, ≤40, cada linha com fato e existência) ·
-  `cs.py team core from-panel` (linhas atuais + `.swarm/regeneracao/painel/core-candidates.json5` + `camadas.s0_core`; sem painel
+  `cs.py team core from-panel` (linhas atuais + `fabrica:regeneracao/painel/core-candidates.json5` + `camadas.s0_core`; sem painel
   consolidado = caminho rápido só com s0_core). Cada candidata perde `arquivo:linha`, é deduplicada (texto igual,
   mesmos fatos ou Jaccard ≥0,6) e conferida pelo classificador único `scripts/cslib/refs.py`
   (path|symbol|command|glob|package|prose): referência inexistente RECUSA só aquela linha, com motivo. Duplicata =
   texto normalizado igual (sem acento/pontuação), Jaccard ≥0,6, fatos contidos (qualquer direção com a linha já
   aceita) ou fato em comum com ≥30% das palavras — a mesma regra em outra redação soma os fatos, não a linha. O total
   respeita o espaço do S0 (≤40 menos mapa de agentes e linhas operacionais). Ambos gravam
-  `.swarm/regeneracao/painel/core-promotion.json5` {promoted[], refused[{text, why}]} — o check de rt.3/specialize.4 exige esse registro.
+  `fabrica:regeneracao/painel/core-promotion.json5` {promoted[], refused[{text, why}]} — o check de rt.3/specialize.4 exige esse registro.
 
 ## Exemplos (`examples/**`, `samples/**` fora de teste)
 Categoria `example`: fora da análise e da cobertura obrigatória (regra 3 vale só para produto), mas **pode ter dono**:

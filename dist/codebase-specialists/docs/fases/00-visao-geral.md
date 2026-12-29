@@ -39,7 +39,7 @@ longo da sessão (premissa PR-11). Cada etapa começa **do disco**, não da conv
             │          ▼                                                    │
             │ cs.py stage done <etapa>  → roda TODOS os checks              │
             │   falhou → exit 1, diz qual, não avança                       │
-            │   passou → grava .swarm/regeneracao/etapas/<etapa>.handoff.json5    │──▶ disco
+            │   passou → grava fabrica:regeneracao/etapas/<etapa>.handoff.json5    │──▶ disco
             └───────────────────────────────────────────────────────────────┘
                      │
                      ▼  devolve 3–5 linhas de handoff, recomenda /clear ou sessão nova
@@ -102,17 +102,17 @@ Regras do motor de etapas (`scripts/stage/engine.py`):
   - **lotes de até 3, em primeiro plano**; o próximo lote só sai quando o anterior terminou (redespachar antes
     duplicou redator e sobrescreveu rascunho na iteração 2);
   - o prompt recebe **caminhos de arquivo** (`{fatos_path}`, `{pack_dir}`, `{exam_dir}`…), nunca fatos inline;
-  - o subagente grava **só o próprio arquivo** em `<alvo>/.swarm/trabalho/temporario/<tipo>/<nome>.json5` e devolve uma
+  - o subagente grava **só o próprio arquivo** em `{tmp}/<tipo>/<nome>.json5` e devolve uma
     linha (`gravado: <caminho>` + contagens); nunca grava nem "conserta" o arquivo de outro (iteração 3: um
     revisor regravou 5 saídas alheias);
   - o orquestrador confere o arquivo e registra pela CLI, **em série**;
   - recebeu 429 ou "limite de subagentes": não reenvie o lote inteiro; espere os que estão em voo; reduza a
-    concorrência (3→2→1); registre uma linha em `.swarm/trabalho/temporario/dispatch.jsonl`
+    concorrência (3→2→1); registre uma linha em `fabrica:temporario/dispatch.jsonl`
     (`{quando, etapa, sub_etapa, lote, concorrencia_antes, concorrencia_depois, motivo}`); reenvie só o que falhou.
 - **user** — toque humano. A resposta literal fica em `.swarm/projeto/execucao.json5` (e, na entrevista, em
-  `.swarm/regeneracao/entrevista.jsonl`).
+  `fabrica:regeneracao/entrevista.jsonl`).
 
-Todo temporário mora em `<alvo>/.swarm/trabalho/temporario/` — nunca no scratchpad da sessão nem em `/tmp` (execuções
+Todo temporário mora em `{tmp}/` (`<pasta da fábrica>/temporario/`, fora do alvo: `$CS_FABRICA_DIR` ou `~/.codebase-specialists`, + `/<nome-do-alvo>-<sha256(realpath)[:12]>`) — nunca no scratchpad da sessão nem em `/tmp` (execuções
 paralelas colidiram lá). Caminhos passados em `--file` são absolutos.
 
 ## Arquivos de controle da execução
@@ -120,9 +120,9 @@ paralelas colidiram lá). Caminhos passados em `--file` são absolutos.
 | Arquivo | Papel |
 |---|---|
 | `.swarm/projeto/execucao.json5` | `run_id`, alvo, commit, plataformas, etapa atual, estado de cada sub-etapa (feito/falhou/pulado), respostas de toque humano |
-| `.swarm/regeneracao/etapas/<etapa>.handoff.json5` | pacote de entrada da próxima etapa (≤2.000 tokens) |
+| `fabrica:regeneracao/etapas/<etapa>.handoff.json5` | pacote de entrada da próxima etapa (≤2.000 tokens) |
 | `.swarm/trabalho/estado/ledger.jsonl` | log do `cs.py` (init, merges, `allow_non_specialist`…) |
-| `.swarm/trabalho/temporario/` | saídas brutas de subagentes, pacotes de entrada, cópias isoladas |
+| `fabrica:temporario/` | saídas brutas de subagentes, pacotes de entrada, cópias isoladas |
 
 ## Estado e retomada
 

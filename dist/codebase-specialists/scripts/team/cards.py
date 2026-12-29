@@ -3,7 +3,7 @@
 Aprovações (append-only): .swarm/projeto/aprovacoes/team-approvals.jsonl
   {ts, by, note, roster_sha256, agents[]}; roster = [{name, kind, territory, reads}] ordenado por nome
   (cartões fora do hash: redigir cartão não invalida a aprovação; mudar roster invalida).
-Status dos cartões: .swarm/regeneracao/cartoes/status.json5
+Status dos cartões: <pasta da fábrica>/regeneracao/cartoes/status.json5
   {<agente>: {drafted: {at, sha256, by}, revised?: {at, sha256, panel_sha256, note, changed}}}
   sha256 = JSON canônico do cartão. Cartão alterado fora de `team card set|revise` = não conta.
 """
@@ -420,7 +420,7 @@ def card_revise(target, name, path=None, note=""):
         refine = refine_slot(target, name, st[name])
         cur_miss = _existence_missing(target, team, name) if (path and ag.get("card")) else []
         if refine is None and not cur_miss:
-            raise CsError("painel de %s não consolidado (%s)" % (name, zonas.rotulo("panel/%s.json5" % name)),
+            raise CsError("painel de %s não consolidado (%s)" % (name, zonas.rotulo("panel/%s.json5" % name, target)),
                           "rode `cs.py panel consolidate` antes da revisão do autor; sem painel só vale o conserto "
                           "de existência (`--file` com o cartão que zera as citações inexistentes do cartão atual)")
         fix = refine is None

@@ -44,7 +44,7 @@ def tearDownModule():
 
 
 def temp_env():
-    """{CS_MIGRATIONS_FILE, CS_SKILL_VERSION_FILE}: catálogo real + 0.11.0 com state-format, VERSION 0.11.0."""
+    """{CS_MIGRATIONS_FILE, CS_SKILL_VERSION_FILE, CS_FABRICA_DIR}: catálogo real + 0.11.0 com state-format, VERSION 0.11.0."""
     if "env" not in _ENV:
         with open(os.path.join(SKILL, "references", "migrations.json5"), encoding="utf-8") as fh:
             txt = fh.read()
@@ -62,7 +62,9 @@ def temp_env():
         ver = os.path.join(_base(), "VERSION")
         with open(ver, "w", encoding="utf-8") as fh:
             fh.write((m.group(1) if m else "0.11.0") + "\n")
-        _ENV["env"] = {"CS_MIGRATIONS_FILE": cat, "CS_SKILL_VERSION_FILE": ver}
+        # o backup do upgrade mora na pasta da fábrica: a do ambiente, ou uma temporária (nunca o HOME real)
+        fab = os.environ.get("CS_FABRICA_DIR") or os.path.join(_base(), "fabrica")
+        _ENV["env"] = {"CS_MIGRATIONS_FILE": cat, "CS_SKILL_VERSION_FILE": ver, "CS_FABRICA_DIR": fab}
     return _ENV["env"]
 
 

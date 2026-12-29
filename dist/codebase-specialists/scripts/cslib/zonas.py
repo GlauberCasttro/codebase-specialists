@@ -59,16 +59,78 @@ def pasta(rel):
     return "/".join(partes)
 
 
+def fabrica_zonas():
+    """{zona (relativa a .swarm/): subpasta na pasta da fábrica} da seção `fabrica` do mapa (cópia)."""
+    m = _CACHE.get("fabrica")
+    if m is None:
+        tab = json5io.read(_NOMES)
+        m = {str(k): str(v) for k, v in (tab.get("fabrica") or {}).items()}
+        _CACHE["fabrica"] = m
+    return dict(m)
+
+
+def destino_fabrica(rel_zona):
+    """Caminho (já nas zonas, relativo a `.swarm/`) → caminho relativo à PASTA DA FÁBRICA se a zona é da fábrica;
+    senão None. Ex.: `regeneracao/sondas/x` → `regeneracao/sondas/x`; `trabalho/copias/y` → `copias/y`."""
+    partes = [p for p in str(rel_zona).replace("\\", "/").split("/") if p and p != "."]
+    for zona, sub in fabrica_zonas().items():
+        zp = zona.split("/")
+        if partes[:len(zp)] == zp:
+            return "/".join([sub] + partes[len(zp):])
+    return None
+
+
+def eh_da_fabrica(rel):
+    """True se o caminho do layout canônico (`rel`, relativo a `.swarm/`) mora na pasta da fábrica."""
+    return destino_fabrica(pasta(rel)) is not None
+
+
 def swarm_path(target, *parts):
-    """`<alvo>/.swarm/<zona>/...` para um caminho do layout canônico (`parts` podem trazer `/`)."""
+    """Caminho de um item do layout canônico (`parts` podem trazer `/`): `<alvo>/.swarm/<zona>/...`, ou, se a zona é
+    da fábrica, `<pasta da fábrica do alvo>/<subpasta>/...` (fora do alvo; `cslib.fabrica`)."""
     rel = pasta("/".join(p for p in parts if p))
+    fab = destino_fabrica(rel) if rel else None
+    if fab is not None:
+        from . import fabrica  # tardio: só quem toca zona da fábrica precisa dela
+        return os.path.join(fabrica.pasta_fabrica(target), *fab.split("/"))
     return os.path.join(target, STATE_DIR, *rel.split("/")) if rel else os.path.join(target, STATE_DIR)
 
 
-def rotulo(rel):
-    """Caminho EXIBIDO ao usuário (mensagens, ajuda): `.swarm/<zona>/...` para um caminho do layout canônico."""
+def _abrevia_home(caminho):
+    """`caminho` com o HOME (`os.path.expanduser("~")`) trocado por `~` quando o HOME é prefixo EXATO de segmento
+    (`<HOME>/x` → `~/x`; `<HOME>2/x` fica). Sem HOME resolvível: inalterado."""
+    home = os.path.expanduser("~")
+    if not home or home == "~" or not os.path.isabs(home):
+        return caminho
+    home = home.rstrip("/\\") or home
+    if caminho == home:
+        return "~"
+    for sep in {os.sep, "/"}:
+        if caminho.startswith(home + sep):
+            return "~" + os.sep + caminho[len(home) + 1:]
+    return caminho
+
+
+def rotulo(rel, target=None):
+    """Caminho EXIBIDO ao usuário (mensagens, ajuda) de um caminho do layout canônico (`rel`, relativo a `.swarm/`).
+    Só mensagem: nunca gravar o resultado em arquivo versionado do alvo (com `target` ele pode trazer o HOME).
+
+    - zona do alvo: `.swarm/<zona>/...` (com ou sem `target`);
+    - zona da fábrica (`destino_fabrica` não é None: `regeneracao/`, `trabalho/temporario`, `trabalho/copias`):
+      - sem `target` (ajuda, docs, aviso): o rótulo `fabrica:<subpasta>/...`;
+      - com `target` (erro que pede ao usuário para abrir/consertar o arquivo): o caminho REAL na pasta da fábrica
+        do alvo (`swarm_path`), abreviado com `~` quando está sob o HOME.
+
+    Ex.: `rotulo("team.json5")` → `.swarm/projeto/time.json5`; `rotulo("panel/x.json5")` →
+    `fabrica:regeneracao/painel/x.json5`; `rotulo("panel/x.json5", alvo)` →
+    `~/.codebase-specialists/<nome>-<hash12>/regeneracao/painel/x.json5`."""
     rel = pasta(rel)
-    return STATE_DIR + "/" + rel if rel else STATE_DIR
+    fab = destino_fabrica(rel) if rel else None
+    if fab is None:
+        return STATE_DIR + "/" + rel if rel else STATE_DIR
+    if target is None:
+        return "fabrica:" + fab
+    return _abrevia_home(swarm_path(target, rel))
 
 
 def redirecionados(pasta_en):
@@ -186,3 +248,52 @@ def mensagem_layout_antigo(comando, achados, target=None):
     mostra = ", ".join(achados)  # todas: são no máximo as entradas de topo do mapa (dezenas), e o usuário vê tudo
     return ("%s recusado: o alvo está no layout anterior à 0.19.0 (%s); nada foi escrito — %s, e rode %s de novo"
             % (comando, mostra, UPGRADE_HINT, comando))
+
+
+# ------------------------------------------------------------------ rastro da fábrica na .swarm/ (0.19.x/0.20.0, D-103)
+
+# Saídas da árvore que a árvore canônica (0.21.0) também tira do alvo, além das zonas da fábrica (`fabrica_zonas`).
+# CÓPIA de `upgrade.core.RASTRO_FORA_DAS_ZONAS` (a fonte; este módulo não importa o upgrade): mudou lá, muda aqui — o
+# teste `cslib/tests/test_iter35_fabrica.py::DetectorRastro.test_lista_igual_a_do_upgrade` confere as duas.
+RASTRO_FORA_DAS_ZONAS = ("fonte", "docs", "LEIA-ME.md", "sanitize.json5")
+
+
+def achados_rastro_fabrica(target):
+    """[caminho relativo ao alvo] do rastro da fábrica que a `.swarm/` ainda guarda (layout 0.19.x/0.20.0): cada zona da
+    fábrica (`regeneracao/`, `trabalho/temporario/`, `trabalho/copias/`) e cada saída que a árvore canônica tira do
+    alvo (`fonte/`, `docs/`, `LEIA-ME.md`, `sanitize.json5`) que existe (mesmo symlink). MESMA regra de
+    `upgrade.core._tem_rastro` (o que o `cs.py upgrade --apply` leva para a pasta da fábrica): `.swarm/` inexistente,
+    que não é pasta, ou symlink → [] (o upgrade também não mexe). Pasta real ganha a barra final.
+
+    Consulta pura: quem decide recusar é o porteiro do `cs.py` (`_layout_gate`), que só recusa quando o upgrade tem
+    o que aplicar ao alvo (versão do alvo atrás da skill) — é aí que o rastro sai da `.swarm/`.
+
+    Ex.: `.swarm/{projeto/, regeneracao/, sanitize.json5}` → ['.swarm/regeneracao/', '.swarm/sanitize.json5'];
+         `.swarm/{projeto/, trabalho/, motor/}` → []."""
+    sd = os.path.join(target, STATE_DIR)
+    if not os.path.isdir(sd) or os.path.islink(sd):
+        return []
+    out = []
+    for top in list(fabrica_zonas()) + list(RASTRO_FORA_DAS_ZONAS):
+        p = os.path.join(sd, *top.split("/"))
+        if os.path.lexists(p):
+            out.append(STATE_DIR + "/" + top + ("/" if os.path.isdir(p) and not os.path.islink(p) else ""))
+    return out
+
+
+def mensagem_rastro_fabrica(comando, achados, target=None):
+    """Texto da recusa (exit 3) de `comando` num alvo cuja `.swarm/` ainda guarda o rastro da fábrica: cita o que está
+    fora do lugar, explica que o `cs.py upgrade --apply` leva esse rastro para a pasta da fábrica (com `target`, o
+    caminho REAL abreviado com `~`) e manda rodar o upgrade."""
+    onde = "a pasta da fábrica"
+    if target:
+        try:
+            from . import fabrica  # tardio: zonas não depende da fábrica no topo
+            onde = "a pasta da fábrica (%s)" % _abrevia_home(fabrica.pasta_fabrica(target))
+        except Exception:   # raiz inválida etc.: a mensagem continua (fail-closed: a recusa vale do mesmo jeito)
+            pass
+    return ("%s recusado: a %s/ ainda guarda o rastro da fábrica do layout 0.19.x/0.20.0 (%s); nada foi escrito — "
+            "o comando gravaria o rastro novo na pasta da fábrica e deixaria o antigo na %s/, e o upgrade pararia "
+            "no conflito. O `cs.py upgrade --apply` leva esse rastro para %s, fora do repositório (inventário, grafo "
+            "e roteiros vão para %s/projeto/conhecimento/): %s, e rode %s de novo"
+            % (comando, STATE_DIR, ", ".join(achados), STATE_DIR, onde, STATE_DIR, UPGRADE_HINT, comando))

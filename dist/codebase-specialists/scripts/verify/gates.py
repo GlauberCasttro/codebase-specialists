@@ -7,10 +7,12 @@ Saída: <alvo>/.swarm/projeto/aprovacoes/acceptance.json5 {gates[], decision: GO
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
-from cslib import gitx, json5io, zonas
+from cslib import fabrica, gitx, json5io, zonas
 from facts import store
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -59,13 +61,19 @@ def cs(target, *args):
 
 
 def suite(pkg, pattern, klass=None):
+    """Roda uma suíte da própria skill. Os testes criam alvos temporários: cada suíte usa uma fábrica temporária NOVA
+    (CS_FABRICA_DIR, removida no fim), mesmo que o processo já tenha uma, para nunca deixar órfãs na do usuário."""
     if not os.path.isdir(os.path.join(SCRIPTS, pkg, "tests")):
         return 3, "NOT_RUN: scripts/%s/tests ausente no pacote (suíte não medida)" % pkg, \
             "cd scripts/%s && python3 -m unittest discover -s tests -p %s" % (pkg, pattern)
     argv = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-p", pattern]
     if klass:
         argv += ["-k", klass]
-    code, tail = _run(argv, os.path.join(SCRIPTS, pkg))
+    fab = tempfile.mkdtemp(prefix="cs-verify-fab-")
+    try:
+        code, tail = _run(argv, os.path.join(SCRIPTS, pkg), env_extra={fabrica.ENV_DIR: fab})
+    finally:
+        shutil.rmtree(fab, ignore_errors=True)
     if code == 5 or re.search(r"Ran 0 tests?", tail):  # 3.12+: discover sem testes sai com 5
         code, tail = 3, "NOT_RUN: nenhum teste executado (%s)" % tail
     elif code == 0:
@@ -109,6 +117,40 @@ def g3(target, name, control):
                     "cs.py probes antitemplate --control <T>")
     c, t, cmd = cs(target, "probes", "antitemplate", "--control", control)
     return gate("G3", name, c == 0, "exit %d: %s" % (c, t), cmd)
+
+
+# Rastro do exame que prova que a fábrica rodou NESTA máquina (critério mínimo, ciclo 2 da iter35): o banco de
+# sondas, o relatório ou os ciclos do exame (`probes/…`), ou um veredito do painel (`panel/<agente>.json5`). A pasta
+# da fábrica sozinha NÃO conta: vários comandos a criam vazia (`fabrica.garantir`, o `report.md` do `cs.py report`).
+RASTRO_EXAME = (("probes", "bank.json5"), ("probes", "report.json5"), ("probes", "cycles.json5"))
+G4_SEM_RASTRO = ("NOT_RUN: pasta da fábrica ausente ou sem o rastro do exame nesta máquina (sem banco de sondas, "
+                 "relatório/ciclos do exame ou painel) — rode `cs.py probes check --all --final` onde a fábrica rodou")
+
+
+def rastro_da_fabrica(target):
+    """[partes do rastro do exame presentes na pasta da fábrica] (ver RASTRO_EXAME); [] = sem rastro."""
+    achados = []
+    for parts in RASTRO_EXAME:
+        p = store.sp(target, *parts)
+        if os.path.isfile(p) or (p.endswith(".json5") and os.path.isfile(p[:-1])):
+            achados.append("/".join(parts))
+    pd = store.sp(target, "panel")
+    if os.path.isdir(pd) and any(fn.endswith((".json5", ".json")) for fn in os.listdir(pd)):
+        achados.append("panel/")
+    return achados
+
+
+def fabrica_presente(target):
+    """A fábrica rodou nesta máquina? = há RASTRO do exame na pasta da fábrica (não basta a pasta existir)."""
+    return bool(rastro_da_fabrica(target))
+
+
+def g4(target, name):
+    cmd = "cs.py probes check --all --final"
+    if not fabrica_presente(target):  # outra máquina (ou pasta vazia): nada a medir; nunca PASS falso
+        return gate("G4", name, False, G4_SEM_RASTRO, cmd)
+    c, t, cmd = cs(target, "probes", "check", "--all", "--final")
+    return gate("G4", name, c == 0, "exit %d: %s" % (c, t), cmd)
 
 
 def g5(target, name):
@@ -167,12 +209,13 @@ def g16(target, name):
 def run_gates(target, control=None):
     names = dict(GATES)
     out = []
+    fab_antes = fabrica_presente(target)  # G1–G3 podem gravar na fábrica: olhe o rastro ANTES
     out.append(g1(target, names["G1"]))
     c, t, cmd = cs(target, "probes", "existence")
     out.append(gate("G2", names["G2"], c == 0, "exit %d: %s" % (c, t), cmd))
     out.append(g3(target, names["G3"], control))
-    c, t, cmd = cs(target, "probes", "check", "--all", "--final")
-    out.append(gate("G4", names["G4"], c == 0, "exit %d: %s" % (c, t), cmd))
+    out.append(g4(target, names["G4"]) if fab_antes else gate(
+        "G4", names["G4"], False, G4_SEM_RASTRO, "cs.py probes check --all --final"))
     out.append(g5(target, names["G5"]))
     c, t, cmd = cs(target, "harness", "selftest")
     out.append(gate("G6", names["G6"], c == 0, "exit %d: %s" % (c, t), cmd))
@@ -297,6 +340,7 @@ def stale_exams(target):
 
 
 def verify(target, control=None, gates_fn=None):
+    fab_antes = fabrica_presente(target)
     gates = (gates_fn or run_gates)(target, control)
     ids = [g["id"] for g in gates]
     want = [g for g, _ in GATES]
@@ -328,6 +372,8 @@ def verify(target, control=None, gates_fn=None):
     store.write5(target, store.sp(target, "acceptance.json5"), doc,
                  "acceptance.json5 — gates G1–G16 e decisão GO/NO-GO; gerado por cs.py verify")
     _avisa_atestado(attest_aprovacoes(target, "verify", approvals=False))
+    from verify import report
+    report.write_veredito(target, fab_antes)
     return doc
 
 
@@ -342,7 +388,7 @@ def _avisa_atestado(prob):
         sys.stderr.write("aviso: %s\n" % prob)
 
 
-def attest_aprovacoes(target, by, approvals=True):
+def attest_aprovacoes(target, by, approvals=True, paths=None):
     """iter34 CA-03: atesta (sha256 do conteúdo INTEIRO) acceptance.json5 e approvals.jsonl que a ferramenta acabou
     de gravar, para o pre-commit liberar o primeiro commit pós-init. Falha de atestado não derruba o comando
     (sem atestado o pre-commit barra: fail-closed). → problema | None."""
@@ -354,7 +400,9 @@ def attest_aprovacoes(target, by, approvals=True):
         import attest
         root = os.path.realpath(str(target))
         written = {}
-        for p in (store.sp(target, "acceptance.json5"),) + ((approvals_path(target),) if approvals else ()):
+        alvos = tuple(paths) if paths else (store.sp(target, "acceptance.json5"),) + (
+            (approvals_path(target),) if approvals else ())
+        for p in alvos:
             if os.path.isfile(p):
                 with open(p, "rb") as fh:
                     written[os.path.relpath(os.path.realpath(p), root).replace(os.sep, "/")] = fh.read()

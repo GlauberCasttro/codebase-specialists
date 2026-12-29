@@ -9,7 +9,7 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file
 if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 
-from cslib import paths  # noqa: E402
+from cslib import fabrica, paths  # noqa: E402
 
 SHA = "abc1234def5678901234567890abcdef12345678"
 
@@ -169,4 +169,5 @@ def _dump(path, data):
 
 
 def cleanup(root):
+    shutil.rmtree(fabrica.pasta_fabrica(root), ignore_errors=True)  # o rastro da fábrica do alvo (fora dele)
     shutil.rmtree(root, ignore_errors=True)

@@ -234,8 +234,8 @@ class TestCA12(Base):
         r = self.make(True)
         code, out = g_write(r, "docs/state/nota.md")
         self.assertEqual(code, 0, out)
-        code, out = g_write(r, ".swarm/regeneracao/roteiros/novo.md")
-        self.assertEqual(code, 0, "zona de regeneração é do lead (como playbooks/): %s" % out)
+        code, out = g_write(r, ".swarm/projeto/conhecimento/roteiros/novo.md")
+        self.assertEqual(code, 0, "os roteiros (conhecimento/) são do lead (como playbooks/): %s" % out)
 
     def test_config_antigo_e_mesclado_com_as_zonas_novas(self):
         r = self.make(True)

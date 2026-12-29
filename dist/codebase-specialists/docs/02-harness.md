@@ -1,6 +1,6 @@
 # 02 — Harness: estado, máquinas, guards e enforcement
 
-Fontes: `references/harness.md`, `references/brief-schema.json5`, `scripts/harness/machines.json5` (fonte única
+Fontes: `references/harness.md`, `references/brief-schema.json5` (no alvo: `.swarm/motor/harness/brief-schema.json5`), `scripts/harness/machines.json5` (fonte única
 das máquinas), `scripts/harness/engine/engine.py` (guardas), `scripts/harness/engine/autonomy.py`,
 `scripts/harness/engine/guard.py`, `scripts/harness/install.py`.
 
@@ -13,32 +13,37 @@ prova.**
 
 ```text
 .swarm/                          versionada inteira (um .gitignore do projeto que a esconda faz o install recusar: exit 3)
-  LEIA-ME.md                     mapa das zonas, gravado pelo install
   motor/                         o que RODA (só `cs.py harness install` escreve; protegido)
-    harness/                     motor copiado da skill (sha256 em MANIFEST.json5):
+    harness/                     motor copiado da skill (sha256 em MANIFEST.json5) + brief-schema.json5:
                                  hcore.py j5.py engine.py cmds.py views.py brief.py router.py autonomy.py session.py
                                  state.py validate.py guard.py bashscan.py selftest.py mem.py
                                  machines.json5 routing.json5 config.json5 adaptadores/<plataforma>.md
     comandos/                    cs-estado, cs-memoria, cs-sessao, cs-rota, cs-autonomo, cs-pre-commit   (sh; qualquer plataforma)
     atalhos.mk                   alvos do make (o `Makefile` da raiz só nasce com --makefile)
-  projeto/                       o que o scan SABE do código: fatos/, conhecimento/, contexto/ (territorios/),
-                                 aprovacoes/ (approvals.jsonl, team-approvals.jsonl, acceptance.json5; protegidas),
-                                 time.json5, execucao.json5
+  projeto/                       o que o scan SABE do código: fatos/, conhecimento/ (deps.json5, inventario.json5,
+                                 grafo.json5, roteiros/<agente>.json5), contexto/ (só com o Codex),
+                                 aprovacoes/ (approvals.jsonl, team-approvals.jsonl, acceptance.json5, veredito.md;
+                                 protegidas), time.json5, execucao.json5
   trabalho/                      o que MUDA no dia a dia (só os comandos de estado, memória e sessão escrevem):
                                  estado/ backlog/ arquivo/ (a árvore), eventos.jsonl (cadeia de hash), INDICE.md,
                                  memoria/ (knowledge.jsonl episodes.jsonl stale.json5 promotions.json5 agents/<agente>.json5
-                                 index/), sessao/ (resume.json5, carimbos), temporario/ e copias/ (ignoradas pelo git)
-  regeneracao/                   só a skill relê ao rodar scan/upgrade/emit: inventario.json5, grafo.json5,
-                                 manifesto-emit.json5, emit/ (backups/, conflicts/), roteiros/, sondas/, painel/,
-                                 cartoes/, etapas/, evidencias/, entrevista.jsonl, ledger.jsonl (log do cs.py)…
-  docs/brief-schema.json5        leitura humana (o motor cita; antes ausente no alvo)
-  fonte/                         agentes, skills e regras escritos UMA vez; o `emit` gera as pastas das plataformas daqui
+                                 index/), sessao/ (resume.json5, carimbos)
   .engine/                       runtime do motor (projeção, harness-ledger.jsonl, lock, evidências); não se edita
 .claude/hooks/cs-guarda.sh       wrapper fail-closed dos hooks
-.claude/settings.json            merge dos hooks (backup em .swarm/trabalho/copias/settings/settings.json.bak-<ts>; chaves alheias preservadas)
+.claude/settings.json            merge dos hooks (backup em fabrica:copias/settings/settings.json.bak-<ts>; chaves alheias preservadas)
 Makefile                         SÓ com `--makefile`: bloco gerenciado `include .swarm/motor/atalhos.mk` (opt-in)
 .git/hooks/pre-commit            (com --git-hook) → .swarm/motor/comandos/cs-pre-commit
 ```
+
+O que NÃO está no alvo (0.21.0): o rastro da fábrica mora na **pasta da fábrica**, fora do repositório e nunca
+versionada — `$CS_FABRICA_DIR` (absoluto) ou `~/.codebase-specialists`, mais `/<nome-do-alvo>-<sha256(realpath)[:12]>`, uma
+por alvo. Guarda sondas, painel, etapas, cartões, entrevista, derivação/validação do time, ledger, relatório, manifesto do
+emit (`manifesto-emit.json5`), `sanitize.json5`, a cópia do exame (`temporario/`) e os backups (`copias/`: `settings/`,
+`harness-anterior/`, `upgrade-<de>-<para>/`). Nas mensagens o rótulo portátil é `fabrica:<sub>/...`; escrita fora do alvo só
+dentro dela (symlink, `..` ou outro alvo recusam). O install não grava `LEIA-ME.md` nem `docs/`, e o emit não grava `fonte/`:
+cada plataforma recebe o próprio corpo. Fora da árvore acima é lixo. Sem o rastro da fábrica (outra máquina), o G4 do `verify`
+dá NOT_RUN com o motivo, e o `aprovacoes/veredito.md` (veredito curto por agente, gerado pela máquina e atestado — **não** é
+aprovação humana) existente não é sobrescrito.
 
 O que mudou de lugar na 0.19.0 está na tabela de `docs/09-upgrade.md` (§ Migração 0.19.0); os ids de zona gravados
 nos itens (`state`, `backlog`, `archive`) e as chaves JSON não mudaram. Os bins (`.swarm/motor/comandos/cs-*`) resolvem a raiz por `$CLAUDE_PROJECT_DIR`, senão pelo diretório onde estão
@@ -56,7 +61,7 @@ O alvo tem **um** harness. `cs.py init` e `cs.py harness install` detectam outro
 comando não é `cs-guarda.sh`) e saem com exit 3 sem escrever, imprimindo o plano de substituição. Não são sinais:
 `settings.json` só com `permissions`/`env`, o próprio harness em `.swarm/` (reinit idempotente) e o backup.
 Substituir: `cs.py init --platforms claude-code --replace-harness --include-emitted` — backup fiel (sha256) em
-`.swarm/trabalho/copias/harness-anterior/<caminho original>` + manifesto, remoção do harness anterior (incluindo os blocos
+`fabrica:copias/harness-anterior/<caminho original>` + manifesto, remoção do harness anterior (incluindo os blocos
 dele no `lefthook.yml` e no `Makefile`, preservando o resto), importação das invariantes BIZ-n do
 `DOMAIN_INVARIANTS.yaml` como fatos em `.swarm/projeto/fatos/`. O legado desta própria skill não é "outro harness": o
 `init` aponta o `upgrade` (`09-upgrade.md`). `cs.py harness selftest` inclui a sonda **harness único**.

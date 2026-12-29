@@ -21,7 +21,7 @@ for p in (SCRIPTS, os.path.join(SCRIPTS, "team", "tests"), os.path.join(SCRIPTS,
         sys.path.insert(0, p)
 import synth  # noqa: E402
 
-from cslib import json5io  # noqa: E402
+from cslib import fabrica, json5io  # noqa: E402
 from cslib.paths import STATE_DIR  # noqa: E402
 from stage import engine  # noqa: E402
 from team._shared_tmp.common import read_json, sp_path, write_json  # noqa: E402
@@ -30,6 +30,22 @@ CS = os.path.join(SCRIPTS, "cs.py")
 CFG = engine.load_stages(engine.STAGES_FILE)
 CHECKS = {s["id"]: s["check"] for n in CFG["order"] for s in CFG["stages"][n]["substages"] if s.get("check")}
 GIT = ["git", "-c", "user.email=t@t", "-c", "user.name=t"]
+_FAB = {}
+
+
+def setUpModule():
+    """Os alvos temporários daqui passam pelo `cs.py` (init, scan, harness, sanitize), que cria a pasta da fábrica:
+    sem CS_FABRICA_DIR (verify ou portão já isolam) usa uma fábrica temporária, para não deixar órfãs na do usuário."""
+    if not os.environ.get(fabrica.ENV_DIR):
+        _FAB["dir"] = tempfile.mkdtemp(prefix="cs-fab-audit-")
+        os.environ[fabrica.ENV_DIR] = _FAB["dir"]
+
+
+def tearDownModule():
+    d = _FAB.pop("dir", None)
+    if d:
+        os.environ.pop(fabrica.ENV_DIR, None)
+        shutil.rmtree(d, ignore_errors=True)
 
 
 def cs(root, *args):
@@ -87,7 +103,7 @@ class Synth(unittest.TestCase):
 
     def draft_all(self):
         for a in self.agents:
-            rel = self.put(".swarm/trabalho/temporario/cards/%s.json5" % a, {"agent": a, "card": card(a), "camadas": {
+            rel = self.put(sp_path(self.root, "tmp", "cards/%s.json5" % a), {"agent": a, "card": card(a), "camadas": {
                 "s0_core": [{"text": "Dinheiro em centavos inteiros", "facts": ["rat.adr.money"]}]}})
             c, o, e = cs(self.root, "team", "card", "set", a, "--file", rel)
             self.assertEqual(c, 0, o + e)
@@ -98,7 +114,7 @@ class Synth(unittest.TestCase):
         empty = {"afirmacoes_sem_evidencia": [], "conflitos_com_meu_territorio": [], "regras_cross_cutting_faltando": []}
         for a, v in pl["agents"].items():
             for r in v["reviewers"]:
-                rel = self.put(".swarm/trabalho/temporario/rev/%s.%s.json5" % (a, r["name"]), empty)
+                rel = self.put(sp_path(self.root, "tmp", "rev/%s.%s.json5" % (a, r["name"])), empty)
                 c, o, e = cs(self.root, "panel", "record", a, "--reviewer", r["name"], "--file", rel)
                 self.assertEqual(c, 0, o + e)
 
@@ -225,7 +241,7 @@ class Specialize(Synth):
     def test_specialize_3_card_must_cite_facts(self):
         self.draft_all()
         self.assertTrue(check(self.root, "specialize.3")[0])
-        rel = self.put(".swarm/trabalho/temporario/cards/x.json5", dict(card("qa", facts=None),
+        rel = self.put(sp_path(self.root, "tmp", "cards/x.json5"), dict(card("qa", facts=None),
                                                               refuses=[{"text": "x", "why": "y"}]))
         self.assertEqual(cs(self.root, "team", "card", "set", "qa", "--file", rel)[0], 0)
         self.assertFalse(check(self.root, "specialize.3")[0])
@@ -248,7 +264,7 @@ class Specialize(Synth):
         c = card("dev-billing")
         c["knows"].append({"text": "o cálculo vive em `src/billing/nao_existe.py`", "facts": ["gl.invoice"]})
         self.assertEqual(cs(self.root, "team", "card", "set", "dev-billing", "--file",
-                            self.put(".swarm/trabalho/temporario/b.json5", c))[0], 0)
+                            self.put(sp_path(self.root, "tmp", "b.json5"), c))[0], 0)
         # sem mesa redonda (--fast): specialize.5 é a única conferência antes do verify
         self.assertFalse(os.path.exists(sp_path(self.root, "panel", "dev-billing.json5")))
         self.assertFalse(check(self.root, "specialize.5")[0])
@@ -256,7 +272,7 @@ class Specialize(Synth):
         self.assertTrue(os.path.isfile(fb))
         self.assertIn("src/billing/nao_existe.py", [m["value"] for m in read_json(fb)["missing"]])
         code, o, e = cs(self.root, "team", "card", "revise", "dev-billing", "--file",
-                        self.put(".swarm/trabalho/temporario/limpo.json5", card("dev-billing")), "--note", "conserto")
+                        self.put(sp_path(self.root, "tmp", "limpo.json5"), card("dev-billing")), "--note", "conserto")
         self.assertEqual(code, 0, o + e)
         ok, detail = check(self.root, "specialize.5")
         self.assertTrue(ok, detail)
@@ -272,7 +288,7 @@ class RoundTable(Synth):
         self.assertTrue(check(self.root, "rt.1")[0])
         c = card("dev-billing")
         c["mission"] = "redigido de novo depois da revisão"
-        rel = self.put(".swarm/trabalho/temporario/cards/again.json5", c)
+        rel = self.put(sp_path(self.root, "tmp", "cards/again.json5"), c)
         cs(self.root, "team", "card", "set", "dev-billing", "--file", rel)
         # iteração 2: `panel status --all-reviewed` passava (revisões de um rascunho que não existe mais)
         self.assertFalse(check(self.root, "rt.1")[0])
@@ -281,7 +297,7 @@ class RoundTable(Synth):
         self.draft_all()
         c = card("dev-billing")
         c["knows"].append({"text": "o cálculo vive em `src/billing/nao_existe.py`", "facts": ["gl.invoice"]})
-        cs(self.root, "team", "card", "set", "dev-billing", "--file", self.put(".swarm/trabalho/temporario/b.json5", c))
+        cs(self.root, "team", "card", "set", "dev-billing", "--file", self.put(sp_path(self.root, "tmp", "b.json5"), c))
         self.panel_all()
         # antes de rt.4 a falta é ESPERADA: o check antigo (G2 estrito) travava a etapa aqui
         self.assertFalse(old(self.root, "cs.py probes existence"))
@@ -310,7 +326,7 @@ class RoundTable(Synth):
         self.draft_all()
         c = card("dev-billing")
         c["anchors"] = ["src/billing/sumiu.py"]
-        cs(self.root, "team", "card", "set", "dev-billing", "--file", self.put(".swarm/trabalho/temporario/b.json5", c))
+        cs(self.root, "team", "card", "set", "dev-billing", "--file", self.put(sp_path(self.root, "tmp", "b.json5"), c))
         self.panel_all()
         cs(self.root, "panel", "consolidate")
         for a in self.agents:

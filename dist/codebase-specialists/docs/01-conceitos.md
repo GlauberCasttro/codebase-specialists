@@ -77,7 +77,7 @@ não cria sonda a partir de lacuna (`references/probes.md` §10).
 evidência de comandos executados, que são endereçados por conteúdo). Arquivos reais gerados numa execução
 (py-billing, iteração 4):
 
-| Camada | Arquivo em `.swarm/projeto/fatos/` (L0 e L1: `.swarm/regeneracao/inventario.json5` e `grafo.json5`) | Técnica (mecânica) |
+| Camada | Arquivo em `.swarm/projeto/fatos/` (L0 e L1: `.swarm/projeto/conhecimento/inventario.json5` e `grafo.json5`) | Técnica (mecânica) |
 |---|---|---|
 | L0 inventário | `inventory.json5` | `git ls-files`, linguagens, manifestos **e lockfiles**, LOC; marca `fixture`/`vendor`/`generated` (ignorados por todo consumidor) |
 | L1 grafo | `graph.json5` | imports por linguagem → grafo de arquivos; PageRank; comunidades |
@@ -127,7 +127,7 @@ o repositório), os agentes ficam perto ou abaixo do baseline sem cartão. Na it
 agentes ficaram abaixo do baseline e 7 alucinaram nesse modo (`references/probes.md` §10). Por isso:
 
 - o placar que decide o G4 é o do **exame guiado** (com o repositório copiado);
-- o modo fechado sai à parte em `.swarm/regeneracao/sondas/report.json5 → closed_mode` como **sinal**: alucinação ali indica
+- o modo fechado sai à parte em `fabrica:regeneracao/sondas/report.json5 → closed_mode` como **sinal**: alucinação ali indica
   regra de "checar antes de afirmar" faltando no cartão.
 
 Seções de um cartão emitido (exemplo real, `dev-ledger` da py-billing, iteração 4): missão, Território (escreve
@@ -147,7 +147,7 @@ mede cada camada e **falha** se estourar (`cs.py emit budget`).
 | S1 cartão | missão, território, recusas, feito-quando, top termos/regras | quando o agente é invocado | `.claude/agents/<n>.md` | `.cursor/agents/<n>.md` | `.github/agents/<n>.agent.md` | `.codex/agents/<n>.toml` | ≤80 |
 | S2 por caminho | termos, regras, armadilhas de um diretório | ao ler/editar arquivo do caminho | `.claude/rules/cs-<n>.md` (`paths:`) | `.cursor/rules/cs-<n>.mdc` (`globs`) | `.github/instructions/cs-<n>.instructions.md` (`applyTo`) | `<dir>/AGENTS.md` aninhado ou `.swarm/projeto/contexto/territorios/<n>.json5` | ≤60 por arquivo |
 | S3 por fase da task | checklist implementar/verificar/revisar + lições + top-k da memória | no `SubagentStart` (Claude Code) ou `cs-estado instruir` | hook injeta `additionalContext` | `cs-estado instruir` | `cs-estado instruir` | `cs-estado instruir` | ≤10.000 caracteres |
-| S4 playbooks | receitas longas | quando o agente precisa | `.claude/skills/seguir-roteiros-do-<n>/SKILL.md` | `.swarm/regeneracao/roteiros/<n>.json5` | idem | idem | sem limite (fora do contexto até ser lido) |
+| S4 playbooks | receitas longas | quando o agente precisa | `.claude/skills/seguir-roteiros-do-<n>/SKILL.md` | `.swarm/projeto/conhecimento/roteiros/<n>.json5` | idem | idem | sem limite (fora do contexto até ser lido) |
 | S5 memória | o resto dos fatos e tudo o que foi aprendido | por consulta | `.swarm/motor/comandos/cs-memoria buscar` | idem | idem | idem | top-k |
 
 Comandos emitidos para o Claude Code (como skills com `disable-model-invocation: true`): `/salvar-sessao`,
@@ -167,7 +167,7 @@ orçamento por camada: ok
 
 Detalhe em `references/probes.md` e em [fases/05-validate.md](fases/05-validate.md). O essencial:
 
-- O banco (`.swarm/regeneracao/sondas/bank.json5`) nasce **dos fatos, por script** — nunca de LLM. Por agente:
+- O banco (`fabrica:regeneracao/sondas/bank.json5`) nasce **dos fatos, por script** — nunca de LLM. Por agente:
   **20 sondas**, 12 do território e 8 de outros territórios, ≥2 negativas no território.
 - Tipos: `location`, `existence`, `command`, `prohibition`, `dependency`, `history`, `why`, `term`,
   `business_rule`.
@@ -181,7 +181,9 @@ Detalhe em `references/probes.md` e em [fases/05-validate.md](fases/05-validate.
 
 `cs.py verify` roda os 16 gates e grava `.swarm/projeto/aprovacoes/acceptance.json5` com `{gates[], decision, at, commit,
 enforcement, inputs, non_specialist}`. Gate que não dá para medir neste alvo sai `passed: false` com
-`evidence: "não medido: …"` — nunca é omitido.
+`evidence: "não medido: …"` — nunca é omitido. Sem o rastro da fábrica (outra máquina), o G4 sai NOT_RUN com o motivo. O `verify`
+também grava `.swarm/projeto/aprovacoes/veredito.md`: veredito curto por agente (exame/painel), gerado pela máquina e
+atestado — **não** é aprovação humana; um `veredito.md` existente não é sobrescrito.
 
 | Gate | Medida | Limiar | O que o `verify` executa |
 |---|---|---|---|
@@ -210,7 +212,7 @@ que é instalado no alvo) e são medidos pelas suítes de teste **da skill**, n�
 `.claude/settings.json` contém `cs-guarda.sh` e o wrapper `.claude/hooks/cs-guarda.sh` existe; todas as outras
 plataformas saem `instructions`. Ver [02-harness.md](02-harness.md).
 
-O acceptance fica **velho** se `.swarm/projeto/time.json5`, `.swarm/regeneracao/sondas/bank.json5`, `.swarm/regeneracao/manifesto-emit.json5`, `.swarm/projeto/fatos/index.json5` ou
+O acceptance fica **velho** se `.swarm/projeto/time.json5`, `fabrica:regeneracao/sondas/bank.json5`, `fabrica:regeneracao/manifesto-emit.json5`, `.swarm/projeto/fatos/index.json5` ou
 `.swarm/motor/harness/MANIFEST.json5` mudarem depois do verify (campo `inputs`); `cs.py verify --recorded` e o approve
 recusam acceptance velho.
 
@@ -220,7 +222,7 @@ recusam acceptance velho.
 > aceito com `--allow-non-specialist` ou não — faz o `verify` decidir **NO-GO**, sempre, em qualquer alvo.
 
 (ARCHITECTURE §9, premissa PR-28.) No código (`scripts/verify/gates.py → verify`): os agentes de
-`.swarm/regeneracao/sondas/report.json5` com `status != "especialista"` tornam o G4 vermelho com a evidência `regra_go: …` e a
+`fabrica:regeneracao/sondas/report.json5` com `status != "especialista"` tornam o G4 vermelho com a evidência `regra_go: …` e a
 decisão é `NO-GO`. Registrar um agente como `nao-especialista` (`cs.py probes check <agente>
 --allow-non-specialist --reason "…"`) serve para **fechar a etapa com honestidade**, não para chegar a GO.
 

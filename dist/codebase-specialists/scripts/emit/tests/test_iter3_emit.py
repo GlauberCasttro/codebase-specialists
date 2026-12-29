@@ -12,6 +12,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 import fixture  # noqa: E402
 from test_emit import ALL, run, snapshot  # noqa: E402
+from cslib.paths import swarm_path  # noqa: E402
 from emit import j5  # noqa: E402
 
 
@@ -87,8 +88,9 @@ class RequireCore(Base):
         self.assertIn("sem registro", err)
         t = j5.load(self.p(".swarm/projeto/time.json5"))
         rec = {"source": "set", "promoted": [{"text": l["text"]} for l in t["core"]["lines"]], "refused": []}
-        (self.p(".swarm/regeneracao/painel")).mkdir(parents=True, exist_ok=True)
-        self.p(".swarm/regeneracao/painel/core-promotion.json5").write_text(json.dumps(rec))
+        promo = Path(swarm_path(self.root, "panel", "core-promotion.json5"))  # na pasta da fábrica (D-91)
+        promo.parent.mkdir(parents=True, exist_ok=True)
+        promo.write_text(json.dumps(rec))
         self.assertEqual(run("budget", "--target", self.root, "--platforms", ALL, "--require-core")[0], 0)
         t["core"]["lines"].append({"text": "linha à mão", "facts": t["core"]["lines"][0]["facts"]})
         self.p(".swarm/projeto/time.json5").write_text(json.dumps(t))

@@ -26,6 +26,8 @@ HISTORICO = ("plano da rodada", "plano da rodada seguinte", "docs/desenho do mod
              "registro interno de pendências", "docs/registro de decisões de produto", "registro interno de defeitos",
              "references/premissas.json5",
              "docs/09-upgrade.md", "references/migrations.json5", "docs/exemplos/walkthrough-py-billing.md")
+# documentos históricos numerados, reconhecidos pelo prefixo (sem escrever o nome do arquivo)
+HISTORICO_PREFIXOS = ("docs/12-",)
 SECAO_OK = re.compile(r"migra|legad|antig", re.I)
 BIN_RX = re.compile(r"(?<![\w-])(cs-(?:state|mem|session|route|auto|precommit|estado|memoria|sessao|rota|autonomo|"
                     r"pre-commit))(?![\w-])")
@@ -42,7 +44,7 @@ def arquivos():
         for dp, _dn, fns in os.walk(os.path.join(SKILL, base)):
             for fn in sorted(fns):
                 rel = os.path.relpath(os.path.join(dp, fn), SKILL).replace(os.sep, "/")
-                if rel.endswith((".md", ".json5")) and rel not in HISTORICO and "/tests/" not in rel:
+                if rel.endswith((".md", ".json5")) and rel not in HISTORICO and not rel.startswith(HISTORICO_PREFIXOS) and "/tests/" not in rel:
                     out.append(rel)
     return sorted(set(out))
 
@@ -101,6 +103,8 @@ class DocsSoNomesNovos(unittest.TestCase):
         self.assertGreater(len(fs), 15, fs)
         for h in HISTORICO:
             self.assertNotIn(h, fs)
+        for f in fs:
+            self.assertFalse(f.startswith(HISTORICO_PREFIXOS), f)
 
     def test_nenhum_binario_subcomando_ou_flag_antigo(self):
         antigos = set(nomes.antigos("binarios"))

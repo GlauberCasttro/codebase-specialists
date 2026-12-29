@@ -24,7 +24,7 @@ def h_record(args):
     from interview import core
     rec = core.record(args.target, args.id, answer=args.answer, unknown=args.answer_unknown, by=args.by,
                       question=args.question, context=args.context, scope=args.scope)
-    sys.stdout.write("resposta de %s registrada%s → .swarm/regeneracao/entrevista.jsonl%s\n" % (
+    sys.stdout.write("resposta de %s registrada%s → <pasta da fábrica>/regeneracao/entrevista.jsonl%s\n" % (
         rec["id"], " (unknown: lacuna declarada)" if rec["unknown"] else "",
         "" if rec["unknown"] else " e " + zonas.rotulo("facts/interview.json5")))
     return 0

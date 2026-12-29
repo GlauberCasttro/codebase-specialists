@@ -37,8 +37,9 @@ class Zonas(unittest.TestCase):
 
     def test_prefixo_mais_longo_vence(self):
         self.assertEqual(zonas.pasta("facts/glossary.json5"), "projeto/fatos/glossary.json5")
-        self.assertEqual(zonas.pasta("facts/inventory.json5"), "regeneracao/inventario.json5")
-        self.assertEqual(zonas.pasta("facts/graph.json5"), "regeneracao/grafo.json5")
+        self.assertEqual(zonas.pasta("facts/inventory.json5"), "projeto/conhecimento/inventario.json5")
+        self.assertEqual(zonas.pasta("facts/graph.json5"), "projeto/conhecimento/grafo.json5")
+        self.assertEqual(zonas.pasta("brief-schema.json5"), "motor/harness/brief-schema.json5")
         self.assertEqual(zonas.pasta("state/memory/agents/dev.json5"), "trabalho/memoria/agents/dev.json5")
         self.assertEqual(zonas.pasta("state/board.json5"), "trabalho/estado/board.json5")
         self.assertEqual(zonas.pasta("memory/index"), "trabalho/memoria/index")
@@ -54,21 +55,34 @@ class Zonas(unittest.TestCase):
         self.assertEqual(sorted(set(m) & set(m.values())), [], "destino não pode ser origem de outra entrada")
 
     def test_swarm_path_e_redirecionados(self):
-        self.assertEqual(zonas.swarm_path("/alvo", "probes", "bank.json5"), "/alvo/.swarm/regeneracao/sondas/bank.json5")
+        # zona da fábrica sai do alvo (pasta da fábrica); zona do projeto fica em <alvo>/.swarm/
+        fab = tempfile.mkdtemp(prefix="cs-fab-")
+        ant = os.environ.get("CS_FABRICA_DIR")
+        os.environ["CS_FABRICA_DIR"] = fab
+        try:
+            p = zonas.swarm_path("/alvo", "probes", "bank.json5")
+            self.assertTrue(p.startswith(fab + os.sep) and p.endswith("/regeneracao/sondas/bank.json5"), p)
+            self.assertEqual(zonas.swarm_path("/alvo", "facts", "x.json5"), "/alvo/.swarm/projeto/fatos/x.json5")
+        finally:
+            if ant is None:
+                os.environ.pop("CS_FABRICA_DIR", None)
+            else:
+                os.environ["CS_FABRICA_DIR"] = ant
+            shutil.rmtree(fab, ignore_errors=True)
         self.assertEqual(sorted(n for n, _ in zonas.redirecionados("facts")), ["graph.json5", "inventory.json5"])
 
     def test_resolvedores_de_fatos_em_duas_zonas(self):
         t = tempfile.mkdtemp(prefix="cs-zonas-")
         try:
             self.assertTrue(paths.facts_dir(t).endswith("/.swarm/projeto/fatos"))
-            self.assertTrue(paths.fact_file(t, "inventory").endswith("/.swarm/regeneracao/inventario.json5"))
-            self.assertTrue(paths.fact_file(t, "graph").endswith("/.swarm/regeneracao/grafo.json5"))
+            self.assertTrue(paths.fact_file(t, "inventory").endswith("/.swarm/projeto/conhecimento/inventario.json5"))
+            self.assertTrue(paths.fact_file(t, "graph").endswith("/.swarm/projeto/conhecimento/grafo.json5"))
             self.assertTrue(paths.fact_file(t, "glossary").endswith("/.swarm/projeto/fatos/glossary.json5"))
             self.assertTrue(paths.state_dir(t).endswith("/.swarm/trabalho/estado"))
             for p in (paths.fact_file(t, "inventory"), paths.fact_file(t, "glossary")):
                 os.makedirs(os.path.dirname(p), exist_ok=True)
                 open(p, "w").close()
-            self.assertEqual([n for n, _ in paths.fact_layer_files(t)], ["glossary.json5", "inventory.json5"])
+            self.assertEqual([n for n, _ in paths.fact_layer_files(t)], ["glossary.json5", "inventory.json5"])  # inventário vem de projeto/conhecimento/
         finally:
             shutil.rmtree(t, ignore_errors=True)
 
@@ -78,8 +92,8 @@ class CaminhosGravadosPeloMapa(unittest.TestCase):
 
     def test_interview_log_rel_igual_ao_valor_atual(self):
         from interview import core
-        self.assertEqual(core.LOG_REL, ".swarm/regeneracao/entrevista.jsonl")
-        self.assertEqual(core.LOG_REL, paths.STATE_DIR + "/" + zonas.pasta("interview.jsonl"))
+        self.assertEqual(core.LOG_REL, "fabrica:regeneracao/entrevista.jsonl")   # iter35: a entrevista mora na pasta da fábrica
+        self.assertEqual(core.LOG_REL, "fabrica:" + zonas.destino_fabrica(zonas.pasta("interview.jsonl")))
 
     def test_probes_answer_file_igual_ao_valor_atual(self):
         from probes import exam

@@ -35,12 +35,33 @@ LEGACY_SRC = os.environ.get("CS_UPGRADE_LEGACY_TARGET") or ""
 NEW = ".swarm"
 LEGACY = "." + "specialists"                       # nome legado (montado: ver docstring)
 LEGACY_RE = re.compile(r"(?<![A-Za-z0-9_])\." + "specialists" + r"(?![A-Za-z0-9_])")
-BACKUP_REL = os.path.join(NEW, "trabalho", "copias", "harness-anterior")
+BACKUP_REL = "copias/harness-anterior"             # na pasta da fábrica do alvo (D-103), não dentro de .swarm/
 EXIT_REFUSED = 3                                    # "recusado sem escrever nada" (convenção de install/upgrade)
 UNICO_RE = re.compile(r"harness[ _-]?[uú]nico", re.I)
 TIMEOUT = 900
 
 # ------------------------------------------------------------------------------------------------ helpers
+
+
+if not os.environ.get("CS_FABRICA_DIR"):           # sem a variável a pasta da fábrica cairia no HOME real
+    import atexit
+    _FAB = os.path.realpath(tempfile.mkdtemp(prefix="cs-swarm-dir-fab-"))
+    os.environ["CS_FABRICA_DIR"] = _FAB
+    atexit.register(shutil.rmtree, _FAB, True)
+
+
+def pasta_fabrica(root):
+    """hcore.pasta_fabrica(root) do motor DA SKILL, em subprocesso (onde moram as cópias do alvo)."""
+    p = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, %r); import hcore; "
+                        "print(hcore.pasta_fabrica(%r))" % (ENGINE, root)],
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env_clean(), timeout=60)
+    if p.returncode != 0:
+        raise AssertionError("hcore.pasta_fabrica falhou: " + p.stderr.decode())
+    return p.stdout.decode().strip()
+
+
+def backup_abs(root):
+    return os.path.join(pasta_fabrica(root), *BACKUP_REL.split("/"))
 
 
 def env_clean():
@@ -739,8 +760,9 @@ class TestSwarmDir4ReplaceHarness(unittest.TestCase):
 
     def test_backup_completo_do_harness_anterior(self):
         self._ok()
-        bk = os.path.join(self.root, BACKUP_REL)
-        self.assertTrue(os.path.isdir(bk), "backup ausente em " + BACKUP_REL)
+        bk = backup_abs(self.root)
+        self.assertTrue(os.path.isdir(bk), "backup ausente em " + bk)
+        self.assertFalse(os.path.lexists(os.path.join(self.root, NEW, "trabalho", "copias")))
         faltam = []
         for rel in self.v8_files:
             p = os.path.join(bk, rel)
@@ -794,7 +816,10 @@ class TestSwarmDir4ReplaceHarness(unittest.TestCase):
                 ev = [e for e in (f.get("evidence") or []) if isinstance(e, dict)
                       and str(e.get("file") or "").endswith("DOMAIN_INVARIANTS.yaml")]
                 self.assertTrue(ev, "evidência não cita DOMAIN_INVARIANTS.yaml: %s" % f.get("evidence"))
-                self.assertTrue(os.path.isfile(os.path.join(self.root, ev[0]["file"])),
+                alvo = ev[0]["file"]
+                if alvo.startswith("fabrica:"):    # rótulo portável da pasta da fábrica (o caminho da máquina não entra)
+                    alvo = os.path.join(pasta_fabrica(self.root), *alvo[len("fabrica:"):].split("/"))
+                self.assertTrue(os.path.isfile(os.path.join(self.root, alvo)),
                                 "evidência aponta arquivo inexistente (não citável): %s" % ev[0]["file"])
                 self.assertIn(f["id"], idx, "fato fora do facts/index.json5 (não citável)")
 
@@ -819,10 +844,10 @@ class TestSwarmDir4ReplaceHarness(unittest.TestCase):
     def test_replace_e_idempotente_sem_destruir_o_backup(self):
         """Negativo: rodar de novo não acha 'outro harness' (o backup não conta como harness ativo)."""
         self._ok()
-        bk_before = {k: v for k, v in tree_hash(self.root).items() if k.startswith(BACKUP_REL)}
+        bk_before = tree_hash(backup_abs(self.root))
         rc, out, err = cs(self.root, "init", "--platforms", "claude-code")
         self.assertEqual(rc, 0, out + err)
-        bk_after = {k: v for k, v in tree_hash(self.root).items() if k.startswith(BACKUP_REL)}
+        bk_after = tree_hash(backup_abs(self.root))
         self.assertEqual(bk_after, bk_before)
 
 

@@ -22,7 +22,7 @@ diz (entrevista). Na iteração 1, 7 a 9 de cada 10 fatos conferidos estavam err
                               resposta → interview record --answer "…"
                               "não sei" → interview record --answer-unknown → fato gap.<slug>
                                                   │
-                                    cs.py stage done scan → .swarm/regeneracao/etapas/scan.handoff.json5
+                                    cs.py stage done scan → fabrica:regeneracao/etapas/scan.handoff.json5
 ```
 
 ## Sub-etapas
@@ -35,7 +35,7 @@ diz (entrevista). Na iteração 1, 7 a 9 de cada 10 fatos conferidos estavam err
 | Comando | `cs.py scan` (uma vez cobre todas as camadas; `--layers L0,L1,L5` restringe) |
 | Checks | scan.1 `cs.py facts check --layers L0,L1,L2,L3` · scan.2 `--layers L4,L5,L6` · scan.3 `--layers L7,L8` · scan.4 `--layers L9,L10` |
 | Lê | `git ls-files`, `git log`, manifestos, lockfiles, configs, docs, e **executa** comandos declarados (L7) |
-| Grava | `.swarm/projeto/fatos/<camada>.json5` + `index.json5`; blobs de evidência de comandos em `.swarm/regeneracao/evidencias/` |
+| Grava | `.swarm/projeto/fatos/<camada>.json5` + `index.json5`; blobs de evidência de comandos em `fabrica:regeneracao/evidencias/` |
 
 `facts check` exige que as camadas estejam **presentes, válidas e frescas** (o código não mudou desde o scan).
 Opções úteis de `cs.py scan`: `--no-exec` (não executa comandos do alvo; L7 fica `declared`, L8 sem
@@ -50,8 +50,8 @@ Saída real (py-billing, iteração 4):
 
 ```text
 $ cs scan
-L0  inventory         17 fatos → .swarm/regeneracao/inventario.json5 (41 arquivos; ignorados: fixture=3)
-L1  graph             31 fatos → .swarm/regeneracao/grafo.json5
+L0  inventory         17 fatos → .swarm/projeto/conhecimento/inventario.json5 (41 arquivos; ignorados: fixture=3)
+L1  graph             31 fatos → .swarm/projeto/conhecimento/grafo.json5
 L2  architecture       3 fatos → .swarm/projeto/fatos/architecture.json5
 L3  conventions       10 fatos → .swarm/projeto/fatos/conventions.json5
 L4  rules             14 fatos → .swarm/projeto/fatos/rules.json5
@@ -75,7 +75,7 @@ index: 201 fatos → .swarm/projeto/fatos/index.json5
 | Saída do subagente | `{tmp}/spotcheck/{lote}.json5` com `resultados[{fact_id, verdict: ok\|wrong, evidencia, nota, correcao}]` e `injection_attempts` |
 | Registro (main, em série) | `ok`: `cs.py facts spotcheck record --fact <id> --verdict ok --note "…" --by spotcheck-<lote>`; `wrong`: **primeiro** `cs.py facts interpret --id <novo> --claim "…" --supports <ids> --evidence <arq:linha> --corrects <id>`, **depois** `cs.py facts spotcheck record --fact <id> --verdict wrong --note "…"` |
 | Check | `cs.py facts spotcheck --min 5` |
-| Grava | `.swarm/regeneracao/spotcheck.jsonl`; correções como fatos `llm_interpretation` |
+| Grava | `fabrica:regeneracao/spotcheck.jsonl`; correções como fatos `llm_interpretation` |
 
 O prompt completo é `references/prompts.json5 → prompts["scan.5"]`. O subagente marca `wrong` quando o trecho
 sustenta só parte do fato, a linha mudou, o arquivo é fixture/vendor/gerado, a contagem não bate, ou o comando
@@ -99,7 +99,7 @@ português, "sem teste" para regra testada. Fixture, vendor e gerado nunca são 
 | Quem | user |
 | Comandos | `cs.py interview ask --id <q> --question "…" [--context "…"] [--scope "<glob>"]` · `cs.py interview record --id <q> --answer "<literal>"` ou `--answer-unknown` · `cs.py interview status` |
 | Check | `cs.py interview status --no-pending` (falha se há pergunta sem resposta) |
-| Grava | `.swarm/regeneracao/entrevista.jsonl` (append-only), `.swarm/projeto/fatos/interview.json5`, `.swarm/projeto/fatos/gaps.json5` |
+| Grava | `fabrica:regeneracao/entrevista.jsonl` (append-only), `.swarm/projeto/fatos/interview.json5`, `.swarm/projeto/fatos/gaps.json5` |
 
 Só se pergunta o que o scan não alcança: o porquê, exceções, o que nunca pode quebrar, áreas congeladas, quem
 decide. **Lotes de até 8** perguntas pendentes; respostas **literais**. Sem resposta: `--answer-unknown` vira o
@@ -124,7 +124,7 @@ $ cs interview record --id late-fee-basis --answer-unknown --by eval-sim
 cs.py stage done scan
 ```
 
-O handoff traz os números por camada. Exemplo real (ts-shop, iteração 4, `.swarm/regeneracao/etapas/scan.handoff.json5`):
+O handoff traz os números por camada. Exemplo real (ts-shop, iteração 4, `fabrica:regeneracao/etapas/scan.handoff.json5`):
 `facts.business_rules: 16`, `facts.gaps: 6`, `facts.history: 32`, `facts.operations: 14`, … e a nota
 `[sem usuário] 6 lacunas registradas com --answer-unknown (gap.*)`.
 

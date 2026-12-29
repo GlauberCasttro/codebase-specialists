@@ -10,7 +10,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import synth  # noqa: E402
 
-from cslib import json5io  # noqa: E402
+from cslib import fabrica, json5io  # noqa: E402
 from cslib import paths  # noqa: E402
 from cslib.paths import STATE_DIR  # noqa: E402
 
@@ -197,7 +197,9 @@ class Exec(unittest.TestCase):
             mt = cmds["make test"]
             self.assertEqual(mt["status"], "verified")
             self.assertEqual(mt["exit"], 0)
-            blob = os.path.join(root, mt["output_blob"])
+            self.assertTrue(mt["output_blob"].startswith("fabrica:"), mt["output_blob"])
+            self.assertFalse(os.path.exists(os.path.join(root, STATE_DIR, "regeneracao")), "evidência fora do alvo")
+            blob = os.path.join(fabrica.pasta_fabrica(root), mt["output_blob"][len("fabrica:"):])
             self.assertTrue(os.path.isfile(blob))
             import hashlib
             with open(blob, "rb") as fh:

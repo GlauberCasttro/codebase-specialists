@@ -107,7 +107,7 @@ def facts_dir(target):
 
 
 def fact_file(target, name):
-    """Arquivo de uma camada de fatos (`name` sem extensão): inventário e grafo ficam em `regeneracao/`."""
+    """Arquivo de uma camada de fatos (`name` sem extensão): inventário e grafo ficam em `projeto/conhecimento/`."""
     return swarm_path(target, "facts", name + ".json5")
 
 
@@ -144,15 +144,20 @@ def is_within(root, path):
 
 
 def ensure_inside_specialists(target, path):
-    """Guard de escrita: só <target>/<STATE_DIR>/**. Resolve symlinks do diretório pai."""
+    """Guard de escrita: só <target>/<STATE_DIR>/** e a pasta da fábrica DESTE alvo (`cslib.fabrica`). Resolve
+    symlinks do diretório pai."""
+    from . import fabrica  # tardio
+    if fabrica.aponta_para_fabrica(target, path):
+        return fabrica.ensure_inside_fabrica(target, path)
     sp = specialists_dir(os.path.realpath(target))
     parent = os.path.realpath(os.path.dirname(os.path.abspath(path)))
     full = os.path.join(parent, os.path.basename(path))
     if os.path.islink(full):
         raise CsError("recusa escrever em symlink: %s" % full, "remova o symlink em %s/" % STATE_DIR)
     if not (full == sp or full.startswith(sp + os.sep)):
-        raise CsError("escrita fora de %s/ recusada: %s" % (STATE_DIR, path),
-                      "a skill só escreve em <alvo>/%s/; isto é um bug do chamador" % STATE_DIR)
+        raise CsError("escrita fora de %s/ e da pasta da fábrica recusada: %s" % (STATE_DIR, path),
+                      "a skill só escreve em <alvo>/%s/ e na pasta da fábrica do alvo; isto é um bug do chamador"
+                      % STATE_DIR)
     return full
 
 

@@ -432,6 +432,9 @@ def _orphans(rep, root, arts, platforms):
                 P.SHARED: (canon(".swarm/playbooks"), canon(".swarm/territories")),
                 P.MAPS: (canon(".swarm/knowledge"),), P.FONTE: (P.FONTE_DIR,)}
     roots = [d for d in GEN_DIRS if any(d.startswith(p) for g in governed for p in prefixes.get(g, ()))]
+    # D-105: os roteiros (SHARED) moram DENTRO do conhecimento (MAPS, sempre governado); sem SHARED em uso, não são
+    # varridos pela raiz dos mapas — como antes, quando ficavam fora dela.
+    fora = () if P.SHARED in governed else tuple(p.rstrip("/") + "/" for p in prefixes[P.SHARED])
     seen = set()
     for d in roots:
         base = Path(root) / d
@@ -441,7 +444,7 @@ def _orphans(rep, root, arts, platforms):
             if not f.is_file() or f.is_symlink():
                 continue
             rel = f.relative_to(root).as_posix()
-            if rel in expected or rel in seen:
+            if rel in expected or rel in seen or rel.startswith(fora):
                 continue
             seen.add(rel)
             try:

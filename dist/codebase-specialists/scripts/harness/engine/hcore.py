@@ -154,9 +154,42 @@ def zrel(root, rel):
     return nomes.pasta_pt(rel) or rel
 
 
+def fabrica_raiz():
+    """Pai das pastas da fábrica: $CS_FABRICA_DIR ou `~/.codebase-specialists` (espelho de `cslib.fabrica`). Caminho
+    não absoluto é recusado (fail-closed), como na cslib: resolvê-lo contra o cwd gravaria dentro do alvo."""
+    env = os.environ.get("CS_FABRICA_DIR")
+    base = os.path.expanduser(env) if env else os.path.join(os.path.expanduser("~"), ".codebase-specialists")
+    if not os.path.isabs(base):
+        raise StateError("raiz da pasta da fábrica não é absoluta: %s (defina CS_FABRICA_DIR com um caminho absoluto, "
+                         "ou o HOME do usuário)" % base)
+    return os.path.abspath(base)
+
+
+def pasta_fabrica(root):
+    """`<raiz>/<basename do caminho real>-<sha256[:12] do caminho real>` — MESMA fórmula de `cslib.fabrica` (o teste
+    test_iter35_fabrica confere as duas)."""
+    real = os.path.realpath(root)
+    nome = os.path.basename(real.rstrip("/\\")) or "raiz"
+    return os.path.join(fabrica_raiz(), "%s-%s" % (nome, hashlib.sha256(real.encode("utf-8")).hexdigest()[:12]))
+
+
+def _fabrica_sub(r):
+    """Caminho físico de zona (relativo a <STATE_DIR>/) -> relativo à pasta da fábrica, se a zona é dela; senão None."""
+    partes = [p for p in r.split("/") if p]
+    for zona, sub in (nomes.tabela().get("fabrica") or {}).items():
+        zp = zona.split("/")
+        if partes[:len(zp)] == zp:
+            return "/".join([sub] + partes[len(zp):])
+    return None
+
+
 def zpath(root, rel=""):
-    """Caminho ABSOLUTO físico de `rel` (lógico) sob <STATE_DIR>/."""
+    """Caminho ABSOLUTO físico de `rel` (lógico) sob <STATE_DIR>/ — ou, se a zona é da fábrica, sob a pasta da fábrica
+    do alvo (fora dele)."""
     r = zrel(root, rel)
+    f = _fabrica_sub(r)
+    if f is not None:
+        return os.path.join(pasta_fabrica(root), *f.split("/"))
     return os.path.join(root, STATE_DIR, *r.split("/")) if r else os.path.join(root, STATE_DIR)
 
 

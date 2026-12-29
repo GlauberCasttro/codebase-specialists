@@ -20,6 +20,8 @@ for p in (SCRIPTS, HERE):
 
 import fixture  # noqa: E402
 from emit import cli, j5  # noqa: E402
+from emit.apply import emit_dir  # noqa: E402
+from cslib.paths import swarm_path  # noqa: E402
 from emit.common import BEGIN, END, expand_braces, merge_block, parse_frontmatter  # noqa: E402
 
 ALL = "claude-code,cursor,copilot,codex"
@@ -96,7 +98,7 @@ class TestHumanContent(Base):
         self.assertTrue(text.startswith(self.HUMAN_TOP))
         self.assertEqual(text.count(BEGIN), 1)
         self.assertIn("append-block", out)
-        backups = list((self.p(".swarm/regeneracao/emit/backups")).rglob("CLAUDE.md.*.bak"))
+        backups = list((emit_dir(self.root) / "backups").rglob("CLAUDE.md.*.bak"))
         self.assertEqual(len(backups), 1)
         self.assertEqual(backups[0].read_text(encoding="utf-8"), self.HUMAN_TOP)
         self.assertTrue(Path(str(backups[0])[:-4] + ".diff").is_file())
@@ -123,11 +125,11 @@ class TestHumanContent(Base):
         self.assertEqual(code, 3)
         self.assertEqual(self.p(".claude/agents/dev-billing.md").read_text(encoding="utf-8"), human)
         self.assertFalse(self.p("CLAUDE.md").exists(), "conflito deve impedir toda escrita")
-        self.assertTrue(self.p(".swarm/regeneracao/emit/conflicts/.claude/agents/dev-billing.md.proposed").is_file())
+        self.assertTrue((emit_dir(self.root) / "conflicts/.claude/agents/dev-billing.md.proposed").is_file())
         code, out, err = self.emit("--force")
         self.assertEqual(code, 0, err)
         self.assertIn("codebase-specialists:generated", self.p(".claude/agents/dev-billing.md").read_text())
-        self.assertTrue(list(self.p(".swarm/regeneracao/emit/backups").rglob("dev-billing.md.*.bak")))
+        self.assertTrue(list((emit_dir(self.root) / "backups").rglob("dev-billing.md.*.bak")))
 
     def test_malformed_markers_conflict(self):
         self.p("CLAUDE.md").write_text("x\n%s\nmeio\n" % BEGIN, encoding="utf-8")
@@ -210,7 +212,7 @@ class TestValidator(Base):
         fixture_files.append({"path": "src/novo/mod.py", "category": "product", "lang": "python", "loc": 3})
         data = fixture.scan_facts()
         data["inventory.json5"]["files"] = fixture_files
-        self.p(".swarm/regeneracao/inventario.json5").write_text(j5.dumps(data["inventory.json5"], "fixture"))
+        Path(swarm_path(self.root, "facts", "inventory.json5")).write_text(j5.dumps(data["inventory.json5"], "fixture"))
         self.assertFails("tree.json5")
 
 

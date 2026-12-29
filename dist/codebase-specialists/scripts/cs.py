@@ -99,7 +99,7 @@ def _add_replace_flags(sub):
         if "--replace-harness" not in opts:
             sp.add_argument("--replace-harness", action="store_true",
                             help="substitui OUTRO harness detectado no alvo (backup fiel em "
-                                 ".swarm/trabalho/copias/harness-anterior/; exige --include-emitted)")
+                                 "<pasta da fábrica>/copias/harness-anterior/; exige --include-emitted)")
         if "--include-emitted" not in opts:
             sp.add_argument("--include-emitted", action="store_true", dest="allow_outside",
                             help="autoriza escrita fora de .swarm/ (exigido por --replace-harness)")
@@ -144,6 +144,26 @@ def _legacy_gate(args):
     return 3
 
 
+def _upgrade_pendente(target):
+    """True se o `cs.py upgrade --apply` deste alvo tem o que aplicar: versão do alvo (run.json5) atrás da skill, com
+    ação no intervalo do catálogo — a condição em que o upgrade injeta o mover-para-fabrica (`upgrade.core._com_fabrica`
+    só age quando há ações) e tira o rastro da `.swarm/`. Alvo sem run.json5 → False (o upgrade recusaria: não é alvo
+    gerado). Erro ao ler (run ou catálogo ilegível, pacote upgrade ausente) → True (fail-closed: o upgrade explica)."""
+    try:
+        from upgrade import core as up
+        from upgrade import version as V
+        run = up.read_run(target)
+        if run is None:
+            return False
+        from_v, _legacy = V.target_version(run)
+        to_v = V.current_version()
+        if V.parse(from_v) >= V.parse(to_v):
+            return False
+        return bool(up.consolidate(V.pending(V.load_catalog(), from_v, to_v)))
+    except Exception:   # noqa: BLE001 — qualquer falha de leitura recusa (o `cs.py upgrade` mostra o erro real)
+        return True
+
+
 def _layout_gate(args):
     """Porteiro ÚNICO do layout antigo (D-85): alvo cuja .swarm/ está no layout anterior à 0.19.0 (ou com o diretório
     legado de cslib.paths) → QUALQUER subcomando, exceto `upgrade`, recusa ANTES de escrever (exit 3, nada escrito),
@@ -152,20 +172,36 @@ def _layout_gate(args):
     zonas cegos ao estado antigo). Detector: `cslib.zonas.achados_layout_antigo` (mapa `pastas`, mesma regra do
     upgrade). As checagens do `harness install` e do `emit` continuam (defesa em camadas). Única passagem: quando o
     único achado é RESÍDUO do diretório legado ao lado de uma .swarm/ já nas zonas (`zonas.residuo_legado`), o
-    `harness selftest` roda — a sonda "harness único" dele é quem acusa esse resíduo (FALHA, exit 1). → None ou 3."""
+    `harness selftest` roda — a sonda "harness único" dele é quem acusa esse resíduo (FALHA, exit 1).
+
+    Rastro da fábrica (D-103, review r12 da iter35): alvo 0.19.x/0.20.0 cuja .swarm/ ainda guarda o rastro
+    (`zonas.achados_rastro_fabrica`: regeneracao/, trabalho/temporario, trabalho/copias, fonte/, docs/, LEIA-ME.md,
+    sanitize.json5 — a regra do `upgrade.core._tem_rastro`) e com upgrade pendente (`_upgrade_pendente`) → a mesma
+    recusa, exceto `upgrade`: o comando gravaria o rastro novo na pasta da fábrica (lendo uma fábrica vazia) e o
+    upgrade pararia no conflito com o antigo. Alvo novo, já atualizado ou podado (sem rastro) passa. Alvo na versão da
+    skill com rastro passa (o upgrade não teria o que aplicar, e a recusa seria um beco sem saída). Única isenção de
+    leitura: `harness validate`, que só lê o estado (trabalho/, projeto/ — nada da fábrica) e é o que o próprio
+    `cs.py upgrade --apply` roda no alvo real ANTES de mover o rastro (pré-condição do state-format). O resto segue a
+    D-85: a CLI não tem `version`, e `stage status`/`--check`/`selftest` leriam a fábrica vazia ou gravariam. → None/3."""
     cmd = getattr(args, "command", None)
     if not cmd or cmd == "upgrade":
         return None
     from cslib import zonas
-    achados = zonas.achados_layout_antigo(args.target)
-    if not achados:
-        return None
     sub = getattr(args, "harness_cmd", None) if cmd == "harness" else None
-    if sub == "selftest" and achados == [zonas.residuo_legado(args.target)]:
-        return None   # só RESÍDUO do legado ao lado das zonas: a sonda "harness único" do selftest existe para acusá-lo
     rotulo = "cs.py " + cmd + (" " + sub if isinstance(sub, str) and sub else "")
-    sys.stderr.write(zonas.mensagem_layout_antigo(rotulo, achados, args.target) + "\n")
-    return 3
+    achados = zonas.achados_layout_antigo(args.target)
+    if achados and not (sub == "selftest" and achados == [zonas.residuo_legado(args.target)]):
+        sys.stderr.write(zonas.mensagem_layout_antigo(rotulo, achados, args.target) + "\n")
+        return 3
+    # (só RESÍDUO do legado ao lado das zonas no selftest: a sonda "harness único" existe para acusá-lo; o rastro
+    # da fábrica abaixo vale do mesmo jeito)
+    if sub == "validate":
+        return None   # só lê o estado; o upgrade o roda no alvo real antes do mover-para-fabrica
+    rastro = zonas.achados_rastro_fabrica(args.target)
+    if rastro and _upgrade_pendente(args.target):
+        sys.stderr.write(zonas.mensagem_rastro_fabrica(rotulo, rastro, args.target) + "\n")
+        return 3
+    return None
 
 
 def main(argv=None):

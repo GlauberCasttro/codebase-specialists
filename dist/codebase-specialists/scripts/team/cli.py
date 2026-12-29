@@ -19,7 +19,7 @@ def _derive(args):
     warns = [d for d in deriv["decisions"] if d["level"] == "warn"]
     for w in warns:
         print("aviso: %s — %s" % (w["decision"], w["why"]))
-    print("gravado: .swarm/projeto/time.json5 e .swarm/regeneracao/team-derivation.json5")
+    print("gravado: .swarm/projeto/time.json5 (alvo) e regeneracao/team-derivation.json5 (pasta da fábrica)")
     return 0
 
 
@@ -30,7 +30,7 @@ def _validate(args):
     if args.stage == "derive" and not os.path.isfile(find_doc(sp_path(target, "team-derivation.json5"))):
         sys.stderr.write("falta: %s ausente — o roster não veio de `cs.py team derive` "
                          "(specialize.1 deriva dos fatos; não escreva %s à mão)\n"
-                         % (zonas.rotulo("team-derivation.json5"), zonas.rotulo("team.json5")))
+                         % (zonas.rotulo("team-derivation.json5", target), zonas.rotulo("team.json5")))
         return 1
     out = validate(target, stage=args.stage)
     for k in sorted(out["rules"], key=int):
@@ -171,7 +171,7 @@ def _core(args):
             len(lines), "painel + s0_core" if used_panel else "sem painel consolidado: só s0_core dos cartões"))
         for d in refused:
             print("  recusada: %s — %s" % (d["text"][:100], d["why"]))
-        print("registro: .swarm/regeneracao/painel/core-promotion.json5")
+        print("registro: <pasta da fábrica>/regeneracao/painel/core-promotion.json5")
     return 0
 
 
@@ -226,7 +226,7 @@ def register(subparsers):
     cr.set_defaults(func=_card_revise)
     fa = sub.add_parser("facts", help="fatos de um agente calculados NA LEITURA (território + reads + citados)")
     fa.add_argument("agent")
-    fa.add_argument("--out", default=None, help="grava o pacote (JSON5) neste caminho (em .swarm/trabalho/temporario)")
+    fa.add_argument("--out", default=None, help="grava o pacote (JSON5) neste caminho (em temporario/ da pasta da fábrica)")
     fa.add_argument("--target", "--root", dest="target", default=argparse.SUPPRESS)
     fa.set_defaults(func=_facts)
     st = sub.add_parser("card-status", help="estado dos cartões; check com --all-drafted|--all-revised")
@@ -260,7 +260,7 @@ def register(subparsers):
     c1.add_argument("--file", "--from", dest="file", required=True)
     c2 = csub2.add_parser("from-panel", help="core = atual + candidatas do painel + camadas.s0_core dos cartões")
     c3 = csub2.add_parser("pack", help="pacote de entrada do core (atual + candidatas com fatos); não grava estado")
-    c3.add_argument("--out", required=True, help="arquivo JSON5 (em <alvo>/.swarm/trabalho/temporario ou fora do alvo)")
+    c3.add_argument("--out", required=True, help="arquivo JSON5 (em temporario/ da pasta da fábrica ou fora do alvo)")
     roster_parsers = [r1, r2, r3, r4, r5]
     for sp_ in roster_parsers:
         sp_.set_defaults(func=_roster)

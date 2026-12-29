@@ -44,7 +44,7 @@ ENGINE_FILES = ["hcore.py", "j5.py", "engine.py", "cmds.py", "views.py", "brief.
                 "envfail.py", "tree.py", "auto.py", "senha.py", "attest.py", "nomes.py"]
 DATA_FILES = [(os.path.join(HERE, "machines.json5"), "machines.json5"), (os.path.join(HERE, "routing.json5"), "routing.json5"),
               (os.path.join(MEMORY, "mem.py"), "mem.py"), (os.path.join(ENGINE, "nomes.json5"), "nomes.json5")]
-BRIEF_SCHEMA = "brief-schema.json5"  # nome LÓGICO: a zona (docs/) vem do mapa
+BRIEF_SCHEMA = "brief-schema.json5"  # nome LÓGICO: o lugar (motor/harness/) vem do mapa
 MOTOR_HARNESS = hcore.STATE_DIR + "/" + hcore.zrel(None, "harness")   # .swarm/motor/harness
 MOTOR_COMANDOS = hcore.STATE_DIR + "/" + hcore.zrel(None, "bin")      # .swarm/motor/comandos
 REFERENCES = os.path.join(os.path.dirname(os.path.dirname(HERE)), "references")
@@ -104,29 +104,11 @@ _WRITTEN = None
 # avisos do install (dry-run e real): o que ficou de fora de propósito para manter o fail-closed
 _AVISOS = []
 # pycache do motor (o pre-commit e os wrappers importam .swarm/harness/*.py) não entra no commit
-LEIA_ME = """# .swarm/ — o harness do codebase-specialists neste projeto
-
-Tudo o que a skill instala e gera mora aqui; o produto (`src/`, `tests/`…) fica limpo. Versione a pasta inteira:
-um `.gitignore` do projeto que a esconda faz o `cs.py harness install` recusar (exit 3).
-
-| zona | o que é | quem escreve |
-|---|---|---|
-| `motor/` | o que RODA: `harness/` (módulos, config, MANIFEST), `comandos/` (`cs-estado`, `cs-memoria`, `cs-sessao`, `cs-rota`, `cs-autonomo`, `cs-pre-commit`), `atalhos.mk` (alvos do make) | só `cs.py harness install` (protegida) |
-| `projeto/` | o que o scan SABE do código: `fatos/`, `conhecimento/`, `contexto/` (um .md por pasta do produto, `territorios/`), `aprovacoes/` (registros humanos, protegidos), `time.json5`, `execucao.json5` | a skill (scan/team) e o time |
-| `trabalho/` | o que MUDA no dia a dia: `estado/`, `backlog/`, `arquivo/` (itens), `memoria/`, `sessao/`, `INDICE.md`, `eventos.jsonl`; `temporario/` e `copias/` (ignoradas) | só `cs-estado`, `cs-memoria`, `cs-sessao` |
-| `regeneracao/` | só a skill relê ao rodar scan/upgrade/emit: `manifesto-emit.json5`, `inventario.json5`, `grafo.json5`, `roteiros/`, `sondas/`… | a skill |
-| `docs/` | leitura humana: `brief-schema.json5` | a skill |
-| `fonte/` | agentes, skills e regras escritos UMA vez; o `emit` gera as pastas das plataformas a partir daqui | a skill (o `emit` valida) |
-| `.engine/` | runtime do motor (projeção, ledger, trava) | o motor; não se edita |
-
-Comandos (terminal): `.swarm/motor/comandos/cs-estado proximo`. Atalhos do make: `include .swarm/motor/atalhos.mk`
-(o `Makefile` da raiz só nasce com `cs.py harness install --makefile`). Atos humanos (aprovar, emendar…) só no terminal.
-"""
 # CA-11: o que JÁ existe na .swarm/ só é candidato do `git check-ignore` se for CONTEÚDO DO HARNESS — uma allowlist
 # de EXTENSÕES (não de caminhos: as zonas vêm do mapa), num lugar só. Lixo de sistema/editor (`.DS_Store`, `*.swp`,
 # `*~`), trava (`.lock`) e temporário de escrita atômica (`.tmp`) ficam de fora: ignorá-los não esconde o harness.
 # De onde vem cada uma (o que install, emit, motor e a skill gravam sob .swarm/):
-#   .md     LEIA-ME, INDICE, contexto/, fonte/ (agentes, skills), roteiros/, report.md, adaptadores/
+#   .md     INDICE, contexto/, roteiros/, adaptadores/
 #   .json5  config, MANIFEST, machines/routing/nomes, time, execucao, fatos, inventario, grafo, handoffs de etapas
 #   .json   estado (itens), memória, sessão, .engine/projection.json, selftest
 #   .jsonl  eventos, aprovações, ledger, harness-ledger, entrevista, spotcheck, memória (knowledge/episodes)
@@ -151,7 +133,7 @@ class ForeignHarness(OutsideRefused):
 
     def __init__(self, signals):
         como = (" — substitua com `cs.py harness install --replace-harness --include-emitted` (backup em %s/"
-                "harness-anterior/) ou, se for o legado desta skill, `cs.py upgrade`" % _rel_dir("backups"))
+                "harness-anterior/) ou, se for o legado desta skill, `cs.py upgrade`" % _rotulo_copias())
         steps = [{"path": rel, "action": "harness", "reason": why + como} for rel, why in signals]
         OutsideRefused.__init__(self, steps)
         self.signals = signals
@@ -201,6 +183,11 @@ def _rel_dir(logico):
     return hcore.STATE_DIR + "/" + hcore.zrel(None, logico)
 
 
+def _rotulo_copias():
+    """Rótulo portável da pasta das cópias (backups): mora na pasta da fábrica do alvo, não em `.swarm/` (D-103)."""
+    return "fabrica:" + (hcore._fabrica_sub(hcore.zrel(None, "backups")) or hcore.zrel(None, "backups"))
+
+
 def _rel(root, path):
     return os.path.relpath(path, root).replace(os.sep, "/")
 
@@ -220,6 +207,28 @@ def _note(path, data, old=None, merged=False):
     _WRITTEN["files"][rel] = data
 
 
+def _trava(root, path):
+    """CA-07: trava de escrita (`cslib.paths.ensure_inside_specialists`) — só `<alvo>/.swarm/**` e a pasta da fábrica
+    DESTE alvo; symlink (no arquivo ou num pai), `..` e outro alvo recusam. → caminho com o pai resolvido (é nele que
+    se grava). Recusa = `hcore.StateError` (exit != 0 no `harness install`, sem traceback; como no `replace`)."""
+    from cslib import paths as cpaths
+    from cslib.errors import CsError
+    try:
+        return cpaths.ensure_inside_specialists(root, path)
+    except CsError as e:
+        raise hcore.StateError("escrita recusada pela trava da fábrica: %s%s; nada foi atestado" % (
+            e.message, (" (%s)" % e.hint) if e.hint else ""))
+
+
+def _sob_trava(root, path):
+    """O destino é da `.swarm/` do alvo ou da pasta da fábrica dele (lexical)? Os de fora (`.claude/`, `Makefile`,
+    `.git/hooks/`) não passam pela trava da fábrica: são os arquivos do próprio alvo, listados pelo `outside`."""
+    from cslib import fabrica
+    sw = os.path.join(root, hcore.STATE_DIR)
+    p = os.path.abspath(path)
+    return p == sw or p.startswith(sw + os.sep) or fabrica.aponta_para_fabrica(root, p)
+
+
 def _write(path, data, mode=None, reason="", merged=False):
     old = None
     if os.path.isfile(path):
@@ -231,9 +240,12 @@ def _write(path, data, mode=None, reason="", merged=False):
     if _PLAN is not None:
         _plan(path, "update" if old is not None else "create", reason)
         return True
-    hcore.atomic_write_bytes(path, data)
+    dest = path
+    if _WRITTEN is not None and _sob_trava(_WRITTEN["root"], path):
+        dest = _trava(_WRITTEN["root"], path)  # CA-07: antes de criar pasta ou gravar
+    hcore.atomic_write_bytes(dest, data)
     if mode:
-        os.chmod(path, mode)
+        os.chmod(dest, mode)
     return True
 
 
@@ -275,14 +287,12 @@ def copy_engine(root, changes):
 
 
 def write_docs(root, changes):
-    """LEIA-ME.md (mapa das zonas) e docs/brief-schema.json5 (citado pelo motor e antes ausente no alvo)."""
-    if _write(os.path.join(root, hcore.STATE_DIR, "LEIA-ME.md"), LEIA_ME.encode("utf-8"), 0o644,
-              reason="mapa da .swarm/: o que é cada zona"):
-        changes.append(hcore.STATE_DIR + "/LEIA-ME.md")
+    """brief-schema.json5 em `motor/harness/` (citado pelo motor e antes ausente no alvo). Só a árvore canônica: nenhum
+    LEIA-ME.md nem `docs/` (D-92)."""
     src = os.path.join(REFERENCES, BRIEF_SCHEMA)
     if os.path.isfile(src):
         dst = hcore.zpath(root, BRIEF_SCHEMA)
-        if _write(dst, _read(src), 0o644, reason="contrato do brief da tarefa (docs/)"):
+        if _write(dst, _read(src), 0o644, reason="contrato do brief da tarefa (motor/harness/)"):
             changes.append(_rel(root, dst))
 
 
@@ -334,7 +344,7 @@ def write_config(root, changes):
         changes.append(_rel(root, p))
     elif added or not os.path.isfile(p):
         old = _read(p) if os.path.isfile(p) else None
-        hcore.write_json5(p, cfg, "config.json5 do harness (protegido: só reinstalação ou edição humana fora do agente)")
+        hcore.write_json5(_trava(root, p), cfg, "config.json5 do harness (protegido: só reinstalação ou edição humana fora do agente)")
         _note(p, _read(p), old, merged=True)
         changes.append(_rel(root, p))
 
@@ -381,8 +391,44 @@ def write_bins(root, changes, settings=True):
         changes.append(".claude/hooks/" + OLD_HOOK_FILE + " (removido)")
 
 
+def _destino_backup_settings(root):
+    """Destino do backup do settings.json (pasta da fábrica, zona `copias`), já pela trava (CA-07)."""
+    bdir = os.path.join(hcore.zpath(root, "backups"), "settings")
+    return _trava(root, os.path.join(bdir, "settings.json.bak-%s" % time.strftime("%Y%m%d%H%M%S")))
+
+
+def _trava_backup_settings(root, path_env=False):
+    """Pré-checagem do `_apply` (CA-07): se o merge vai fazer backup do settings.json, o destino passa pela trava
+    ANTES da 1ª escrita do install (recusa = nada gravado). settings.json ilegível: o erro continua com o
+    `merge_settings` (mesmo ponto de antes)."""
+    p = os.path.join(root, ".claude", "settings.json")
+    if not os.path.isfile(p):
+        return
+    try:
+        cur, new = _settings_merged(root, p, path_env)
+    except hcore.StateError:
+        return
+    if new != cur:
+        _destino_backup_settings(root)
+
+
 def merge_settings(root, changes, path_env=False):
     p = os.path.join(root, ".claude", "settings.json")
+    cur, new = _settings_merged(root, p, path_env)
+    if new != cur:
+        if os.path.isfile(p) and _PLAN is None:
+            dst = _destino_backup_settings(root)  # CA-07: trava ANTES do makedirs e da cópia
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy2(p, dst)
+        _write(p, (json.dumps(new, indent=2, ensure_ascii=False) + "\n").encode("utf-8"),
+               reason="merge dos hooks cs-guarda%s (evite: --no-settings)" % (
+                   " + backup em %s/settings/settings.json.bak-*" % _rotulo_copias() if os.path.isfile(p)
+                   else ""), merged=True)
+        changes.append(".claude/settings.json")
+
+
+def _settings_merged(root, p, path_env=False):
+    """(settings atual, settings com os hooks cs-guarda mesclados) — sem escrever nada."""
     cur = {}
     if os.path.isfile(p):
         try:
@@ -413,16 +459,7 @@ def merge_settings(root, changes, path_env=False):
     # a hooks/Bash (só após trust do workspace). Os artefatos chamam `.swarm/motor/comandos/cs-*` por caminho.
     if path_env and "PATH" not in env:
         env["PATH"] = hcore.zpath(root, "bin") + os.pathsep + os.environ.get("PATH", "/usr/bin:/bin")
-    if new != cur:
-        if os.path.isfile(p) and _PLAN is None:
-            bdir = os.path.join(hcore.zpath(root, "backups"), "settings")
-            os.makedirs(bdir, exist_ok=True)
-            shutil.copy2(p, os.path.join(bdir, "settings.json.bak-%s" % time.strftime("%Y%m%d%H%M%S")))
-        _write(p, (json.dumps(new, indent=2, ensure_ascii=False) + "\n").encode("utf-8"),
-               reason="merge dos hooks cs-guarda%s (evite: --no-settings)" % (
-                   " + backup em %s/settings/settings.json.bak-*" % _rel_dir("backups") if os.path.isfile(p)
-                   else ""), merged=True)
-        changes.append(".claude/settings.json")
+    return cur, new
 
 
 def _existing_targets(text):
@@ -541,9 +578,59 @@ def init_target_state(root):
     return bool(tree.init(root))
 
 
+def _destinos_da_instalacao(root, platforms):
+    """CA-07: TODOS os destinos que o install (cópia do motor, docs, config, comandos, atalhos, adapters) e o init
+    do estado (`tree.init` / `engine.init_state`) gravam ou apagam sob a `.swarm/` e na fábrica. O `tree.migrate` não
+    entra: o install nunca migra (board plano legado vai para `engine.init_state`), e travar o backup dele criaria a
+    pasta da fábrica à toa.
+    Os caminhos saem do mapa (`hcore.zpath`, `hcore.tree_paths`, `hcore.state_paths`, `hcore.TREE_ZONES`), nunca
+    de uma tabela daqui. O backup do settings fica com `_trava_backup_settings` (só existe se o merge mudar algo)."""
+    h = hcore.zpath(root, "harness")
+    out = [os.path.join(h, fn) for fn in ENGINE_FILES]                      # copy_engine
+    out += [os.path.join(h, name) for _src, name in DATA_FILES]
+    out += [os.path.join(h, "MANIFEST.json5"), os.path.join(h, ".gitignore")]
+    out.append(hcore.zpath(root, BRIEF_SCHEMA))                             # write_docs
+    out.append(hcore.zpath(root, "harness/config.json5"))                    # write_config (state_paths["config"])
+    b = hcore.zpath(root, "bin")                                            # write_bins (grava e apaga)
+    out += [os.path.join(b, n) for n in BINS + OLD_BINS]
+    out.append(hcore.zpath(root, "specialists.mk"))                         # write_makefile (motor/atalhos.mk)
+    ad = hcore.zpath(root, "harness/adapters")                              # write_adapters
+    out += [os.path.join(ad, "%s.md" % p) for p in platforms or [] if p in ADVISORY]
+    tp = hcore.tree_paths(root)                                             # tree.init: .engine/ + projeção + lock
+    out += [tp[k] for k in ("state_dir", "board", "events", "index", "ledger", "autonomy", "lock", "evidence",
+                            "selftest")]
+    out += [hcore.zpath(root, z) for z in hcore.TREE_ZONES]                 # tree.init: as zonas
+    sd = hcore.zpath(root, "state")                                         # engine.init_state (board plano legado)
+    out += [os.path.join(sd, n) for n in ("board.json5", "events.jsonl", "harness-ledger.jsonl", ".lock")]
+    out.append(os.path.join(hcore.zpath(root, "memory"), "agents"))         # memória dos agentes
+    return out
+
+
+def _pre_checar(root, platforms, dry):
+    """CA-07: pré-checagem do `_apply`, ANTES da 1ª escrita: cada destino da instalação passa pela trava
+    (`_trava`: resolve o pai pelo realpath, então um symlink em QUALQUER diretório do caminho — `.swarm/.engine`,
+    `.swarm/trabalho`, `.swarm/trabalho/memoria` — recusa, como um `..` ou outro alvo). Recusa = `hcore.StateError`
+    (exit 2, sem traceback): nada gravado no outro alvo nem no próprio alvo, nada atestado. No plano (dry) roda
+    também — o `install` real calcula o plano antes, então recusa ali —, mas sem os destinos da fábrica: a trava da
+    fábrica cria a pasta da fábrica, e o plano não escreve nada."""
+    for p in _destinos_da_instalacao(root, platforms):
+        if not _sob_trava(root, p):
+            continue
+        sw = os.path.join(root, hcore.STATE_DIR)
+        if dry and not (os.path.abspath(p) == sw or os.path.abspath(p).startswith(sw + os.sep)):
+            continue
+        try:
+            _trava(root, p)
+        except hcore.StateError as e:
+            raise hcore.StateError("pré-checagem do install: %s; nada foi escrito" % e)
+
+
 def _apply(root, platforms, settings, makefile, git_hook, path_env):
     dry = _PLAN is not None
     changes = []
+    _pre_checar(root, platforms, dry)  # CA-07: o estado e a memória também, antes de qualquer escrita
+    if settings and not dry:
+        _trava_backup_settings(root, path_env)  # CA-07: a recusa do backup vem antes de qualquer escrita
     copy_engine(root, changes)
     write_docs(root, changes)
     write_config(root, changes)
@@ -557,7 +644,7 @@ def _apply(root, platforms, settings, makefile, git_hook, path_env):
         sys.path.insert(0, hcore.zpath(root, "harness"))
         if init_target_state(root):
             changes.append(_rel_dir("state") + " (init)")
-        os.makedirs(os.path.join(hcore.zpath(root, "memory"), "agents"), exist_ok=True)
+        os.makedirs(_trava(root, os.path.join(hcore.zpath(root, "memory"), "agents")), exist_ok=True)
     targets = write_makefile(root, changes, opt_in=makefile)
     write_adapters(root, platforms, changes)
     _git_hook(root, git_hook, dry, changes)
@@ -611,10 +698,11 @@ def _elo_antigo_do_harness(root, gh):
 
 def _candidatos_gitignore(root):
     """Caminhos (relativos ao alvo) que o install, o emit e o estado gravam dentro da .swarm/ — o que um .gitignore do
-    projeto não pode esconder. Só os versionáveis: `temporario/` e `copias/` (ignoradas de propósito) ficam de fora.
-    Os nomes de zona vêm do mapa único."""
+    projeto não pode esconder. Só os versionáveis: as zonas ignoráveis de propósito (`_zonas_ignoraveis`) ficam de
+    fora, e as zonas da fábrica (`regeneracao/`, `temporario/`, `copias/`) nem moram no alvo (D-103). Os nomes de zona
+    vêm do mapa único."""
     zr = lambda l: _rel_dir(l)
-    out = [hcore.STATE_DIR + "/LEIA-ME.md", zr("specialists.mk")]
+    out = [zr("specialists.mk")]
     out += ["%s/%s" % (zr("harness"), fn) for fn in ENGINE_FILES + [n for _, n in DATA_FILES] + ["MANIFEST.json5",
             "config.json5"]]
     out += ["%s/%s" % (zr("bin"), n) for n in BINS]
@@ -622,9 +710,8 @@ def _candidatos_gitignore(root):
     out += ["%s/%s" % (zr("state"), "item-da-ana.json"), "%s/item.json5" % zr("backlog"), "%s/item.json" % zr("archive"),
             zr("events.jsonl"), zr("INDEX.md"), "%s/licao.json" % zr("memory"), "%s/carimbo.json" % zr("session"),
             zr("team.json5"), zr("run.json5"), "%s/regras.json5" % zr("facts"), "%s/arvore.json5" % zr("knowledge"),
-            zr("approvals.jsonl"), zr("team-approvals.jsonl"), zr("acceptance.json5"), zr("emit/manifest.json5"),
-            zr("facts/inventory.json5"), zr("facts/graph.json5"), zr("playbooks") + "/dev.md", zr("ledger.jsonl"),
-            hcore.STATE_DIR + "/fonte/skills/x/SKILL.md", hcore.STATE_DIR + "/fonte/agentes/x.md",
+            zr("approvals.jsonl"), zr("team-approvals.jsonl"), zr("acceptance.json5"),
+            zr("facts/inventory.json5"), zr("facts/graph.json5"), zr("playbooks") + "/dev.md",
             hcore.STATE_DIR + "/" + hcore.TREE_RUNTIME + "/projection.json"]
     ignoraveis = _zonas_ignoraveis()
     out += _sentinelas_das_zonas(ignoraveis)
@@ -635,11 +722,12 @@ def _candidatos_gitignore(root):
 
 def _zonas_ignoraveis():
     """Zonas que podem ser ignoradas de propósito, DERIVADAS das fontes que já as definem (nenhum literal de zona aqui):
-    - `sanitize.core.GITIGNORE_ENTRIES`: o que é local por desenho (o sanitize grava no `.swarm/.gitignore`):
-      `trabalho/temporario/`, `trabalho/memoria/index/` (cache), `trabalho/copias/` (o `__pycache__/` é por nome, não
-      zona: o walk já o pula);
+    - `sanitize.core.GITIGNORE_ENTRIES`: o que é local por desenho e mora no alvo (o sanitize grava no
+      `.swarm/.gitignore`): hoje `trabalho/memoria/index/` (cache); o `__pycache__/` é por nome, não zona (o walk já o
+      pula). `trabalho/temporario/` e `trabalho/copias/` saíram do alvo — moram na pasta da fábrica (D-103) e
+      `GITIGNORE_ENTRIES` já as filtra;
     - `emit.apply.EMIT_DIR`: as subpastas `backups/` (`--force`) e `conflicts/` que `emit/apply.py` (`_backup`,
-      `write_conflicts`) grava — cópias de recuperação e rascunho de resolução, temporárias como `trabalho/copias`.
+      `write_conflicts`) grava — cópias de recuperação e rascunho de resolução, ignoráveis de propósito.
     install.py mora em `scripts/harness/` do pacote da skill: `scripts/` (onde estão `sanitize` e `emit`) é o pai."""
     scripts = os.path.dirname(HERE)
     if scripts not in sys.path:
@@ -665,8 +753,10 @@ def _sentinelas_das_zonas(ignoraveis):
         for n in range(1, len(partes)):
             pastas.add("/".join(partes[:n]))
         (arquivos if "." in partes[-1] else pastas).add(pt.strip("/"))
-    out = ["%s/%s/sentinela.md" % (hcore.STATE_DIR, d) for d in sorted(pastas) if not _sob(d, ignoraveis)]
-    out += ["%s/%s" % (hcore.STATE_DIR, f) for f in sorted(arquivos) if not _sob(f, ignoraveis)]
+    # zona da fábrica (regeneracao, temporario, copias) não mora no alvo: nada a esconder ali (D-103)
+    fora = lambda c: _sob(c, ignoraveis) or zonas.destino_fabrica(c) is not None
+    out = ["%s/%s/sentinela.md" % (hcore.STATE_DIR, d) for d in sorted(pastas) if not fora(d)]
+    out += ["%s/%s" % (hcore.STATE_DIR, f) for f in sorted(arquivos) if not fora(f)]
     return out
 
 

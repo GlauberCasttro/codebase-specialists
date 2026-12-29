@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CS = os.path.join(SCRIPTS, "cs.py")
@@ -20,6 +21,14 @@ class TestLedgerSeparado(unittest.TestCase):
             fh.write("x = 1\n")
         self.env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
         self.env.pop("CLAUDE_PROJECT_DIR", None)
+        # a pasta da fábrica (D-103): a do ambiente, ou uma temporária; o processo e o subprocesso usam a MESMA
+        fab = os.environ.get("CS_FABRICA_DIR") or tempfile.mkdtemp(prefix="cs-ledger-fab-")
+        if not os.environ.get("CS_FABRICA_DIR"):
+            self.addCleanup(shutil.rmtree, fab, True)
+        self.env["CS_FABRICA_DIR"] = fab
+        patcher = mock.patch.dict(os.environ, {"CS_FABRICA_DIR": fab})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def tearDown(self):
         shutil.rmtree(self.root, ignore_errors=True)
@@ -32,7 +41,12 @@ class TestLedgerSeparado(unittest.TestCase):
         for argv in (["init"], ["stage", "load", "init"], ["stage", "check", "init.2", "--answer", "as 4"]):
             r = self.cs(*argv)
             self.assertEqual(r.returncode, 0, r.stdout.decode())
-        self.assertTrue(os.path.isfile(os.path.join(self.root, ".swarm", "regeneracao", "ledger.jsonl")))  # mapa: ledger.jsonl → regeneracao/
+        import importlib
+        sys.path.insert(0, os.path.join(SCRIPTS, "harness", "engine"))
+        hcore = importlib.import_module("hcore")
+        # mapa: ledger.jsonl → regeneracao/, que mora na pasta da fábrica (D-103), não no alvo
+        self.assertTrue(os.path.isfile(os.path.join(hcore.pasta_fabrica(self.root), "regeneracao", "ledger.jsonl")))
+        self.assertFalse(os.path.exists(os.path.join(self.root, ".swarm", "regeneracao")))
         r = self.cs("harness", "install", "--no-makefile", "--allow-outside")
         self.assertEqual(r.returncode, 0, r.stdout.decode())
         # mais linhas do cs.py DEPOIS do install (fluxo normal: stage check/done continuam logando)

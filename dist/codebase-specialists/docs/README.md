@@ -19,7 +19,7 @@ qual (ex.: "exemplo da fixture py-billing, iteração 4").
 | [01-conceitos.md](01-conceitos.md) | fatos com evidência, camadas L0–L10, território × conhecimento, cartão = mapa, camadas S0–S5, gates G1–G16, regra de GO, aprovação simulada |
 | [fases/00-visao-geral.md](fases/00-visao-geral.md) | as 6 etapas, o ciclo `stage load → sub-etapas → stage done`, quem faz o quê |
 | [fases/01-init.md](fases/01-init.md) · [02-scan](fases/02-scan.md) · [03-specialize](fases/03-specialize.md) · [04-round-table](fases/04-round-table.md) · [05-validate](fases/05-validate.md) · [06-approve](fases/06-approve.md) | uma etapa por arquivo: sub-etapas, comandos, checks, arquivos, exemplos e erros comuns |
-| [02-harness.md](02-harness.md) | árvore do alvo em zonas (`motor/`, `projeto/`, `trabalho/`, `regeneracao/`, `fonte/`), máquinas de estado (sessão M1, delegação M2, task M3, processo), modo autônomo, guards/hooks, enforcement por plataforma, escritas fora de `.swarm/` |
+| [02-harness.md](02-harness.md) | árvore canônica do alvo em zonas (`motor/`, `projeto/`, `trabalho/`) e a pasta da fábrica fora do repositório (rastro, rascunho, backups), máquinas de estado (sessão M1, delegação M2, task M3, processo), modo autônomo, guards/hooks, enforcement por plataforma, escritas fora de `.swarm/` |
 | [03-memoria-e-licoes.md](03-memoria-e-licoes.md) | `cs-memoria`: busca BM25, tipos de entrada, lições por agente, teto, decaimento, promoção, `/registrar-licao` |
 | [04-roteador-de-modelos.md](04-roteador-de-modelos.md) | `cs-rota`: faixas, tiers, Thompson sampling, regras fixas, como declarar `model` no despacho |
 | [05-sessao-e-retomada.md](05-sessao-e-retomada.md) | `cs-sessao salvar/carregar`, retomada da execução da skill (`stage load`), janelas de contexto |

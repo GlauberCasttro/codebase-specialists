@@ -1,6 +1,6 @@
 """`probes check --all [--final]` e `probes baseline-filter --check` (validate.2–validate.4).
 
-Ciclos: .swarm/regeneracao/sondas/cycles.json5 = {<agente>: [{at, probes_sha256, answers_sha256, decision, retakes}]}.
+Ciclos: <pasta da fábrica>/regeneracao/sondas/cycles.json5 = {<agente>: [{at, probes_sha256, answers_sha256, decision, retakes}]}.
 Um ciclo = um exame com um conjunto de sondas DIFERENTE dos anteriores (sondas novas a cada refino).
 Re-pontuar o mesmo conjunto (respostas novas para as mesmas sondas) não abre ciclo: conta como `retakes`.
 Regra de 2 ciclos (--final): exame inicial + MAX_REFINE_CYCLES refinos; agente que ainda reprova depois
@@ -111,12 +111,12 @@ def guard_stale(target, bank, agent, answers_file):
     if drift:
         raise CsError("%s: %s; nada foi pontuado nem registrado" % (agent, drift),
                       "o cartão mudou depois do exam-pack: reexamine o cartão atual (`cs.py probes exam-pack %s "
-                      "--out <alvo>/.swarm/trabalho/temporario/exam/%s`)" % (agent, agent), code=1)
+                      "--out <pasta da fábrica>/temporario/exam/%s`)" % (agent, agent), code=1)
     why = stale_reason(target, bank, agent, answers_file)
     if why:
         raise CsError("%s: respostas velhas — %s; nada foi pontuado nem registrado" % (agent, why),
                       "reexamine com as sondas atuais: `cs.py probes exam-pack %s --out "
-                      "<alvo>/.swarm/trabalho/temporario/exam/%s`" % (agent, agent),
+                      "<pasta da fábrica>/temporario/exam/%s`" % (agent, agent),
                       code=1)
 
 

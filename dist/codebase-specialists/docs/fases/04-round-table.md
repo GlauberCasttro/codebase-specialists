@@ -30,12 +30,12 @@ confirmadas.
 | | |
 |---|---|
 | Quem | sub — por cartão: 2 revisores adjacentes no grafo + 1 cético (de preferência outro modelo; registre o modelo) |
-| Antes (main) | `cs.py panel plan` (gera `.swarm/projeto/conhecimento/deps.json5` se faltar) e, por revisão, `cs.py panel pack <agente> --role adjacente --reviewer <revisor> --out <alvo>/.swarm/trabalho/temporario/pack/<agente>.<revisor>` ou `cs.py panel pack <agente> --role cetico --out <alvo>/.swarm/trabalho/temporario/pack/<agente>.cetico` |
+| Antes (main) | `cs.py panel plan` (gera `.swarm/projeto/conhecimento/deps.json5` se faltar) e, por revisão, `cs.py panel pack <agente> --role adjacente --reviewer <revisor> --out {tmp}/pack/<agente>.<revisor>` ou `cs.py panel pack <agente> --role cetico --out {tmp}/pack/<agente>.cetico` |
 | Pacote | `repo/` (cópia do alvo **sem** `.swarm/`), `card.json5` (cartão + fatos), `facts.json5`; o adjacente recebe também `reviewer.json5` (cartão do revisor, como dado). O cético não vê `lacunas` nem notas do autor e nunca abre o alvo |
 | Saída do subagente | `{tmp}/panel/<agente>.<revisor>.json5` (ou `.cetico.json5`) com `revisao: {afirmacoes_sem_evidencia, conflitos_com_meu_territorio, regras_cross_cutting_faltando}` + `injection_attempts` |
 | Registro (main) | `cs.py panel record <agente> --reviewer <revisor> --file <abs>` (o cético: `--reviewer cetico`); `--role cetico\|adjacente` é conferido contra o plano |
 | Check | `cs.py panel status --all-reviewed` |
-| Grava | `.swarm/regeneracao/painel/` (plano, objeções por revisor) |
+| Grava | `fabrica:regeneracao/painel/` (plano, objeções por revisor) |
 
 `panel record` recusa arquivo de outro par (agente, revisor). Objeção sem evidência não entra; listas vazias
 são resposta válida. Prompts completos: `references/prompts.json5 → "rt.1-adjacente"` e `"rt.1-cetico"`.
@@ -47,7 +47,7 @@ são resposta válida. Prompts completos: `references/prompts.json5 → "rt.1-ad
 | Quem | main |
 | Comando | `cs.py probes existence` |
 | Check | `cs.py probes existence --feed` — antes do rt.4, basta a falta estar medida e entregue ao autor no consolidado; depois do rt.4 vale o G2 (ratio 1,0) |
-| Grava | `.swarm/regeneracao/sondas/existence.json5` |
+| Grava | `fabrica:regeneracao/sondas/existence.json5` |
 
 Extrai de `.swarm/projeto/time.json5` todo path/glob, símbolo (entre crases) e comando citado e confere: arquivo existe (linha
 ≤ tamanho), glob casa ≥1 arquivo, símbolo existe no grafo ou no produto, comando é `verified` em
@@ -60,7 +60,7 @@ Extrai de `.swarm/projeto/time.json5` todo path/glob, símbolo (entre crases) e 
 | Quem | main |
 | Comandos | `cs.py panel consolidate` e `cs.py team core from-panel` |
 | Check | `cs.py panel consolidate --check --core` (consolidado presente e fresco **e** promoção ao core registrada) |
-| Grava | `.swarm/regeneracao/painel/<agente>.json5` (objeções confirmadas), `.swarm/regeneracao/painel/core-candidates.json5`, `.swarm/regeneracao/painel/core-promotion.json5`, `core.lines` |
+| Grava | `fabrica:regeneracao/painel/<agente>.json5` (objeções confirmadas), `fabrica:regeneracao/painel/core-candidates.json5`, `fabrica:regeneracao/painel/core-promotion.json5`, `core.lines` |
 
 ### rt.4 — revisão única do autor
 
@@ -82,7 +82,7 @@ trocado caminhos citados.
 As rodadas `--full` da iteração 3 rodaram a mesa redonda (py-billing completa: 10/10 agentes provados, NO-GO
 por "1 ref inválida em 504" — `iteration-3/RESULTADOS.json5`). Nas notas do go-polyglot (iteração 3) há o caso
 que motivou a regra de escrita: "Mesa redonda: um revisor adjacente rodou um script de validação sobre
-`.swarm/regeneracao/painel/raw/*.json` inteiro e regravou 5 saídas".
+`fabrica:regeneracao/painel/raw/*.json` inteiro e regravou 5 saídas".
 
 ## Erros comuns e como resolver
 
@@ -91,7 +91,7 @@ que motivou a regra de escrita: "Mesa redonda: um revisor adjacente rodou um scr
 | `panel plan` sem grafo de dependências | defeito da iteração 2 ("`panel plan` exige `team maps` antes") | hoje o `panel plan` gera `.swarm/projeto/conhecimento/deps.json5` se faltar; se não houver grafo L1, rode `cs.py team maps` |
 | revisor regravou saídas de outros | violação da regra de escrita | cada revisor grava só `{tmp}/panel/<agente>.<revisor>.json5`; `panel record` recusa arquivo de outro par |
 | laço `for p in $pairs` em zsh gerou pacote com nome lixo | zsh não divide string | itere sobre o plano em JSON ou escreva um comando por par |
-| 429 / limite de subagentes | concorrência | reduza o lote (3→2→1), registre em `.swarm/trabalho/temporario/dispatch.jsonl`, reenvie só o que falhou |
+| 429 / limite de subagentes | concorrência | reduza o lote (3→2→1), registre em `fabrica:temporario/dispatch.jsonl`, reenvie só o que falhou |
 | `team card revise` recusa segunda revisão | revisão única por painel | trate todas as objeções numa revisão; a do refino (validate.4) é outra |
 | rt.2 só passa depois das revisões | ordem | rode `probes existence` de novo depois do rt.4 |
 

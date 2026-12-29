@@ -60,14 +60,17 @@ def sp_path(target, *parts):
 
 
 def _ensure_inside(target, path):
+    from cslib import fabrica
+    if fabrica.aponta_para_fabrica(target, path):
+        return fabrica.ensure_inside_fabrica(target, path)
     sp = os.path.realpath(sp_path(target))
     parent = os.path.realpath(os.path.dirname(os.path.abspath(path)))
     full = os.path.join(parent, os.path.basename(path))
     if os.path.islink(full):
         raise CsError("recusa escrever em symlink: %s" % full)
     if not (full == sp or full.startswith(sp + os.sep)):
-        raise CsError("escrita fora de .swarm/ recusada: %s" % path,
-                      "bug do chamador: a skill só escreve em <alvo>/.swarm/")
+        raise CsError("escrita fora de .swarm/ e da pasta da fábrica recusada: %s" % path,
+                      "bug do chamador: a skill só escreve em <alvo>/.swarm/ e na pasta da fábrica do alvo")
     return full
 
 
@@ -109,9 +112,9 @@ def find_doc(path):
 
 
 def write_json(target, path, obj, comment=None):
-    """Escrita atômica e determinística (JSON5); só dentro de <target>/.swarm/."""
+    """Escrita atômica e determinística (JSON5); só dentro de <target>/.swarm/ e da pasta da fábrica do alvo."""
+    full = _ensure_inside(target, path)   # a trava vem ANTES de criar qualquer pasta (symlink não ganha diretório)
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    full = _ensure_inside(target, path)
     if comment is None:
         comment = "%s — gerado por codebase-specialists (não editar à mão)" % os.path.basename(path)
     data = dumps(obj, comment).encode("utf-8")

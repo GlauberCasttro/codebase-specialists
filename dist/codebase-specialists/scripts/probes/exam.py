@@ -1,8 +1,8 @@
 """exam-pack, check (pontuação mecânica + gate G4) e baseline-filter.
 
-Respostas: .swarm/regeneracao/sondas/exams/<agente>.answers.json5 = [{id, answer, evidence: ["arq:linha"|"cmd"]}].
-Baseline:  .swarm/regeneracao/sondas/exams/<agente>.baseline.json5 (mesmo formato; sem cartão e sem repo).
-Painel:    .swarm/regeneracao/sondas/panel/<agente>.json5 = {id: "PASS"|"FAIL"} (sobrepõe sondas `why`).
+Respostas: <pasta da fábrica>/regeneracao/sondas/exams/<agente>.answers.json5 = [{id, answer, evidence: ["arq:linha"|"cmd"]}].
+Baseline:  <pasta da fábrica>/regeneracao/sondas/exams/<agente>.baseline.json5 (mesmo formato; sem cartão e sem repo).
+Painel:    <pasta da fábrica>/regeneracao/sondas/panel/<agente>.json5 = {id: "PASS"|"FAIL"} (sobrepõe sondas `why`).
 """
 import os
 import re
@@ -33,12 +33,43 @@ SHA_RE = re.compile(r"\b[0-9a-f]{7,40}\b")
 
 
 def _out_allowed(root, out):
-    """`--out` fora do alvo, ou dentro de `<alvo>/.swarm/trabalho/temporario` (área de rascunho, excluída da cópia).
-    Em qualquer outro lugar do alvo a cópia ficaria dentro do repo examinado (e o gabarito a um `../`)."""
-    if out != root and not out.startswith(root + os.sep):
-        return True
-    tmp = sp_path(root, "tmp")
-    return out.startswith(tmp + os.sep)
+    """`--out` fora do alvo (a pasta de rascunho `temporario/` da fábrica é fora do alvo, D-103). Qualquer lugar
+    dentro do alvo (inclusive `<alvo>/.swarm/trabalho/temporario`) deixaria a cópia dentro do repo examinado (e o
+    gabarito a um `../`)."""
+    return out != root and not out.startswith(root + os.sep)
+
+
+def _trava_fabrica(target, path):
+    """Trava de escrita/remoção da fábrica (CA-07) para um destino que cai, lexicalmente, na pasta da fábrica DESTE
+    alvo → caminho real travado; None se o destino não é da fábrica (ex.: `--out` explícito do usuário fora dela:
+    comportamento de antes, D-108). Recusa (CsError) `..` no caminho dado, symlink em QUALQUER componente da pasta da
+    fábrica até o destino (a checagem antiga olhava só o último) e realpath fora da pasta da fábrica deste alvo; por
+    fim passa por `cslib.fabrica.ensure_inside_fabrica`. Chamar ANTES de rmtree/makedirs/clone/escrita."""
+    from cslib import fabrica
+    p = os.path.abspath(os.path.expanduser(path))
+    if not fabrica.aponta_para_fabrica(target, p):
+        return None
+    if ".." in str(path).replace("\\", "/").split("/"):
+        raise CsError("`..` no caminho da pasta da fábrica recusado: %s" % path,
+                      "use o caminho direto, sem `..`, dentro da pasta da fábrica deste alvo")
+    real_fab = fabrica.pasta_fabrica_real(target)
+    base = fabrica.pasta_fabrica(target)
+    if not (p == base or p.startswith(base.rstrip(os.sep) + os.sep)):
+        base = real_fab
+    cur = base
+    for comp in [""] + [c for c in os.path.relpath(p, base).split(os.sep) if c not in ("", ".")]:
+        cur = os.path.join(cur, comp) if comp else cur
+        if os.path.islink(cur):
+            raise CsError("symlink na pasta da fábrica recusado: %s" % cur,
+                          "remova o symlink; a fábrica só apaga e grava na pasta da fábrica deste alvo (%s)" % base)
+        if not os.path.lexists(cur):
+            break
+    real = os.path.realpath(p)
+    if not (real == real_fab or real.startswith(real_fab + os.sep)):
+        raise CsError("fora da pasta da fábrica deste alvo recusado: %s" % path,
+                      "a fábrica só escreve em <alvo>/.swarm/ e em %s" % base)
+    fabrica.ensure_inside_fabrica(target, p)
+    return real
 
 
 def _git(cwd, args, check=True):
@@ -124,6 +155,7 @@ def copy_for_exam(root, dest):
     Sem git, ou com `.swarm/` no histórico: `git init` vazio na cópia — `git log` falha ("sem commits") em vez
     de mostrar commits de outro repositório."""
     import shutil
+    _trava_fabrica(root, dest)  # destino na pasta da fábrica (padrão): trava ANTES do clone/makedirs/cópia (CA-07)
     files = _working_files(root)
     hist = {"mode": "none"}
     cloned = False
@@ -166,18 +198,21 @@ def copy_for_exam(root, dest):
 def exam_pack_isolated(target, agent, out):
     """`probes exam-pack <agente> --out <dir>`: exame guiado ISOLADO — `<dir>/repo/` = cópia do alvo sem
     `.swarm/` (gabarito inalcançável pela cópia), COM o histórico git do alvo (clone local) para as sondas de
-    histórico; + `<dir>/questions.json5`. `--out` fica fora do alvo ou em `<alvo>/.swarm/trabalho/temporario` (rascunho, nunca
-    copiado). Respostas: UM caminho por agente (campanha-iter11, P-1) — o `answer_file` do pacote canônico,
-    `.swarm/regeneracao/sondas/exams/<agente>.answers.json5` (aqui em caminho absoluto), lido por `probes check <agente>`
+    histórico; + `<dir>/questions.json5`. `--out` fica fora do alvo (recomendado: `temporario/exam/<agente>` na pasta
+    da fábrica do alvo). Respostas: UM caminho por agente (campanha-iter11, P-1) — o `answer_file` do pacote canônico,
+    `<pasta da fábrica>/regeneracao/sondas/exams/<agente>.answers.json5` (caminho absoluto), lido por `probes check <agente>`
     sem `--answers`; a iteração 4 tinha 3 caminhos (`<dir>/answers.json5`, o canônico e o do prompt)."""
     import shutil
     from cslib import json5io
+    # destino padrão (na pasta da fábrica): trava da fábrica ANTES de apagar/criar/gravar; `--out` explícito fora da
+    # fábrica segue como antes (D-108), sempre recusando o próprio alvo (`_out_allowed`)
+    _trava_fabrica(target, out)
     out = os.path.realpath(os.path.abspath(os.path.expanduser(out)))
     root = os.path.realpath(target)
     if not _out_allowed(root, out):
-        raise CsError("--out dentro do alvo fora de .swarm/trabalho/temporario: o examinado alcançaria o gabarito "
-                      "(.swarm/regeneracao/sondas/bank.json5) e a cópia ficaria dentro do repo examinado",
-                      "use `<alvo>/.swarm/trabalho/temporario/exam/%s` ou um diretório fora do alvo" % agent)
+        raise CsError("--out dentro do alvo: o examinado alcançaria o gabarito e a cópia ficaria dentro do repo "
+                      "examinado (o rastro da fábrica mora na pasta da fábrica, fora do alvo)",
+                      "use `%s` ou outro diretório fora do alvo" % os.path.join(sp_path(root, "tmp"), "exam", agent))
     if os.path.isdir(out) and os.listdir(out):
         if not os.path.isfile(os.path.join(out, "exam.json5")):
             raise CsError("--out existe e não é um exame anterior: %s" % out, "use um diretório vazio")
@@ -187,7 +222,7 @@ def exam_pack_isolated(target, agent, out):
     n, hist = copy_for_exam(root, os.path.join(out, "repo"))
     iso = dict(pack)
     iso["repo"] = os.path.join(out, "repo")
-    iso["answer_file"] = os.path.join(root, pack["answer_file"])  # caminho único (o mesmo do pacote canônico)
+    iso["answer_file"] = os.path.join(root, pack["answer_file"])  # caminho único (absoluto na pasta da fábrica) (o mesmo do pacote canônico)
     git_note = (" O histórico git do repositório está na cópia: use `git -C %s log|show` (leitura)." % iso["repo"]
                 if hist["mode"] == "clone" else " A cópia não tem histórico git (%s): não invente sha; sonda de "
                 "commit sem evidência fica `nao_sei`." % hist.get("reason"))
@@ -216,7 +251,7 @@ def _copy_pointer(target, agent):
 
 
 def pointer_history_mode(target, agent):
-    """Modo de histórico do exame de `agent` lido do PONTEIRO na `.swarm/` (nunca do `exam.json5` fora do alvo,
+    """Modo de histórico do exame de `agent` lido do PONTEIRO na pasta da fábrica (nunca do `exam.json5` fora do alvo,
     que o examinado alcança). -> "none" | "clone" | None (sem ponteiro ou sem `history`: exame não isolado)."""
     ptr = _copy_pointer(target, agent)
     try:
@@ -230,9 +265,14 @@ def pointer_history_mode(target, agent):
 
 def remove_exam_copy(target, agent):
     """Apaga a cópia isolada (`<out>/repo/`, clone com `.git` próprio) do exame de `agent` logo após o
-    `probes check` dele — 15 clones acumulados em `.swarm/trabalho/temporario/exam` somaram 86 MB no repositório-piloto (projeto-legado)
+    `probes check` dele — 15 clones acumulados em `temporario/exam` (pasta da fábrica) somaram 86 MB no repositório-piloto (projeto-legado)
     (2026-10-03). Só apaga o que `exam-pack --out` criou: `<out>/exam.json5` do MESMO agente e `<out>/repo`, nunca
-    o alvo nem um ancestral dele. → caminho apagado ou None. Nunca levanta (a pontuação já foi gravada)."""
+    o alvo nem um ancestral dele. → caminho apagado ou None.
+
+    CA-07 (iter35): destino na pasta da fábrica (o padrão `temporario/exam/<agente>` ou um ponteiro que cai nela)
+    passa pela trava da fábrica (`_trava_fabrica`) ANTES de qualquer remoção — symlink em qualquer componente, `..` ou
+    realpath fora da pasta da fábrica deste alvo levanta CsError (a pontuação já foi gravada; o comando sai ≠ 0 e nada
+    fora é apagado). `--out` explícito fora da fábrica segue como antes (D-108). Fora a recusa, não levanta."""
     import shutil
     ptr = _copy_pointer(target, agent)
     try:
@@ -244,8 +284,13 @@ def remove_exam_copy(target, agent):
     if info and info.get("out"):
         outs.append(info["out"])
     outs.append(sp_path(root, "tmp", "exam", agent))  # local recomendado em validate.3
-    removed = None
+    # 1º passo: confere TODOS os candidatos (a recusa vem antes de qualquer remoção)
+    repos = []
     for out in outs:
+        raw_repo = os.path.join(os.path.abspath(os.path.expanduser(out)), "repo")
+        if not os.path.isdir(raw_repo):
+            continue  # nada a apagar ali
+        _trava_fabrica(root, raw_repo)  # da fábrica: sem symlink em nenhum componente, dentro da pasta deste alvo
         out = os.path.realpath(out)
         repo = os.path.join(out, "repo")
         if not os.path.isdir(repo) or os.path.islink(repo):
@@ -258,15 +303,26 @@ def remove_exam_copy(target, agent):
             continue
         if man.get("agent") != agent:
             continue
+        repos.append(repo)
+    doc = find_doc(ptr) if info is not None else None
+    if doc is not None:
+        _trava_fabrica(root, doc) or _ensure_inside_specialists(root, doc)
+    removed = None
+    for repo in repos:
         shutil.rmtree(repo, ignore_errors=True)
         if not os.path.exists(repo):
             removed = removed or repo
-    if info is not None:
+    if doc is not None:
         try:
-            os.remove(find_doc(ptr))
+            os.remove(doc)
         except OSError:
             pass
     return removed
+
+
+def _ensure_inside_specialists(target, path):
+    from cslib.paths import ensure_inside_specialists
+    return ensure_inside_specialists(target, path)
 
 
 def answer_file_rel(agent):
@@ -287,7 +343,7 @@ def exam_pack(target, agent):
                              "devolva {id, answer, evidence[]}; evidence = 'arquivo:linha' ou comando que "
                              "prova. Se o que foi perguntado não existe, responda NENHUM. Não invente: "
                              "afirmar algo inexistente veta o exame."),
-            "answer_file": answer_file_rel(agent),
+            "answer_file": sp_path(target, "probes", "exams", "%s.answers.json5" % agent),  # absoluto (pasta da fábrica)
             "answer_format": [{"id": "P-...", "answer": "texto (arquivo:linha, comando, sha ou NENHUM)",
                                "evidence": ["arquivo:linha", "comando"]}],
             "questions": qs,

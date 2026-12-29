@@ -2,13 +2,34 @@
 SKILL mandava `.swarm/trabalho/temporario/exam`; nenhum texto dizia a regra de GO nem a saída `--allow-non-specialist` do
 --fast) e o pacote de `stage load validate` continua ≤ handoff_max_tokens com os textos novos."""
 import os
+import shutil
 import sys
+import tempfile
 import unittest
 
 SCRIPTS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, SCRIPTS)
 
 from stage import engine  # noqa: E402
+from cslib import fabrica  # noqa: E402
+
+
+_FAB = {}
+
+
+def setUpModule():
+    """Os alvos temporários daqui criam a pasta da fábrica: sem CS_FABRICA_DIR (verify ou portão já isolam) usa uma
+    fábrica temporária, para não deixar órfãs na do usuário."""
+    if not os.environ.get(fabrica.ENV_DIR):
+        _FAB["dir"] = tempfile.mkdtemp(prefix="cs-fab-it4-")
+        os.environ[fabrica.ENV_DIR] = _FAB["dir"]
+
+
+def tearDownModule():
+    d = _FAB.pop("dir", None)
+    if d:
+        os.environ.pop(fabrica.ENV_DIR, None)
+        shutil.rmtree(d, ignore_errors=True)
 
 
 class StagesText(unittest.TestCase):
@@ -18,7 +39,7 @@ class StagesText(unittest.TestCase):
 
     def test_exam_pack_inside_specialists_tmp_with_history(self):
         do = self.subs["validate.3"]["do"]
-        self.assertIn(".swarm/trabalho/temporario/exam/<agente>", do)
+        self.assertIn("{tmp}/exam/<agente>", do)
         self.assertNotIn("fora do alvo>", do)
         self.assertIn("git -C <out>/repo log", do)
 
@@ -41,7 +62,7 @@ class StagesText(unittest.TestCase):
         root = tempfile.mkdtemp(prefix="cs-it4-")
         try:
             from cslib import json5io
-            os.makedirs(os.path.join(root, ".swarm", "regeneracao", "etapas"))
+            os.makedirs(os.path.dirname(engine.handoff_path(root, "round-table-deep-specialize")), exist_ok=True)
             json5io.dump({"produced": ["x"], "numbers": {"agents": 11}, "pending": []},
                          engine.handoff_path(root, "round-table-deep-specialize"), "teste", target=root)
             pkg, text = engine.load_package(root, self.cfg, run, "validate")

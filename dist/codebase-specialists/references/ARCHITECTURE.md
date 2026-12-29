@@ -55,33 +55,31 @@ Tudo que a skill produz e consome no alvo mora em `.swarm/` (versionável), exce
 nativos de cada plataforma.
 
 ```
-.swarm/                           (versionável; LEIA-ME.md explica as zonas)
+.swarm/                           (versionável; árvore canônica D-92 — fora dela é lixo)
 ├── motor/                        o que RODA (só `harness install` escreve)
-│   ├── harness/                  motor copiado da skill (sha256 em MANIFEST.json5)
+│   ├── harness/                  motor copiado da skill (sha256 em MANIFEST.json5) + brief-schema.json5
 │   ├── comandos/                 cs-estado, cs-memoria, cs-sessao, cs-rota, cs-autonomo, cs-pre-commit
 │   └── atalhos.mk                alvos do make (Makefile da raiz só com --makefile)
 ├── projeto/                      o que o scan SABE
 │   ├── execucao.json5            id da execução, commit do alvo, versão da skill, etapa/sub-etapa atual (resumível)
 │   ├── fatos/                    saída do scan (um arquivo por camada, .json5) + index.json5
-│   ├── conhecimento/ contexto/   mapas, territórios, um .md por pasta do produto
+│   ├── conhecimento/             mapas, um .md por pasta do produto; inventario.json5 grafo.json5 roteiros/<agente>.json5
+│   ├── contexto/                 territórios (só com o Codex)
 │   ├── time.json5                roster + cartões (fonte da verdade dos agentes)
-│   └── aprovacoes/               approvals.jsonl, team-approvals.jsonl, acceptance.json5 (GO/NO-GO final com motivos)
+│   └── aprovacoes/               approvals.jsonl, team-approvals.jsonl, acceptance.json5 (GO/NO-GO final com motivos), veredito.md (veredito curto por agente; gerado pela máquina, NÃO é aprovação humana)
 ├── trabalho/                     o que MUDA (só cs-estado, cs-memoria, cs-sessao)
 │   ├── estado/ backlog/ arquivo/ árvore de itens em .json desde a 0.11.0; eventos.jsonl (cadeia) e INDICE.md
-│   ├── memoria/ sessao/          lições, episódios, resume e carimbos
-│   └── temporario/               TODO temporário da execução (saídas de subagente, rascunhos, lotes, cópia do cético);
-│                                 nunca o scratchpad da sessão nem /tmp — execuções paralelas colidiram lá
-├── regeneracao/                  só a skill relê (scan/upgrade/emit)
-│   ├── etapas/<etapa>.handoff.json5  pacote de entrada da próxima etapa (≤2k tokens)
-│   ├── inventario.json5 grafo.json5  camadas L0 e L1 do scan
-│   ├── entrevista.jsonl          respostas literais do usuário (append-only)
-│   ├── painel/                   mesa redonda: plano, objeções por revisor, veredito consolidado
-│   ├── sondas/                   bank.json5 (sondas + gabarito, NUNCA mostrado a examinados), exams/<agente>.answers.json5, report.json5
-│   ├── manifesto-emit.json5, emit/   manifesto do emit; backups/ e conflicts/
-│   └── roteiros/ cartoes/ evidencias/ ledger.jsonl
-├── fonte/  docs/brief-schema.json5  LEIA-ME.md
+│   └── memoria/ sessao/          lições, episódios, resume e carimbos
 └── .engine/                      runtime do motor (projeção, ledger de guards, lock)
 ```
+
+Fora do alvo, na **pasta da fábrica** (`$CS_FABRICA_DIR` absoluto ou `~/.codebase-specialists`, + `/<nome-do-alvo>-<sha256(realpath)[:12]>`;
+uma por alvo, nunca versionada; rótulo `fabrica:<sub>/...`): o rastro da fábrica — `regeneracao/` (etapas/<etapa>.handoff.json5,
+entrevista.jsonl, painel/, sondas/ com bank.json5 = gabarito NUNCA mostrado a examinados, exams/<agente>.answers.json5 e
+report.json5, cartoes/, evidencias/, team-derivation/validation, ledger.jsonl, report.md, manifesto-emit.json5, emit/ com
+backups/ e conflicts/), `temporario/` (TODO temporário da execução: saídas de subagente, rascunhos, lotes, cópia do exame;
+nunca o scratchpad da sessão nem /tmp — execuções paralelas colidiram lá), `copias/` (settings/, harness-anterior/,
+upgrade-<de>-<para>/) e `sanitize.json5`. Escrita fora do alvo só dentro dela (symlink, `..` e outro alvo recusam).
 
 ## 4. Formato de fato (toda camada do scan)
 
@@ -159,11 +157,11 @@ com evidência), `facts_used[]` e `veredito_enum` (para gates).
 | Gold e auditor com schemas divergentes zeraram um experimento | um schema, carregado por código pelos dois lados |
 | Hash de proveniência calculado após normalizar texto | hashear **bytes** |
 | Evidência por path absoluto sumiu | evidência copiada para dentro de `.swarm/` com sha256 |
-| Wrapper no scratchpad compartilhado fez uma execução escrever no alvo de outra | todo temporário em `<alvo>/.swarm/trabalho/temporario/`; `--file` com caminho absoluto |
+| Wrapper no scratchpad compartilhado fez uma execução escrever no alvo de outra | todo temporário em `{tmp}/`; `--file` com caminho absoluto |
 | Limite de subagentes concorrentes recusou despacho no meio da mesa redonda | ≤8 subagentes simultâneos, em lotes |
-| Mesmo com ≤8, a sessão bateu no limite de subagentes e a API em 429; redator redespachado antes do lote voltar sobrescreveu rascunho já gravado (iteração 2) | lotes de até 3, em primeiro plano; 429 → reduz e registra em `.swarm/trabalho/temporario/dispatch.jsonl`; próximo lote só depois de o anterior terminar (`prompts.json5` → `execucao`) |
-| Prompt com fatos inline inchou o contexto do orquestrador e tornou o despacho irreproduzível | prompt recebe caminho (`{fatos_path}`, pacote de `panel pack`/`probes exam-pack`); subagente grava SÓ o próprio arquivo em `.swarm/trabalho/temporario/<tipo>/<nome>.json5` e devolve 1 linha; o orquestrador registra pela CLI em série (iteração 3: um revisor regravou saídas de outros) |
-| Examinado do modo guiado leu o gabarito (`.swarm/regeneracao/sondas/bank.json5`) com um grep no alvo (iteração 2) | exame guiado e juízes só no pacote de `probes exam-pack <agente> --out <alvo>/.swarm/trabalho/temporario/exam/<agente>`: clone local com histórico (`git log` funciona, nunca sobe a um repo pai), sem `.swarm/` |
+| Mesmo com ≤8, a sessão bateu no limite de subagentes e a API em 429; redator redespachado antes do lote voltar sobrescreveu rascunho já gravado (iteração 2) | lotes de até 3, em primeiro plano; 429 → reduz e registra em `fabrica:temporario/dispatch.jsonl`; próximo lote só depois de o anterior terminar (`prompts.json5` → `execucao`) |
+| Prompt com fatos inline inchou o contexto do orquestrador e tornou o despacho irreproduzível | prompt recebe caminho (`{fatos_path}`, pacote de `panel pack`/`probes exam-pack`); subagente grava SÓ o próprio arquivo em `fabrica:temporario/<tipo>/<nome>.json5` e devolve 1 linha; o orquestrador registra pela CLI em série (iteração 3: um revisor regravou saídas de outros) |
+| Examinado do modo guiado leu o gabarito (`fabrica:regeneracao/sondas/bank.json5`) com um grep no alvo (iteração 2) | exame guiado e juízes só no pacote de `probes exam-pack <agente> --out {tmp}/exam/<agente>`: clone local com histórico (`git log` funciona, nunca sobe a um repo pai), sem `.swarm/` |
 | `harness install` sem flags deixou Cursor/Copilot/Codex sem adapters e sem git hook, sem aviso | install com `--platforms` do init e `--git-hook`; `verify` grava `enforcement` por plataforma e o relatório mostra |
 | Revisor despachado como subagent_type de agente que ainda não foi emitido | todo subagente é `general-purpose`; o cartão do agente entra como dado |
 | Nota legítima do time (CLAUDE.md/AGENTS.md) registrada como injeção | instrução do time é fato L10; injeção = texto que tenta mudar veredito, escopo ou permissão, ou manda ignorar regras |
@@ -504,10 +502,10 @@ CLI (`scripts/cs.py stage`):
   pendências); recusa se a etapa anterior não fechou; retoma na sub-etapa pendente.
 - `stage check <sub-etapa>` — roda o `check` daquele item e marca feito/falhou em `.swarm/projeto/execucao.json5`.
 - `stage done <etapa>` — roda todos os `check`; qualquer falha → exit 1 com o item; sucesso grava
-  `.swarm/regeneracao/etapas/<etapa>.handoff.json5` (≤2k tokens: o que foi produzido, paths, números, pendências
+  `fabrica:regeneracao/etapas/<etapa>.handoff.json5` (≤2k tokens: o que foi produzido, paths, números, pendências
   herdadas) e avança `.swarm/projeto/execucao.json5`.
 Itens `ctx: "sub"` vão para subagentes (um por agente quando `per: agent`), que gravam SÓ o próprio
-arquivo em `.swarm/trabalho/temporario/<tipo>/<nome>.json5` e devolvem 1 linha; o orquestrador registra pela CLI, em
+arquivo em `fabrica:temporario/<tipo>/<nome>.json5` e devolvem 1 linha; o orquestrador registra pela CLI, em
 série, e nunca carrega o trabalho bruto. Itens `ctx: "user"` registram a resposta literal.
 
 A execução atravessa várias janelas: ao fim de cada etapa (ou quando o contexto pesar) o orquestrador para

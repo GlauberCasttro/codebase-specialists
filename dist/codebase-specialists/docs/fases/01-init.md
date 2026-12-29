@@ -38,7 +38,7 @@ gerenciado, com backup) e `Makefile` (uma linha `include`), e um working tree li
 |---|---|
 | Quem | user |
 | Comando | `cs.py stage check init.2 --answer "<resposta literal>"` |
-| Grava | resposta em `.swarm/projeto/execucao.json5` e uma linha em `.swarm/regeneracao/entrevista.jsonl` |
+| Grava | resposta em `.swarm/projeto/execucao.json5` e uma linha em `fabrica:regeneracao/entrevista.jsonl` |
 
 O orquestrador mostra em 4–6 linhas o que será criado e confirma: plataformas (default: as 4 —
 `claude-code,cursor,copilot,codex`) e **modo** (`--fast` padrão; `--full` só se o usuário pediu). A resposta
@@ -80,7 +80,7 @@ mesclado em .swarm/projeto/execucao.json5 (run_id f124f41b05083906; progresso ma
 cs.py stage done init
 ```
 
-Saída real: `etapa init fechada → .swarm/regeneracao/etapas/init.handoff.json5; próxima: scan`.
+Saída real: `etapa init fechada → fabrica:regeneracao/etapas/init.handoff.json5; próxima: scan`.
 
 ## Erros comuns e como resolver
 

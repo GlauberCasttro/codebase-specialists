@@ -439,7 +439,7 @@ def core_from_panel(target):
     mesmo conjunto de fatos ou quase igual por Jaccard ≥0,6) e conferida por referência com o classificador
     único (`cslib/refs.py`): candidata com caminho/símbolo/comando inexistente é RECUSADA com o motivo — não
     derruba as outras. O total respeita o espaço que sobra no S0 (mapa de agentes + linhas operacionais).
-    Grava `.swarm/regeneracao/painel/core-promotion.json5` {promoted[], refused[{text, why}], room} — o check de rt.3
+    Grava `<pasta da fábrica>/regeneracao/painel/core-promotion.json5` {promoted[], refused[{text, why}], room} — o check de rt.3
     exige esse registro fresco (linhas promovidas OU recusa explícita)."""
     from probes.existence import RepoIndex
     from team._shared_tmp.cardtext import extract_refs
@@ -508,7 +508,7 @@ def core_from_panel(target):
                         "why": "sem espaço no S0 (cabem %d linhas de core com o mapa de agentes)" % room})
     if not lines and not refused:
         raise CsError("nada para o core: sem linhas atuais, sem %s e sem camadas.s0_core"
-                      % zonas.rotulo("panel/core-candidates.json5"),
+                      % zonas.rotulo("panel/core-candidates.json5", target),
                       "grave os cartões com camadas (`team card set`) ou use `team core set --file`")
     if lines:
         saved = _save_core(target, team, [{"text": l["text"], "facts": l["facts"]} for l in lines],
@@ -583,13 +583,13 @@ def core_pack(target):
 
 
 def write_core_pack(target, out):
-    """Grava core_pack em `out` (fora do alvo ou em <alvo>/.swarm/trabalho/temporario). → (caminho, pacote)."""
+    """Grava core_pack em `out` (fora do alvo; o rascunho `temporario/` mora na pasta da fábrica). → (caminho, pacote)."""
     from team._shared_tmp.common import dumps
     root = os.path.realpath(target)
     full = os.path.realpath(os.path.abspath(out))
     tmp = sp_path(root, "tmp")
     if (full == root or full.startswith(root + os.sep)) and not full.startswith(tmp + os.sep):
-        raise CsError("--out dentro do alvo só em .swarm/trabalho/temporario (senão o pacote polui o produto): %s" % out,
+        raise CsError("--out dentro do alvo (o pacote polui o produto; o rascunho mora na pasta da fábrica): %s" % out,
                       "use %s/in/core.json5 ou um caminho fora do alvo" % tmp)
     doc = core_pack(target)
     os.makedirs(os.path.dirname(full), exist_ok=True)

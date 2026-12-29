@@ -4,7 +4,7 @@ Há **dois** mecanismos de retomada, para duas coisas diferentes:
 
 | O que se retoma | Mecanismo | Estado em disco |
 |---|---|---|
-| a **execução da skill** (montar o time) | `cs.py stage status` / `cs.py stage load <etapa>` / `/codebase-specialists retomar` | `.swarm/projeto/execucao.json5` + `.swarm/regeneracao/etapas/*.handoff.json5` |
+| a **execução da skill** (montar o time) | `cs.py stage status` / `cs.py stage load <etapa>` / `/codebase-specialists retomar` | `.swarm/projeto/execucao.json5` + `fabrica:regeneracao/etapas/*.handoff.json5` |
 | o **trabalho do dia a dia** com o time (tasks, sprints, delegações) | `.swarm/motor/comandos/cs-sessao salvar` / `load` (`/salvar-sessao`, `/carregar-sessao`) | `.swarm/trabalho/sessao/resume.json5` + estado do harness |
 
 Princípio comum (premissa PR-11, ARCHITECTURE §8-quater): **o disco é a âncora**. Retomar não é reler a conversa

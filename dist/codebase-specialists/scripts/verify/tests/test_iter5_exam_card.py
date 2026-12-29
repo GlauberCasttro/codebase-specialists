@@ -6,6 +6,7 @@ from helpers import synth
 
 from cslib import json5io
 from cslib.paths import STATE_DIR
+from facts import store
 from team.cards import _sha
 from verify import gates as G
 
@@ -21,17 +22,19 @@ class StaleExam(unittest.TestCase):
     def setUp(self):
         self.root = synth.make_repo()
         self.dump(("projeto", "time.json5"), {"agents": [{"name": "dev-a", "card": CARD}]})
-        self.dump(("regeneracao", "sondas", "report.json5"), {"schema_version": 1, "agents": {
+        self.dump(("regeneracao", "probes", "report.json5"), {"schema_version": 1, "agents": {
             "dev-a": {"decision": "PASS", "status": "especialista"}}})
 
     def tearDown(self):
         synth.cleanup(self.root)
 
     def dump(self, parts, doc):
-        json5io.dump(doc, os.path.join(self.root, STATE_DIR, *parts), "teste", target=self.root)
+        alvo = parts[0] == "projeto"  # time.json5 mora no alvo; o rastro do exame, na pasta da fábrica
+        json5io.dump(doc, os.path.join(self.root, STATE_DIR, *parts) if alvo else store.sp(self.root, *parts[1:]),
+                     "teste", target=self.root)
 
     def cycles(self, sha):
-        self.dump(("regeneracao", "sondas", "cycles.json5"), {"dev-a": [{"at": "x", "probes_sha256": "p", "answers_sha256": "a",
+        self.dump(("regeneracao", "probes", "cycles.json5"), {"dev-a": [{"at": "x", "probes_sha256": "p", "answers_sha256": "a",
                                                           "card_sha256": sha, "decision": "PASS", "retakes": 0}]})
 
     def test_card_changed_after_exam_is_no_go(self):
