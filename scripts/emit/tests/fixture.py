@@ -9,6 +9,21 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 from cslib.paths import swarm_path  # noqa: E402
 
 
+def _fabrica_de_teste():
+    """Os testes rodam o emit em processo: sem `CS_FABRICA_DIR` a pasta da fábrica cairia em `~/.codebase-specialists`.
+    Sem a variável, usa uma pasta temporária própria, apagada ao sair (D-91: a fábrica fica fora do repositório)."""
+    if os.environ.get("CS_FABRICA_DIR"):
+        return
+    import atexit
+    import shutil
+    d = os.path.realpath(tempfile.mkdtemp(prefix="cs-emit-fab-"))
+    os.environ["CS_FABRICA_DIR"] = d
+    atexit.register(shutil.rmtree, d, True)
+
+
+_fabrica_de_teste()
+
+
 def team():
     return {
         "schema_version": 1,

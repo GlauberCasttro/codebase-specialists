@@ -13,16 +13,17 @@ Dono: `scripts/harness/` (motor + templates) e `scripts/memory/`. Instalado no a
   machines.json5 routing.json5 config.json5 adaptadores/<plataforma>.md
 .swarm/motor/comandos/  cs-estado, cs-memoria, cs-sessao, cs-rota, cs-autonomo, cs-pre-commit   (sh; qualquer plataforma)
 .swarm/motor/atalhos.mk alvos do make (o `Makefile` da raiz só com `harness install --makefile`: bloco gerenciado `include`)
-.swarm/projeto/         o que o scan sabe: fatos/ conhecimento/ contexto/territorios/ aprovacoes/ time.json5 execucao.json5
+.swarm/projeto/         o que o scan sabe: fatos/ conhecimento/ (deps.json5 inventario.json5 grafo.json5 roteiros/<agente>.json5) contexto/ (só Codex)
+                        aprovacoes/ (inclui veredito.md: veredito curto por agente, gerado pela máquina, NÃO é aprovação humana) time.json5 execucao.json5
 .swarm/trabalho/        o que muda: estado/ backlog/ arquivo/ eventos.jsonl INDICE.md memoria/ (knowledge.jsonl episodes.jsonl
-                        stale.json5 index/ agents/<agente>.json5 promotions.json5) sessao/ (resume.json5) temporario/ copias/
-.swarm/regeneracao/     só a skill relê: inventario.json5 grafo.json5 manifesto-emit.json5 emit/ roteiros/ sondas/ painel/
-                        cartoes/ etapas/ evidencias/ entrevista.jsonl ledger.jsonl
-.swarm/fonte/           agentes, skills e regras escritos uma vez (o emit gera as pastas das plataformas)
-.swarm/docs/brief-schema.json5, .swarm/LEIA-ME.md
+                        stale.json5 index/ agents/<agente>.json5 promotions.json5) sessao/ (resume.json5)
+.swarm/motor/harness/brief-schema.json5   contrato da task/delegação (o install não grava mais .swarm/docs/ nem .swarm/LEIA-ME.md; o emit não grava .swarm/fonte/)
+pasta da fábrica        FORA do alvo (fabrica:<sub>/..., `$CS_FABRICA_DIR` ou `~/.codebase-specialists` + `/<nome>-<sha256(realpath)[:12]>`; nunca versionada):
+                        regeneracao/ (sondas, painel, cartões, etapas, evidências, entrevista, ledger, report.md, manifesto-emit.json5, emit/),
+                        temporario/ (rascunhos e cópia do exame), copias/ (settings/, harness-anterior/, upgrade-<de>-<para>/), sanitize.json5
 .swarm/.engine/         projeção, harness-ledger.jsonl (encadeado; guards), model-router.jsonl, autonomy.json, selftest.json, lock, evidências
 .claude/hooks/cs-guarda.sh   wrapper fail-closed (python3/motor ausente em modo pre-* → exit 2)
-.claude/settings.json   merge (backup em .swarm/trabalho/copias/settings/settings.json.bak-<ts>; chaves alheias preservadas; nossos hooks reconhecidos por "cs-guarda.sh")
+.claude/settings.json   merge (backup em fabrica:copias/settings/settings.json.bak-<ts>; chaves alheias preservadas; nossos hooks reconhecidos por "cs-guarda.sh")
 ```
 Raiz sempre = `--root` ou `$CLAUDE_PROJECT_DIR` (os bins usam o diretório onde estão instalados como fallback
 explícito, nunca o diretório da skill). Formatos: tudo nosso em JSON5 (subconjunto do §8-decies, `j5.py`);
@@ -35,7 +36,7 @@ O alvo tem **um** harness. `cs.py init` e `cs.py harness install` detectam outro
 comando não é `cs-guarda.sh`) e saem com exit 3 sem escrever, imprimindo o plano de substituição. Não são sinais:
 `settings.json` só com `permissions`/`env`, o próprio harness em `.swarm/` (reinit idempotente) e o backup.
 Substituir: `cs.py init --platforms claude-code --replace-harness --include-emitted` — backup fiel (sha256) em
-`.swarm/trabalho/copias/harness-anterior/<caminho original>` + manifesto, remoção do harness anterior (incluindo os blocos
+`fabrica:copias/harness-anterior/<caminho original>` + manifesto, remoção do harness anterior (incluindo os blocos
 dele no `lefthook.yml` e no `Makefile`, preservando o resto), importação das invariantes BIZ-n do
 `DOMAIN_INVARIANTS.yaml` como fatos em `.swarm/projeto/fatos/`. O legado desta própria skill não é "outro harness": o
 `init` aponta o `upgrade` (`docs/09-upgrade.md`). `cs.py harness selftest` inclui a sonda **harness único**.

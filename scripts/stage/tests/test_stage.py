@@ -11,7 +11,7 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file
 sys.path.insert(0, SCRIPTS)
 CS = os.path.join(SCRIPTS, "cs.py")
 
-from cslib import json5io  # noqa: E402
+from cslib import fabrica, json5io  # noqa: E402
 from cslib.paths import STATE_DIR  # noqa: E402
 from stage import engine  # noqa: E402
 
@@ -35,6 +35,24 @@ STAGES = """// stages de teste
   limits: {handoff_max_tokens: 2000},
 }
 """
+
+
+_FAB = {}
+
+
+def setUpModule():
+    """Os alvos temporários daqui criam a pasta da fábrica: sem CS_FABRICA_DIR (verify ou portão já isolam) usa uma
+    fábrica temporária, para não deixar órfãs na do usuário."""
+    if not os.environ.get(fabrica.ENV_DIR):
+        _FAB["dir"] = tempfile.mkdtemp(prefix="cs-fab-stage-")
+        os.environ[fabrica.ENV_DIR] = _FAB["dir"]
+
+
+def tearDownModule():
+    d = _FAB.pop("dir", None)
+    if d:
+        os.environ.pop(fabrica.ENV_DIR, None)
+        shutil.rmtree(d, ignore_errors=True)
 
 
 class StageG16(unittest.TestCase):
@@ -83,7 +101,7 @@ class StageG16(unittest.TestCase):
         run = self.run_json()
         self.assertEqual(run["current_stage"], "scan")
         self.assertNotEqual(run["stages"]["scan"]["status"], "done")
-        self.assertFalse(os.path.exists(os.path.join(self.root, ".swarm/regeneracao/etapas/scan.handoff.json5")))
+        self.assertFalse(os.path.exists(engine.handoff_path(self.root, "scan")))
         self.assertNotEqual(self.cs("stage", "load", "last").returncode, 0)
 
     def test_resume_at_right_substage(self):
@@ -110,7 +128,7 @@ class StageG16(unittest.TestCase):
         run = {"stages": {}}
         for name in cfg["order"]:
             run["stages"][name] = {"status": "done", "substages": {}}
-        os.makedirs(os.path.join(self.root, STATE_DIR, "regeneracao", "etapas"))
+        os.makedirs(os.path.dirname(engine.handoff_path(self.root, "scan")), exist_ok=True)
         big = {"schema_version": 1, "stage": "x", "produced": ["p/%04d.json5" % i for i in range(3000)],
                "numbers": {}, "pending": ["pendência longa %d" % i for i in range(500)]}
         for name in cfg["order"]:

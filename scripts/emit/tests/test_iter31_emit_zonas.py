@@ -1,5 +1,5 @@
 """iter31 (CA-09 parte do emit, CA-10; D-65..D-69): o emit grava nas zonas da `.swarm/` pelo mapa ÚNICO (cslib.zonas),
-escreve agentes/skills/regras UMA vez em `.swarm/fonte/`, emite só as plataformas em uso (poda as outras) e tira o
+(a camada `.swarm/fonte/` saiu na iter35, D-91), emite só as plataformas em uso (poda as outras) e tira o
 contexto por pasta de dentro do produto (`projeto/contexto/<pasta>.md`, listado no AGENTS.md da raiz).
 Controles anti-vácuo em cada grupo (o que se afirma "ausente" tem um par que prova a presença)."""
 import json
@@ -17,7 +17,8 @@ for _p in (SCRIPTS, HERE):
         sys.path.insert(0, _p)
 
 import fixture  # noqa: E402
-from cslib import paths, zonas  # noqa: E402
+from cslib import fabrica, paths, zonas  # noqa: E402
+from emit.apply import emit_dir, manifest_path  # noqa: E402
 from emit import j5  # noqa: E402
 from emit.common import GEN_TOKEN, canon  # noqa: E402
 from test_emit import run, snapshot  # noqa: E402
@@ -57,10 +58,11 @@ class TestZonasPeloMapa(EmitZonas):
     def test_manifesto_conhecimento_e_roteiros_nas_zonas(self):
         self.ok()
         sw = self.p(".swarm")
-        self.assertTrue((sw / "regeneracao" / "manifesto-emit.json5").is_file())
+        self.assertTrue((Path(fabrica.pasta_fabrica(self.root)) / "regeneracao" / "manifesto-emit.json5").is_file())
+        self.assertFalse((sw / "regeneracao" / "manifesto-emit.json5").exists(), "manifesto dentro do alvo")
         self.assertTrue((sw / "projeto" / "conhecimento" / "tree.json5").is_file())
         self.assertTrue((sw / "projeto" / "conhecimento" / "stack.json5").is_file())
-        self.assertTrue(self.files(".swarm/regeneracao/roteiros"), "roteiros por agente (S4) na zona regeneracao")
+        self.assertTrue(self.files(".swarm/projeto/conhecimento/roteiros"), "roteiros por agente (S4), D-105")
         self.assertTrue(self.files(".swarm/projeto/conhecimento/invariants"))
 
     def test_nada_do_layout_antigo(self):
@@ -130,85 +132,118 @@ class TestZonasPeloMapa(EmitZonas):
             self.assertEqual(canon(fica), fica, fica)
 
     def test_backups_e_conflitos_ficam_na_zona_regeneracao(self):
+        """Hoje: backups e conflitos ficam na pasta da fábrica, fora do alvo. O nome ficou (o portão compara os `def`
+        do HEAD); a zona `regeneracao` saiu do alvo na iter35."""
         self.ok()
         alvo = self.p(".claude/agents/dev-billing.md")
         alvo.write_text("# do time\n", encoding="utf-8")
         code, out, err = self.emit()
         self.assertEqual(code, 3, out + err)
-        self.assertTrue(self.p(".swarm/regeneracao/emit/conflicts/.claude/agents/dev-billing.md.proposed").is_file())
+        self.assertTrue((emit_dir(self.root) / "conflicts/.claude/agents/dev-billing.md.proposed").is_file())
+        self.assertIn(str(Path(fabrica.pasta_fabrica(self.root))), str(emit_dir(self.root)))
         self.assertFalse(self.p(".swarm/emit").exists())
+        self.assertFalse(self.p(".swarm/regeneracao/emit").exists(), "conflitos dentro do alvo")
 
 
 class TestFonteUnica(EmitZonas):
+    """D-66 emendada pela D-91 (item 3): a fonte única deixou de ser uma CAMADA ESCRITA. O emit não grava
+    `.swarm/fonte/`; cada plataforma recebe o próprio corpo (o mesmo calculado uma vez por emissão) com os ponteiros
+    dela. Um `.swarm/fonte/` que sobrou de um alvo antigo é órfão: o validate o acusa e o emit o poda."""
+
     def test_fonte_tem_agentes_skills_e_regras(self):
+        """Hoje: o emit NÃO escreve `.swarm/fonte/` (nem com as 4 plataformas nem só com claude-code). O nome ficou (o
+        portão compara os `def` do HEAD); a fonte deixou de ser camada escrita (D-91)."""
         self.ok()
-        ag = self.files(".swarm/fonte/agentes")
-        self.assertEqual(sorted(ag), ["dev-billing.md", "dev-web.md", "qa.md", "revisor.md"])
-        sk = self.files(".swarm/fonte/skills")
-        for n in ("salvar-sessao", "quadro-de-trabalho", "criar-feature", "status-feature-autonoma",
-                  "seguir-roteiros-do-dev-billing"):
-            self.assertIn("%s/SKILL.md" % n, sk)
-        self.assertEqual(sorted(self.files(".swarm/fonte/regras")), ["cs-dev-billing.md", "cs-dev-web.md", "cs-qa.md"])
+        self.assertFalse(self.p(".swarm/fonte").exists(), ".swarm/fonte/ escrita")
+        self.ok(plats="claude-code")
+        self.assertFalse(self.p(".swarm/fonte").exists(), ".swarm/fonte/ escrita (só claude-code)")
+
+    # skills que TODA plataforma recebe da fixture; o claude-code recebe também as só dele (sessão, lição, sprint,
+    # início da feature autônoma) e o roteiro do dev-billing. Um nome espúrio a mais reprova.
+    SKILLS_COMUNS = {
+        "avancar-feature-autonoma", "criar-epico", "criar-feature", "criar-historia", "criar-sprint", "criar-tarefa",
+        "fechar-epico", "fechar-feature", "fechar-historia", "fechar-sprint", "fechar-tarefa", "mover-item-do-quadro",
+        "pausar-feature", "planejar-feature-autonoma", "quadro-de-trabalho", "reabrir-item",
+        "relatorio-feature-autonoma", "status-feature-autonoma"}
+    SKILLS_SO_CLAUDE = {"carregar-sessao", "iniciar-feature-autonoma", "planejar-sprint", "registrar-licao",
+                        "salvar-sessao", "seguir-roteiros-do-dev-billing"}
 
     def test_toda_artefato_de_plataforma_tem_fonte(self):
+        """Hoje: cada plataforma tem EXATAMENTE os agentes do time da fixture e o conjunto fixo de skills (a origem é o
+        time, não mais `.swarm/fonte/`). O nome ficou (o portão compara os `def` do HEAD); D-91."""
         self.ok()
-        fonte_skills = {p.split("/")[0] for p in self.files(".swarm/fonte/skills")}
-        fonte_ag = {p.split(".")[0] for p in self.files(".swarm/fonte/agentes")}
-        for d in (".claude/skills", ".cursor/skills", ".github/skills", ".agents/skills"):
-            nomes = {p.split("/")[0] for p in self.files(d)}
-            self.assertTrue(nomes, d)
-            self.assertLessEqual(nomes, fonte_skills, d)
-        for d in (".claude/agents", ".cursor/agents", ".github/agents", ".codex/agents"):
-            nomes = {p.split(".")[0] for p in self.files(d)}
-            self.assertTrue(nomes, d)
-            self.assertLessEqual(nomes, fonte_ag, d)
-        for r in self.files(".claude/rules"):
-            self.assertIn(r, self.files(".swarm/fonte/regras"))
+        time = sorted(a["name"] for a in fixture.team()["agents"])
+        self.assertEqual(time, ["dev-billing", "dev-web", "qa", "revisor"], "controle: o time da fixture")
+        esperado = {".claude/skills": self.SKILLS_COMUNS | self.SKILLS_SO_CLAUDE, ".cursor/skills": self.SKILLS_COMUNS,
+                    ".github/skills": self.SKILLS_COMUNS, ".agents/skills": self.SKILLS_COMUNS}
+        for d, nomes in esperado.items():
+            self.assertEqual({p.split("/")[0] for p in self.files(d)}, nomes, d)
+            self.assertEqual({p.split("/", 1)[1] for p in self.files(d)}, {"SKILL.md"}, d)
+        for d, ext in ((".claude/agents", ".md"), (".cursor/agents", ".md"), (".github/agents", ".agent.md"),
+                       (".codex/agents", ".toml")):
+            self.assertEqual(self.files(d), [n + ext for n in time], d)
+        self.assertEqual(sorted(self.files(".claude/rules")), ["cs-dev-billing.md", "cs-dev-web.md", "cs-qa.md"])
 
     def test_corpo_da_skill_e_o_da_fonte(self):
+        """Hoje: o corpo da skill é o MESMO nas 4 plataformas (calculado uma vez por emissão). O nome ficou (o portão
+        compara os `def` do HEAD); a fonte deixou de ser camada escrita (D-91)."""
         self.ok()
-        fonte = self.p(".swarm/fonte/skills/criar-feature/SKILL.md").read_text(encoding="utf-8")
-        corpo = fonte.split("-->", 1)[1].strip()
-        self.assertGreater(len(corpo), 80)
+        corpos = set()
         for rel in (".claude/skills/criar-feature/SKILL.md", ".cursor/skills/criar-feature/SKILL.md",
                     ".github/skills/criar-feature/SKILL.md", ".agents/skills/criar-feature/SKILL.md"):
             txt = self.p(rel).read_text(encoding="utf-8")
-            self.assertIn(corpo.replace("$ARGUMENTS", "<argumentos do pedido>"), txt.replace("$ARGUMENTS", "<argumentos do pedido>"),
-                          rel)
+            corpos.add(txt.split("---", 2)[2].split("-->", 1)[-1].strip().replace("$ARGUMENTS", "<argumentos do pedido>"))
+        self.assertEqual(len(corpos), 1, "a skill saiu com corpos diferentes por plataforma")
+        self.assertGreater(len(next(iter(corpos))), 80)
 
     def test_agente_da_fonte_traz_o_cartao_e_aponta_para_a_fonte(self):
+        """Hoje: o agente de cada plataforma traz o cartão e aponta para a regra e o roteiro DA PRÓPRIA plataforma;
+        nenhum artefato cita `.swarm/fonte` nem deixa ponteiro `<<cs:` aberto. O nome ficou (o portão compara os `def`
+        do HEAD); a fonte deixou de ser camada escrita (D-91)."""
         self.ok()
-        t = self.p(".swarm/fonte/agentes/dev-billing.md").read_text(encoding="utf-8")
-        self.assertIn("name: dev-billing", t)
-        self.assertIn(".swarm/fonte/regras/cs-dev-billing.md", t)
-        self.assertIn(".swarm/fonte/skills/seguir-roteiros-do-dev-billing/SKILL.md", t)
-        self.assertNotIn("<<cs:", t)
-        for rel in (".claude/agents/dev-billing.md", ".cursor/agents/dev-billing.md",
-                    ".github/agents/dev-billing.agent.md", ".codex/agents/dev-billing.toml"):
-            self.assertNotIn("<<cs:", self.p(rel).read_text(encoding="utf-8"), rel)
+        ag = self.p(".claude/agents/dev-billing.md").read_text(encoding="utf-8")
+        self.assertIn("name: dev-billing", ag)
+        self.assertIn("`.claude/rules/cs-dev-billing.md`", ag)
+        self.assertIn("`.claude/skills/seguir-roteiros-do-dev-billing/SKILL.md`", ag)
+        cur = self.p(".cursor/agents/dev-billing.md").read_text(encoding="utf-8")
+        self.assertIn("`.cursor/rules/cs-dev-billing.mdc`", cur)
+        for base in (".claude", ".cursor", ".github", ".codex", ".agents"):
+            for rel in self.files(base):
+                txt = self.p(base + "/" + rel).read_text(encoding="utf-8")
+                self.assertNotIn("<<cs:", txt, base + "/" + rel)
+                self.assertNotIn(".swarm/fonte", txt, base + "/" + rel)
 
     def test_so_claude_gera_fonte_so_do_que_emite(self):
+        """Hoje: trocar claude-code por cursor poda a skill só do Claude e não cria `.swarm/fonte/`. O nome ficou (o
+        portão compara os `def` do HEAD); a fonte deixou de ser camada escrita (D-91)."""
         self.ok(plats="claude-code")
-        self.assertIn("salvar-sessao/SKILL.md", self.files(".swarm/fonte/skills"))
-        self.ok(plats="cursor")  # troca de plataforma: a skill só do Claude sai da fonte (nada órfão)
-        self.assertNotIn("salvar-sessao/SKILL.md", self.files(".swarm/fonte/skills"))
-        self.assertIn("quadro-de-trabalho/SKILL.md", self.files(".swarm/fonte/skills"))
+        self.assertIn("salvar-sessao/SKILL.md", self.files(".claude/skills"))
+        self.ok(plats="cursor")
+        self.assertNotIn("salvar-sessao/SKILL.md", self.files(".claude/skills"))
+        self.assertIn("quadro-de-trabalho/SKILL.md", self.files(".cursor/skills"))
+        self.assertFalse(self.p(".swarm/fonte").exists())
 
     def test_validate_pega_fonte_editada_e_orfa(self):
+        """Hoje: o validate pega o artefato de plataforma editado à mão e um `.swarm/fonte/` órfão que sobrou de alvo
+        antigo. O nome ficou (o portão compara os `def` do HEAD); a fonte deixou de ser camada escrita (D-91)."""
         self.ok()
-        alvo = self.p(".swarm/fonte/agentes/qa.md")
+        alvo = self.p(".claude/agents/qa.md")
         alvo.write_text(alvo.read_text(encoding="utf-8") + "\nlinha à mão\n", encoding="utf-8")
         code, out, err = run("validate", "--target", self.root, "--platforms", ALL)
         self.assertEqual(code, 1, out)
-        self.assertIn(".swarm/fonte/agentes/qa.md", err)
+        self.assertIn(".claude/agents/qa.md", err)
         self.ok()  # reemite: volta
         code, out, err = run("validate", "--target", self.root, "--platforms", ALL)
         self.assertEqual(code, 0, err)
-        orfa = self.p(".swarm/fonte/agentes/fantasma.md")
+        orfa = self.p(".swarm/fonte/agentes/fantasma.md")  # resto da 0.19.x: gerado, sem dono hoje
+        orfa.parent.mkdir(parents=True)
         orfa.write_text("<!-- %s -->\n" % GEN_TOKEN, encoding="utf-8")
         code, out, err = run("validate", "--target", self.root, "--platforms", ALL)
         self.assertEqual(code, 1, out)
         self.assertIn("órfão", err)
+        orfa.unlink()  # a migração do alvo antigo (upgrade) é que remove; aqui, sem o órfão o G7 volta a passar
+        code, out, err = run("validate", "--target", self.root, "--platforms", ALL)
+        self.assertEqual(code, 0, err)
 
 
 class TestSoPlataformasEmUso(EmitZonas):
@@ -216,14 +251,14 @@ class TestSoPlataformasEmUso(EmitZonas):
         self.ok()
         for d in OUTRAS:
             self.assertTrue(self.files(d), "controle: %s existia" % d)
-        self.assertTrue(self.files(".swarm/regeneracao/roteiros"), "controle: roteiros compartilhados existiam")
+        self.assertTrue(self.files(".swarm/projeto/conhecimento/roteiros"), "controle: roteiros compartilhados existiam")
         out = self.ok(plats="claude-code")
         self.assertIn("fora de uso", out)
         for d in OUTRAS:
             self.assertFalse(self.p(d).exists(), "%s ficou (órfão)" % d)
-        self.assertEqual(self.files(".swarm/regeneracao/roteiros"), [], "compartilhados das outras saem também")
+        self.assertEqual(self.files(".swarm/projeto/conhecimento/roteiros"), [], "compartilhados das outras saem também")
         self.assertTrue(self.files(".claude/agents"), "a plataforma em uso fica")
-        man = j5.loads(self.p(".swarm/regeneracao/manifesto-emit.json5").read_text(encoding="utf-8"))
+        man = j5.loads(manifest_path(self.root).read_text(encoding="utf-8"))
         self.assertEqual({e["platform"] for e in man["files"]} - {"maps", "fonte"}, {"claude-code"})
         code, out, err = run("validate", "--target", self.root, "--platforms", "claude-code")
         self.assertEqual(code, 0, err)
@@ -343,8 +378,10 @@ _REAL = {}
 
 
 def _env_real():
+    # tira as CS_* do ambiente (a 0.18.0 não as conhece), MENOS `CS_FABRICA_DIR`: sem ela a pasta da fábrica de um
+    # alvo de teste cairia em `~/.codebase-specialists` (D-91)
     e = {k: v for k, v in os.environ.items()
-         if not (k.startswith("CS_") or k.startswith("GIT_") or k == "CLAUDE_PROJECT_DIR")}
+         if not (k.startswith("CS_") and k != "CS_FABRICA_DIR" or k.startswith("GIT_") or k == "CLAUDE_PROJECT_DIR")}
     e.update(GIT_AUTHOR_NAME="Ana", GIT_AUTHOR_EMAIL="ana@x", GIT_COMMITTER_NAME="Ana", GIT_COMMITTER_EMAIL="ana@x",
              PYTHONDONTWRITEBYTECODE="1")
     return e

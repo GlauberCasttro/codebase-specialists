@@ -16,6 +16,20 @@ for p in (ENGINE, MEMORY, HARNESS):
 import hcore  # noqa: E402
 import j5  # noqa: E402
 
+
+def _fabrica_de_teste():
+    """Os testes rodam o install em processo: sem `CS_FABRICA_DIR` as cópias (backups) cairiam em
+    `~/.codebase-specialists`. Sem a variável, usa uma pasta temporária própria, apagada ao sair (D-103)."""
+    if os.environ.get("CS_FABRICA_DIR"):
+        return
+    import atexit
+    d = os.path.realpath(tempfile.mkdtemp(prefix="cs-harness-fab-"))
+    os.environ["CS_FABRICA_DIR"] = d
+    atexit.register(shutil.rmtree, d, True)
+
+
+_fabrica_de_teste()
+
 TEAM = {
     "schema_version": 1,
     "agents": [

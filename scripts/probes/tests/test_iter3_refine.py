@@ -166,12 +166,15 @@ class ExamIsolated(unittest.TestCase):
         shutil.rmtree(self.out, ignore_errors=True)
 
     def test_out_inside_target_refused(self):
-        # iteração 4: dentro de <alvo>/.swarm/trabalho/temporario/ é aceito (excluído da cópia); no resto do alvo, recusado
+        # D-103: dentro do alvo (inclusive <alvo>/.swarm/trabalho/temporario/) é recusado; o rascunho mora na pasta da fábrica
         code, _, err = cs(self.root, "probes", "exam-pack", BAD, "--out", os.path.join(self.root, "exam"))
         self.assertEqual(code, 2)
         self.assertIn("gabarito", err)
         code, _, err = cs(self.root, "probes", "exam-pack", BAD, "--out",
                           os.path.join(self.root, ".swarm", "trabalho", "temporario", "exam", BAD))
+        self.assertEqual(code, 2)
+        self.assertFalse(os.path.lexists(os.path.join(self.root, ".swarm", "trabalho", "temporario")))
+        code, _, err = cs(self.root, "probes", "exam-pack", BAD, "--out", os.path.join(sp_path(self.root, "tmp"), "exam", BAD))
         self.assertEqual(code, 0, err)
 
     def test_isolated_copy_without_answer_key(self):

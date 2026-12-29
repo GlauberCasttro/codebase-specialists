@@ -397,6 +397,62 @@ class FluxoEntrega(unittest.TestCase):
         po = open(os.path.join(self.ws, "portao-f1", "portao.out")).read()
         self.assertIn("ORACULO test_o: Ran 1 test", po)
 
+    def test_portao_isola_a_fabrica_sob_o_portao(self):
+        self.copia_editada("def um():\n    return 1\n\n\ndef dois():\n    return 22\n")
+        home = os.path.join(self.tmp, "home")
+        os.makedirs(home)
+        escrever(self.sk, "campanhas/f1/oraculo/test_f.py",
+                 "import os, unittest\n\n\nclass T(unittest.TestCase):\n    def test_grava(self):\n"
+                 "        d = os.environ['CS_FABRICA_DIR']\n        os.makedirs(d, exist_ok=True)\n"
+                 "        open(os.path.join(d, 'marca.txt'), 'w').write('x')\n"
+                 "        open(os.path.join(os.environ['MARCA_SAIDA']), 'w').write(d)\n")
+        saida = os.path.join(self.tmp, "dir-visto.txt")
+        self.env.update({"HOME": home, "MARCA_SAIDA": saida, "CS_FABRICA_DIR": os.path.join(home, "fabrica-real")})
+        code, out, err = self.t("portao.sh", "f1", "--pythons", PY, "--suites", "nenhuma", "--oraculo",
+                                "campanhas/f1/oraculo:test_f", "--", "a.py")
+        self.assertEqual(code, 0, out + err)
+        visto = open(saida).read()
+        self.assertTrue(visto.startswith(os.path.join(self.ws, "portao-f1") + os.sep), visto)
+        self.assertFalse(os.path.exists(os.path.join(home, "fabrica-real")), "o oráculo gravou fora do portão")
+        self.assertFalse(os.path.exists(visto), "a fábrica do portão deve ser apagada no fim")
+        self.assertEqual(os.listdir(home), [])
+
+    def test_portao_acusa_fabrica_gravada_no_home(self):
+        self.copia_editada("def um():\n    return 1\n\n\ndef dois():\n    return 22\n")
+        home = os.path.join(self.tmp, "home")
+        os.makedirs(home)
+        escrever(self.sk, "campanhas/f1/oraculo/test_v.py",
+                 "import os, unittest\n\n\nclass T(unittest.TestCase):\n    def test_vaza(self):\n"
+                 "        d = os.path.join(os.environ['HOME'], '.codebase-specialists', 't-vazou')\n"
+                 "        os.makedirs(d, exist_ok=True)\n        open(os.path.join(d, 'x'), 'w').write('x')\n")
+        self.env.update({"HOME": home})
+        code, out, err = self.t("portao.sh", "f1", "--pythons", PY, "--suites", "nenhuma", "--oraculo",
+                                "campanhas/f1/oraculo:test_v", "--", "a.py")
+        self.assertNotEqual(code, 0, out + err)
+        po = open(os.path.join(self.ws, "portao-f1", "portao.out")).read()
+        self.assertIn("RESULTADO: VERMELHO", po)
+        self.assertIn("FABRICA NO HOME", po)
+        self.assertIn("t-vazou", po)
+        self.assertTrue(os.path.isdir(os.path.join(home, ".codebase-specialists", "t-vazou")),
+                        "o portão só relata, nunca apaga no HOME")
+
+    def test_portao_relata_skips_do_oraculo(self):
+        self.copia_editada("def um():\n    return 1\n\n\ndef dois():\n    return 22\n")
+        home = os.path.join(self.tmp, "home")
+        os.makedirs(home)
+        escrever(self.sk, "campanhas/f1/oraculo/test_s.py",
+                 "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n\n"
+                 "    @unittest.skip('pulado de propósito')\n    def test_pula(self):\n        pass\n")
+        self.env.update({"HOME": home})
+        code, out, err = self.t("portao.sh", "f1", "--pythons", PY, "--suites", "nenhuma", "--oraculo",
+                                "campanhas/f1/oraculo:test_s", "--", "a.py")
+        self.assertEqual(code, 0, out + err)
+        po = open(os.path.join(self.ws, "portao-f1", "portao.out")).read()
+        skips = [l for l in po.splitlines() if l.startswith("SKIP ")]
+        self.assertTrue(skips, po)
+        self.assertTrue(any("skipped=1" in l for l in skips), po)
+        self.assertTrue(po.rstrip().endswith("RESULTADO: VERDE\nFIM"), po)
+
     def test_portar_merge_3_vias_e_conflito(self):
         self.copia_editada("def um():\n    return 1\n\n\ndef dois():\n    return 22\n")
         vivo = os.path.join(self.sk, "a.py")
@@ -545,6 +601,80 @@ class Package(unittest.TestCase):
                 self.assertNotIn(ok, v, ok)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class ConferenciaInstalado(unittest.TestCase):
+    """B-130: `instalar.sh --check` (via _comum.sh) e package_validar.py aceitam e recusam o mesmo."""
+
+    OK = {"limpo": [], "scripts/x/tests": [("scripts/x/tests/test_y.py", "x = 1\n")],
+          "evals/reference": [("evals/reference/caso.json", "{}\n")]}
+    RUIM = {".claude": [(".claude/x.md", "x\n")], "campanhas": [("campanhas/x.md", "x\n")],
+            "local": [("local/x.md", "x\n")], "tests/ na raiz": [("tests/test_x.py", "x\n")],
+            "evals/tests": [("evals/tests/t.py", "x\n")], "evals/ solto": [("evals/run.json", "{}\n")]}
+
+    def setUp(self):
+        self.tmp = os.path.realpath(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def veredito(self, files, tools=None):
+        d = tempfile.mkdtemp(dir=self.tmp)
+        sk, home = os.path.join(d, "projeto"), os.path.join(d, "home")
+        os.makedirs(sk)
+        os.makedirs(os.path.join(home, ".claude", "skills"))
+        escrever(sk, "VERSION", "9.9.9\n")
+        escrever(sk, "SKILL.md", "# skill\n")
+        git(sk, "init", "-q")
+        git(sk, "add", "VERSION", "SKILL.md")
+        git(sk, "commit", "-q", "--no-verify", "-m", "s")
+        sha = subprocess.run(["git", "-C", sk, "rev-parse", "HEAD"], stdout=subprocess.PIPE).stdout.decode().strip()
+        pk = os.path.join(sk, "dist", "codebase-specialists")
+        for rel, txt in [("SKILL.md", "# skill\n"), ("VERSION", "9.9.9\n"), (".origem", sha + "\n"),
+                         ("scripts/cs.py", "import sys\nsys.exit(0)\n")] + list(files):
+            escrever(pk, rel, txt)
+        os.symlink(pk, os.path.join(home, ".claude", "skills", "codebase-specialists"))
+        for n in ("pre-commit", "commit-msg"):
+            os.chmod(escrever(sk, ".git/hooks/" + n,
+                              '#!/bin/sh\nexec sh "$(git rev-parse --show-toplevel)/.claude/tools/pre-commit.sh" "$@"\n'),
+                     0o755)
+        rc, out, err = run(["bash", os.path.join(tools or TOOLS, "instalar.sh"), "--check"],
+                           env={"HOME": home, "CS_DEV_SKILL_DIR": sk})
+        sys.path.insert(0, TOOLS)
+        try:
+            import package_validar as pv
+        finally:
+            sys.path.remove(TOOLS)
+        return rc == 0, not pv.vazamentos(pk), out + err
+
+    def test_mesma_regra_do_pacote(self):
+        for k, files in self.OK.items():
+            inst, pkg, msg = self.veredito(files)
+            self.assertTrue(inst and pkg, "%s: instalado=%s pacote=%s %s" % (k, inst, pkg, msg[-300:]))
+        for k, files in self.RUIM.items():
+            inst, pkg, msg = self.veredito(files)
+            self.assertFalse(inst or pkg, "%s: instalado=%s pacote=%s" % (k, inst, pkg))
+
+    def test_package_validar_quebrado_nao_aceita_em_silencio(self):
+        t = os.path.join(self.tmp, "tools-quebradas")
+        shutil.copytree(TOOLS, t, ignore=shutil.ignore_patterns("tests", "__pycache__"))
+        escrever(t, "package_validar.py", "def vazamentos(:\n")
+        origem = self.veredito([], tools=t)
+        self.assertFalse(origem[0], "aceitou com package_validar quebrado: " + origem[2][-300:])
+        self.assertIn("package_validar falhou", origem[2])
+
+    def test_varredura_de_nomes_internos_na_arvore_empacotada(self):
+        tree = tempfile.mkdtemp(dir=self.tmp)
+        escrever(tree, "SKILL.md", "# skill\n")
+        escrever(tree, "scripts/x/tests/test_y.py", 'DOC = "docs/12-rodada-x.md"\n')
+        escrever(tree, "scripts/x/ok.py", "x = 1\n")
+        vazio = escrever(self.tmp, "regras-vazias.json5", "{}\n")
+        code, out, err = run([PY, os.path.join(TOOLS, "publicar_regras.py"), "aplicar", tree, "--pacote", "--json",
+                              "--regras", vazio])
+        rel = json.loads(out[out.find("{"):])
+        got = [x for x in rel.get("privados", []) if x.startswith("INTERNO ")]
+        self.assertTrue([g for g in got if "scripts/x/tests/test_y.py" in g], got)
+        self.assertFalse([g for g in got if "scripts/x/ok.py" in g], got)
 
 
 class AjudaETools(unittest.TestCase):

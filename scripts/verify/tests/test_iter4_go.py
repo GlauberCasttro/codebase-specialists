@@ -8,6 +8,7 @@ from helpers import synth
 
 from cslib import json5io
 from cslib.paths import STATE_DIR
+from facts import store
 from verify import gates as G
 from verify import report
 
@@ -27,7 +28,7 @@ class RegraGo(unittest.TestCase):
         doc = {"schema_version": 1, "g4": "PASS", "agents": agents,
                "final": {"non_specialist": sorted(a for a, r in agents.items() if r.get("status") == "nao-especialista"),
                          "allowed": allowed}}
-        json5io.dump(doc, os.path.join(self.root, STATE_DIR, "regeneracao", "sondas", "report.json5"), "teste", target=self.root)
+        json5io.dump(doc, store.sp(self.root, "probes", "report.json5"), "teste", target=self.root)
 
     def run_json(self, skipped):
         subs = {"validate.4": {"status": "skipped", "reason": "--fast", "at": "x"}} if skipped else {}

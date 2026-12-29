@@ -8,6 +8,11 @@ Separa "atualizar o mecanismo" de "refazer o conhecimento": só as ações das m
   facts-refresh → cs.py facts check --layers X; se falhar → cs.py scan --layers X
   schema        → python3 <script> --target <alvo>  (conversor idempotente de team.json5/board)
   cards|probes  → cs.py <argv>  (sempre com aviso de reexame)
+  mover-para-fabrica → leva o RASTRO da fábrica (regeneracao/ menos inventário, grafo e roteiros; trabalho/temporario,
+                  trabalho/copias, fonte/, docs/, LEIA-ME.md, sanitize.json5) para a pasta da fábrica do alvo, FORA do
+                  repositório (`cslib.fabrica`), com sha conferido e o backup do upgrade já feito; inventário e grafo
+                  (e os roteiros por agente, que são de USO) vão para projeto/conhecimento/. Idempotente; alvo já
+                  podado: nada a mover e nada recriado. Entra no plano sozinha quando há rastro no alvo.
   rename-dir    → move o legado DESTA skill (paths.LEGACY_STATE_DIR → paths.STATE_DIR) e reescreve os caminhos no
                   mecanismo (.swarm/bin, .swarm/harness, hooks, settings, Makefile, emitidos, .git/hooks/pre-commit);
                   dados/histórico dentro da pasta (ledgers append-only, memória, board) são movidos SEM reescrita.
@@ -41,12 +46,12 @@ import shutil
 import subprocess
 import sys
 
-from cslib import CsError, log, paths, zonas
+from cslib import CsError, fabrica, log, paths, zonas
 from stage import engine as stage_engine
 from . import version as V
 
 CS_PY = os.path.join(V.HERE, "cs.py")
-ORDER = ("rename-dir", "mover-para-zonas", "schema", "scan", "facts-refresh", "harness", "state-tree", "state-format", "item-status", "emit", "cards", "probes")
+ORDER = ("rename-dir", "mover-para-zonas", "mover-para-fabrica", "schema", "scan", "facts-refresh", "harness", "state-tree", "state-format", "item-status", "emit", "cards", "probes")
 ADVISORY = ("cursor", "copilot", "codex")
 LEGACY = paths.LEGACY_STATE_DIR
 NEW = paths.STATE_DIR
@@ -59,9 +64,19 @@ RENAME_INSIDE = ("bin", "harness")
 OUTSIDE_ROOTS = (".claude", ".cursor", ".codex", ".github", "AGENTS.md", "CLAUDE.md", "Makefile", "specialists.mk",
                  os.path.join(".git", "hooks", "pre-commit"))
 VERIFY = (("harness", "selftest"), ("harness", "validate", "--strict", "--allow-empty"), ("emit", "validate"))
-PRESERVED = ("entrevista (%s/%s)" % (NEW, zonas.pasta("interview.jsonl")),
+FAB_PREFIXO = "fabrica:"                       # rótulo portável da pasta da fábrica (como nas evidências)
+
+
+def _onde(rel):
+    """Rótulo de onde mora HOJE o item (nome lógico `rel`): `.swarm/<zona>/...` ou `fabrica:<subpasta>/...`."""
+    z = zonas.pasta(rel)
+    d = zonas.destino_fabrica(z)
+    return (FAB_PREFIXO + d) if d is not None else "%s/%s" % (NEW, z)
+
+
+PRESERVED = ("entrevista (%s)" % _onde("interview.jsonl"),
              "roster aprovado (%s)" % zonas.pasta("team-approvals.jsonl"),
-             "cartões aprovados (%s card, %s, %s)" % (zonas.pasta("team.json5"), zonas.pasta("cards/status.json5"),
+             "cartões aprovados (%s card, %s, %s)" % (zonas.pasta("team.json5"), _onde("cards/status.json5"),
                                                      zonas.pasta("approvals.jsonl")),
              "memória e lições (%s/%s/)" % (NEW, zonas.pasta("memory")),
              "board e eventos (%s/%s; log em %s/%s)" % (NEW, zonas.pasta("state/board.json5"), NEW,
@@ -70,17 +85,28 @@ CMD_TIMEOUT = 1800
 # conferidos byte a byte antes/depois: mudança sem ação explícita (schema|cards|probes|rename-dir) = falha
 PRESERVED_PATHS = ("interview.jsonl", "team-approvals.jsonl", "approvals.jsonl", os.path.join("cards", "status.json5"),
                    os.path.join("state", "board.json5"), os.path.join("state", "events.jsonl"), "memory")
-EXPLICIT_KINDS = ("schema", "cards", "probes", "rename-dir", "state-tree", "state-format", "mover-para-zonas")
+EXPLICIT_KINDS = ("schema", "cards", "probes", "rename-dir", "state-tree", "state-format", "mover-para-zonas",
+                  "mover-para-fabrica")
 STATE_PY = os.path.join(V.HERE, "harness", "engine", "state.py")     # motor DA SKILL (nunca um script do alvo)
 # U-1: subetapa que instala o harness (e o pre-commit) no alvo; antes dela feita, o pre-commit não é exigido
 HARNESS_SUBSTAGE = "validate.5"
 PRECOMMIT_PROBE = "pre-commit"
+# mover-para-fabrica (0.19.x/0.20.0 → árvore canônica): inventário, grafo e roteiros por agente moravam em `regeneracao/` e
+# são de USO (o destino vem do mapa único, pelo nome lógico); o resto da zona e as saídas da árvore vão para a fábrica
+CONHECIMENTO_EM_REGENERACAO = (("inventario.json5", "facts/inventory.json5"), ("grafo.json5", "facts/graph.json5"),
+                               ("roteiros", "playbooks"))
+RASTRO_FORA_DAS_ZONAS = ("fonte", "docs", "LEIA-ME.md", "sanitize.json5")
+KIND_FABRICA = "mover-para-fabrica"
+_FAB_SIM = {}                                  # alvo-simulação → raiz temporária da fábrica (dry-runs do plano)
 # U-2: fora do backup — clones de exame (com .git) e repositórios aninhados; listados em manifest.json5 `excluded`
 BACKUP_EXCLUDE_TOP = ("tmp",)
 BACKUP_EXCLUDE_ANY = (".git",)
-# pastas do upgrade nas zonas (mapa único): os backups moram em trabalho/copias/ e o tmp em trabalho/temporario/ (nomes
-# antigos `backups`/`tmp` só em alvo ainda no layout antigo)
+# pastas das zonas (mapa único) que o upgrade conhece: trabalho/copias/ (backups de upgrades anteriores à pasta da
+# fábrica; o backup novo mora em `fabrica:`, FAB_BK) e trabalho/temporario/ (tmp); nomes antigos `backups`/`tmp` só em
+# alvo ainda no layout antigo
 BK = zonas.pasta("backups")
+# o backup do upgrade mora na pasta da fábrica (fora do repositório): rótulo portável `fabrica:copias/upgrade-…`
+FAB_BK = FAB_PREFIXO + (zonas.destino_fabrica(BK) or BK)
 TMPZ = zonas.pasta("tmp")
 BK_KEEP = ("backups", BK)                    # nunca copiados para o backup nem apagados na restauração
 TMP_EXCLUDE = ("tmp", TMPZ)                  # fora do backup, listados em `excluded`
@@ -206,6 +232,101 @@ def rename_conflict(target):
     return None
 
 
+# ------------------------------------------------------------------ trava de escrita do upgrade (CA-07)
+# Toda escrita do upgrade na pasta gerada passa por `paths.ensure_inside_specialists` (a trava dos estágios) e, na pasta
+# da fábrica, pela trava da fábrica — conferidas ANTES de mover qualquer coisa (o plano devolve a recusa como conflito:
+# exit 3, nada escrito) e de novo no ponto da escrita. Fora da pasta gerada (raízes que o plano lista e o
+# --include-emitted libera) o pai resolvido tem de ficar dentro do alvo.
+
+TRAVA = "trava de escrita"
+TRAVA_HINT = ("o upgrade só escreve em <alvo>/%s/ e na pasta da fábrica DESTE alvo (sem symlink para fora nem `..`); "
+              "desfaça o symlink e rode de novo" % NEW)
+
+
+def _rot(base, path, prefixo=""):
+    """Rótulo portável de `path`: relativo a `base` (com `prefixo`) se está lexicalmente sob ela; senão o caminho."""
+    b, p = os.path.abspath(base), os.path.abspath(path)
+    if p == b or p.startswith(b.rstrip(os.sep) + os.sep):
+        return prefixo + os.path.relpath(p, b).replace(os.sep, "/")
+    return path
+
+
+def _dentro_real(base, path, link=False):
+    """→ None se `path`, com o PAI resolvido (symlinks), fica sob o `base` REAL e não é symlink; senão o motivo. `link`:
+    a operação é sobre o PRÓPRIO link (movê-lo/apagá-lo, nunca escrever por ele), então o item pode ser symlink."""
+    real = os.path.realpath(base)
+    pai = os.path.realpath(os.path.dirname(os.path.abspath(path)))
+    full = os.path.join(pai, os.path.basename(path))
+    if not link and os.path.islink(full):
+        return "recusa escrever por symlink"
+    if not (full == real or full.startswith(real.rstrip(os.sep) + os.sep)):
+        return "resolve fora de %s (%s)" % (os.path.basename(base.rstrip("/\\")) or base, full)
+    return None
+
+
+def _recusa_swarm(target, path, link=False, sp=None):
+    """Pré-checagem PURA (não cria nada) da trava da pasta gerada → motivo (str) | None. `sp`: a pasta vigente (padrão
+    `state_root`). Na `.swarm/` a decisão é de `paths.ensure_inside_specialists`, a mesma trava dos estágios."""
+    sp = sp or state_root(target)
+    base = os.path.dirname(os.path.abspath(sp)) if target is None else target
+    why = _dentro_real(sp, path, link)
+    if why is None and not link and target is not None \
+            and os.path.abspath(sp) == os.path.abspath(paths.specialists_dir(target)):
+        if fabrica.aponta_para_fabrica(target, path):
+            why = "aponta para a pasta da fábrica, não para %s/" % NEW
+        else:
+            try:
+                paths.ensure_inside_specialists(target, path)
+            except CsError as exc:
+                why = exc.message
+    return None if why is None else "%s: %s — %s" % (TRAVA, _rot(base, path), why)
+
+
+def _recusa_fab(target, path, fab_raiz=None):
+    """Pré-checagem PURA da trava da fábrica: o mesmo que `fabrica.ensure_inside_fabrica`, sem o `garantir` (não cria a
+    pasta da fábrica — nem a real, nem a da simulação do plano em `fab_raiz`). → motivo (str) | None."""
+    nome = fabrica.nome_da_pasta(target)
+    if fab_raiz:
+        fab, real_fab = os.path.join(fab_raiz, nome), os.path.join(os.path.realpath(fab_raiz), nome)
+    else:
+        fab, real_fab = fabrica.pasta_fabrica(target), fabrica.pasta_fabrica_real(target)
+    rot = _rot(fab, path, FAB_PREFIXO)
+    if os.path.islink(fab):
+        return "%s: %s — a pasta da fábrica é um symlink (%s)" % (TRAVA, rot, fab)
+    if os.path.lexists(fab) and not os.path.isdir(fab):
+        return "%s: %s — a pasta da fábrica não é uma pasta (%s)" % (TRAVA, rot, fab)
+    pai = os.path.realpath(os.path.dirname(os.path.abspath(path)))
+    full = os.path.join(pai, os.path.basename(path))
+    if os.path.islink(full):
+        return "%s: %s — recusa escrever por symlink" % (TRAVA, rot)
+    if not (full == real_fab or full.startswith(real_fab + os.sep)):
+        return "%s: %s — resolve fora da pasta da fábrica deste alvo (%s)" % (TRAVA, rot, full)
+    return None
+
+
+def _recusa_alvo(target, path, link=False):
+    """Escrita FORA da pasta gerada (raízes que o plano lista; --include-emitted): o pai resolvido fica no alvo."""
+    why = _dentro_real(target, path, link)
+    return None if why is None else "%s: %s — %s" % (TRAVA, _rot(target, path), why)
+
+
+def _trava(*motivos):
+    """Ponto da escrita: algum motivo de recusa → CsError (nada escrito por esta chamada)."""
+    ruins = [m for m in motivos if m]
+    if ruins:
+        raise CsError("upgrade recusado: %s" % "; ".join(ruins[:4]), TRAVA_HINT)
+
+
+def _trava_escrita(target, path, sp=None, link=False):
+    """Trava no ponto da escrita de um item `path` (e do temporário ao lado, se houver): sob a pasta gerada → a trava
+    da pasta gerada; senão → dentro do alvo. Recusa → CsError."""
+    sp = sp or state_root(target)
+    if _rot(sp, path) != path:
+        _trava(_recusa_swarm(target, path, link=link, sp=sp))
+    else:
+        _trava(_recusa_alvo(target, path, link=link))
+
+
 def _walk_items(base, rel_base):
     """[(abs, rel)] de arquivos e symlinks sob base (sem seguir symlinks; sem __pycache__)."""
     if not os.path.isdir(base) or os.path.islink(base):
@@ -252,7 +373,13 @@ def rename_targets(target, inside_root=None, include_emitted=True):
     return [(out[k], k) for k in sorted(out)]
 
 
-def _rewrite(p):
+def _rewrite(p, target=None):
+    """Reescreve o caminho legado em `p` (texto ou destino do symlink). `target`: trava no ponto da escrita — sob a
+    pasta gerada, a trava dela (o item e o temporário); fora, o pai resolvido fica no alvo."""
+    if target is not None:
+        _trava_escrita(target, p, link=os.path.islink(p))
+        if not os.path.islink(p):
+            _trava_escrita(target, p + ".cs-rename.tmp")
     if os.path.islink(p):
         dst = _LEGACY_RE.sub(NEW, os.readlink(p))
         os.unlink(p)
@@ -273,7 +400,7 @@ def rewrite_legacy_refs(target, include_emitted=True):
     include_emitted=False: não toca os emitidos do manifesto (reemita em vez de editar: G7 compara o hash)."""
     done = []
     for p, rel in rename_targets(target, paths.specialists_dir(target), include_emitted=include_emitted):
-        _rewrite(p)
+        _rewrite(p, target)
         done.append(rel)
     return done
 
@@ -301,6 +428,7 @@ def translate_emit_data(sp):
     done = []
     for rel in emit_data_with_legacy(sp):
         p = zp(sp, rel)
+        _trava(_recusa_swarm(None, p, sp=sp), _recusa_swarm(None, p + ".cs-rename.tmp", sp=sp))
         mode = os.stat(p).st_mode & 0o7777
         with open(p, "rb") as fh:
             txt = fh.read().decode("utf-8")
@@ -345,8 +473,8 @@ def do_rename(target, say, record=None):
 
 
 def _simulate_rename(target):
-    """Cópia descartável do alvo (sem .git, vendor, backups e tmp) com o rename-dir e o mover-para-zonas aplicados
-    (quando o alvo precisa deles): os --dry-run de harness/emit rodam nela, porque no alvo real o layout antigo faria o
+    """Cópia descartável do alvo (sem .git, vendor, backups e tmp) com o rename-dir, o mover-para-zonas e o
+    mover-para-fabrica (numa fábrica temporária) aplicados (quando o alvo precisa deles): os --dry-run de harness/emit rodam nela, porque no alvo real o layout antigo faria o
     install recusar. → (tmp, sim)."""
     import tempfile
     tmp = tempfile.mkdtemp(prefix="cs-upgrade-plan-")
@@ -374,7 +502,15 @@ def _simulate_rename(target):
             translate_emit_data(os.path.join(sim, NEW))
         if layout_antigo(sim):
             do_mover(sim, lambda _s: None)
+        fab_sim = os.path.join(tmp, "fabrica")     # a fábrica da cópia é descartável: o alvo real não é tocado
+        os.makedirs(fab_sim)
+        _FAB_SIM[sim] = fab_sim
+        if _tem_rastro(state_root(sim)):
+            ok, why = do_fabrica(sim, lambda _s: None, fab_raiz=fab_sim)
+            if not ok:
+                raise CsError(why)
     except Exception:
+        _FAB_SIM.pop(os.path.join(tmp, "t"), None)
         shutil.rmtree(tmp, ignore_errors=True)
         raise
     return tmp, sim
@@ -568,6 +704,9 @@ def mover_plano(sp, target=None):
         dest = zonas.pasta(top)
         if (os.path.isdir(base) and not os.path.islink(base) and not os.path.lexists(os.path.join(sp, dest))
                 and not any(k.startswith(top + "/") for k in mapa)):
+            why = _recusa_swarm(target, os.path.join(sp, *dest.split("/")), sp=sp)
+            if why:
+                plano["conflitos"].append(why)
             plano["dirs"].append((top, dest))
             continue
         for p, rel in _walk_items(base, top):
@@ -581,6 +720,15 @@ def _plano_item(sp, plano, rel):
         plano["restos"].append(rel)
         return
     d = os.path.join(sp, *dest.split("/"))
+    s = os.path.join(sp, *rel.split("/"))
+    # trava (CA-07): origem e destino resolvem dentro da pasta gerada; zona da fábrica inteira por symlink não vira
+    # symlink na zona (o upgrade grava nela depois: backup, stash da restauração)
+    for why in (_recusa_swarm(None, s, link=True, sp=sp), _recusa_swarm(None, d, sp=sp)):
+        if why:
+            plano["conflitos"].append(why)
+    if os.path.islink(s) and dest in zonas.fabrica_zonas():
+        plano["conflitos"].append("%s: %s/%s é symlink e iria para a zona %s/%s inteira: o upgrade não move por "
+                                  "symlink" % (TRAVA, NEW, rel, NEW, dest))
     if os.path.lexists(d):
         s = os.path.join(sp, *rel.split("/"))
         if (os.path.isfile(s) and os.path.isfile(d) and not os.path.islink(s) and not os.path.islink(d)
@@ -752,6 +900,7 @@ def antigos_do_manifesto(target):
 
 def _apaga_antigos(target, say):
     apagar, editados = antigos_do_manifesto(target)
+    _trava(*[_recusa_alvo(target, os.path.join(target, rel)) for rel in apagar])
     for rel in apagar:
         p = os.path.join(target, rel)
         os.unlink(p)
@@ -796,9 +945,12 @@ def _refs_para_zonas(txt):
     return _SWARM_REF.sub(sub, txt), n[0]
 
 
-def _escreve_texto(p, txt):
-    mode = os.stat(p).st_mode & 0o7777
+def _escreve_texto(p, txt, sp=None):
+    """Regrava o texto de `p` (temporário + replace). `sp`: a pasta gerada — trava no ponto da escrita (item e tmp)."""
     tmp = p + ".cs-zonas.tmp"
+    if sp is not None:
+        _trava(_recusa_swarm(None, p, sp=sp), _recusa_swarm(None, tmp, sp=sp))
+    mode = os.stat(p).st_mode & 0o7777
     with open(tmp, "wb") as fh:
         fh.write(txt.encode("utf-8"))
     os.chmod(tmp, mode)
@@ -965,9 +1117,15 @@ def _migra_agente(sp, target, record):
                 txt = fh.read().decode("utf-8")
             new, n = rx.subn(lambda m: "%s%s%s%s" % (m.group(1), m.group(2), AGENTE_NOVO, m.group(2)), txt)
             if n:
-                _escreve_texto(p, new)
+                _escreve_texto(p, new, sp=sp)
                 done.append("%s/%s (%d)" % (NEW, os.path.relpath(p, sp).replace(os.sep, "/"), n))
-    for src, dst in _agente_files(sp):
+    pares = _agente_files(sp)
+    fora = [(os.path.join(target, rel), os.path.join(target, ".claude", "agent-memory", AGENTE_NOVO))
+            for rel in agente_outside(target)]
+    _trava(*([_recusa_swarm(None, s, link=True, sp=sp) for s, _ in pares]
+             + [_recusa_swarm(None, d, sp=sp) for _, d in pares]
+             + [_recusa_alvo(target, s, link=True) for s, _ in fora] + [_recusa_alvo(target, d) for _, d in fora]))
+    for src, dst in pares:
         os.rename(src, dst)
         done.append("%s/%s" % (NEW, os.path.relpath(dst, sp).replace(os.sep, "/")))
     for rel in agente_outside(target):
@@ -1068,7 +1226,7 @@ def do_mover(target, say, record=None):
                 continue
             new, k = _refs_para_zonas(txt)
             if k:
-                _escreve_texto(p, new)
+                _escreve_texto(p, new, sp=sp)
                 refs.append({"path": "%s/%s" % (NEW, os.path.relpath(p, sp).replace(os.sep, "/")), "n": k})
     if refs:
         say("    mover-para-zonas: caminhos antigos traduzidos nos dados do emit: %s"
@@ -1111,6 +1269,193 @@ def do_mover(target, say, record=None):
     return True, ""
 
 
+# ------------------------------------------------------------------ mover-para-fabrica
+
+def _pasta_fab(target, fab_raiz=None):
+    """Pasta da fábrica do alvo (sem criar). `fab_raiz`: raiz temporária da simulação do plano (nunca a real)."""
+    if fab_raiz:
+        return os.path.join(fab_raiz, fabrica.nome_da_pasta(target))
+    return fabrica.pasta_fabrica(target)
+
+
+def _rotulo_fab(*partes):
+    return FAB_PREFIXO + "/".join(p for p in partes if p)
+
+
+def _tem_rastro(sp):
+    """True se a pasta gerada ainda tem alguma entrada que a árvore canônica tira do alvo (rastro da fábrica)."""
+    if not os.path.isdir(sp) or os.path.islink(sp):
+        return False
+    tops = list(zonas.fabrica_zonas()) + list(RASTRO_FORA_DAS_ZONAS)
+    return any(os.path.lexists(os.path.join(sp, *t.split("/"))) for t in tops)
+
+
+def rastro_no_alvo(target):
+    """True se o upgrade precisa do mover-para-fabrica: rastro na pasta gerada (0.19.x/0.20.0) ou layout ainda
+    anterior às zonas (o mover-para-zonas vai produzir `regeneracao/` e `trabalho/{temporario,copias}`)."""
+    sp = state_root(target)
+    return is_legacy(target) or layout_antigo(target) or _tem_rastro(sp)
+
+
+def _mesmo_conteudo(a, b):
+    if os.path.islink(a) or os.path.islink(b):
+        return os.path.islink(a) and os.path.islink(b) and os.readlink(a) == os.readlink(b)
+    return os.path.isfile(a) and os.path.isfile(b) and _sha(a) == _sha(b)
+
+
+def _desce(base, rel_base):
+    """[(abs, rel)] dos itens sob `base` que existem (arquivo/symlink); [] se `base` não existe."""
+    if not os.path.lexists(base):
+        return []
+    return _walk_items(base, rel_base)
+
+
+def fabrica_plano(target, fab_raiz=None):
+    """→ {fab, conhecimento: [(rel, dest rel a .swarm/)], rastro: [(abs, dest abs, rótulo)], tops: [rel], conflitos}.
+    Só leitura. `conhecimento` é o inventário/grafo/roteiros de `regeneracao/` (vão para projeto/conhecimento/); `rastro`
+    é o resto das zonas da fábrica (nomes.json5 `fabrica`) e as saídas da árvore (fonte, docs, LEIA-ME.md,
+    sanitize.json5). Destino que já existe com outro conteúdo → conflito (o upgrade não sobrescreve dado)."""
+    sp = state_root(target)
+    fab = _pasta_fab(target, fab_raiz)
+    plano = {"fab": fab, "conhecimento": [], "rastro": [], "tops": [], "conflitos": [], "travas": []}
+    if not os.path.isdir(sp) or os.path.islink(sp):
+        return plano
+
+    def trava(why):
+        if why and why not in plano["travas"]:
+            plano["travas"].append(why)
+    saem = set()
+    for nome, logico in CONHECIMENTO_EM_REGENERACAO:
+        base_rel = "regeneracao/" + nome
+        dest_base = zonas.pasta(logico)
+        for p, rel in _desce(os.path.join(sp, *base_rel.split("/")), base_rel):
+            dest = dest_base + rel[len(base_rel):]
+            plano["conhecimento"].append((rel, dest))
+            saem.add(rel)
+            d = os.path.join(sp, *dest.split("/"))
+            trava(_recusa_swarm(target, p, link=True, sp=sp))      # a origem sai: o pai é desta .swarm/
+            trava(_recusa_swarm(target, d, sp=sp))                 # destino: paths.ensure_inside_specialists
+            if os.path.lexists(d) and not _mesmo_conteudo(p, d):
+                plano["conflitos"].append("%s/%s e %s/%s existem e diferem" % (NEW, rel, NEW, dest))
+    tops = [(z, zonas.destino_fabrica(z)) for z in zonas.fabrica_zonas()] + [(x, x) for x in RASTRO_FORA_DAS_ZONAS]
+    for top, dest_top in tops:
+        itens = [(p, rel) for p, rel in _desce(os.path.join(sp, *top.split("/")), top) if rel not in saem]
+        tp = os.path.join(sp, *top.split("/"))
+        if not os.path.lexists(tp):
+            continue
+        plano["tops"].append(top)
+        trava(_recusa_swarm(target, tp, link=True, sp=sp))         # a limpeza das pastas vazias também é escrita
+        if os.path.islink(tp) and (top in zonas.fabrica_zonas() or os.path.isdir(tp)):
+            trava("%s: %s/%s é symlink (a pasta inteira aponta para %s): o upgrade não move por symlink"
+                  % (TRAVA, NEW, top, os.readlink(tp)))
+        for p, rel in itens:
+            dest_rel = dest_top + rel[len(top):]
+            d = os.path.join(fab, *dest_rel.split("/"))
+            trava(_recusa_swarm(target, p, link=True, sp=sp))
+            trava(_recusa_fab(target, d, fab_raiz))
+            if os.path.lexists(d) and not _mesmo_conteudo(p, d):
+                plano["conflitos"].append("%s/%s e %s existem e diferem" % (NEW, rel, _rotulo_fab(dest_rel)))
+            plano["rastro"].append((p, d, "%s/%s" % (NEW, rel)))
+    plano["conflitos"] = plano["travas"] + plano["conflitos"]     # recusa da trava = conflito do plano (exit 3)
+    return plano
+
+
+def fabrica_conflito(target):
+    """→ motivo (str) se o mover-para-fabrica não pode mover sem sobrescrever dado; None se pode."""
+    c = fabrica_plano(target)["conflitos"]
+    if c:
+        return "mover-para-fabrica: %s (o upgrade não sobrescreve dado; resolva à mão)" % "; ".join(c[:4])
+    return None
+
+
+def fabrica_linhas(target):
+    """→ (linhas dentro da pasta gerada, linhas na pasta da fábrica) do plano do mover-para-fabrica. Só leitura."""
+    plano = fabrica_plano(target)
+    dentro, fora = [], []
+    for rel, dest in plano["conhecimento"]:
+        dentro.append("%s/%s → %s/%s (move; bytes intactos)" % (NEW, rel, NEW, dest))
+    cont = {}
+    for _, _, rot in plano["rastro"]:
+        rel = rot[len(NEW) + 1:]
+        top = next((t for t in plano["tops"] if rel == t or rel.startswith(t + "/")), rel)
+        cont[top] = cont.get(top, 0) + 1
+    for top in plano["tops"]:
+        dest = zonas.destino_fabrica(top) or top
+        fora.append("%s/%s (%d arquivo(s)) → %s (move; sha conferido; o backup do upgrade já tem a cópia)"
+                    % (NEW, top, cont.get(top, 0), _rotulo_fab(dest)))
+    return dentro, fora
+
+
+def _leva(src, dst):
+    """Move UM arquivo/symlink para `dst`: cópia com sha conferido e só então remove a origem. Destino que já existe
+    é idêntico (conferido no plano): a origem é descartada."""
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    if os.path.lexists(dst):
+        os.unlink(src)
+        return
+    if os.path.islink(src):
+        os.symlink(os.readlink(src), dst)
+    else:
+        shutil.copy2(src, dst, follow_symlinks=False)
+        if _sha(src) != _sha(dst):
+            os.unlink(dst)
+            raise OSError("conteúdo mudou ao mover %s" % src)
+    os.unlink(src)
+
+
+def _limpa_vazias(base):
+    """Remove `__pycache__` (bytecode, não é dado) e as pastas que ficaram vazias sob `base`, inclusive `base`."""
+    if not os.path.isdir(base) or os.path.islink(base):
+        return
+    for d, dirs, _ in os.walk(base):
+        for x in [x for x in dirs if x == "__pycache__" and not os.path.islink(os.path.join(d, x))]:
+            shutil.rmtree(os.path.join(d, x), ignore_errors=True)
+    _prune_empty(base)
+    if os.path.isdir(base) and not os.listdir(base):
+        os.rmdir(base)
+
+
+def do_fabrica(target, say, record=None, fab_raiz=None):
+    """Ação mover-para-fabrica: leva o rastro da fábrica para a pasta da fábrica do alvo (fora do repositório) e o
+    inventário/grafo/roteiros para projeto/conhecimento/. Cada arquivo é copiado, tem o sha conferido e só então a
+    origem sai (o backup do upgrade já guarda tudo, menos `trabalho/temporario/` e os backups antigos, que MOVEM sem
+    cópia). Escrita fora do alvo só dentro da pasta da fábrica DELE (`fabrica.ensure_inside_fabrica`). Idempotente:
+    sem rastro (alvo novo ou podado à mão) não escreve nada e não recria nada. `fab_raiz` é só da simulação do plano."""
+    sp = state_root(target)
+    plano = fabrica_plano(target, fab_raiz)
+    if plano["travas"]:          # pré-checagem: nenhum destino/origem fora da trava → nada movido nem apagado
+        raise CsError("mover-para-fabrica recusado (nada movido): %s" % "; ".join(plano["travas"][:4]), TRAVA_HINT)
+    if plano["conflitos"]:
+        return False, "mover-para-fabrica: %s" % "; ".join(plano["conflitos"][:4])
+    if not plano["conhecimento"] and not plano["rastro"] and not plano["tops"]:
+        say("    mover-para-fabrica: nada a mover (a pasta %s/ já segue a árvore canônica)" % NEW)
+        return True, ""
+    if plano["rastro"] and not fab_raiz:
+        fabrica.garantir(target)
+    for rel, dest in plano["conhecimento"]:
+        dst = os.path.join(sp, *dest.split("/"))
+        _trava(_recusa_swarm(target, dst, sp=sp))
+        if os.path.abspath(sp) == os.path.abspath(paths.specialists_dir(target)):
+            dst = paths.ensure_inside_specialists(target, dst)
+        _leva(os.path.join(sp, *rel.split("/")), dst)
+    for src, dst, _ in plano["rastro"]:
+        if fab_raiz:
+            _trava(_recusa_fab(target, dst, fab_raiz))
+        _leva(src, fabrica.ensure_inside_fabrica(target, dst) if not fab_raiz else dst)
+    for top in sorted(plano["tops"], key=lambda x: -len(x)):
+        _limpa_vazias(os.path.join(sp, *top.split("/")))
+    if plano["conhecimento"]:
+        say("    mover-para-fabrica: %d arquivo(s) de uso (inventário, grafo, roteiros) → %s/%s (bytes conferidos)"
+            % (len(plano["conhecimento"]), NEW, zonas.pasta("knowledge")))
+    if plano["rastro"] or plano["tops"]:
+        say("    mover-para-fabrica: %d arquivo(s) do rastro da fábrica → pasta da fábrica fora do repositório "
+            "(%s; sha conferido; cópia no backup do upgrade)"
+            % (len(plano["rastro"]), ", ".join(sorted(plano["tops"]))))
+    if record is not None:
+        record["fabrica"] = {"rastro": len(plano["rastro"]), "conhecimento": len(plano["conhecimento"])}
+    return True, ""
+
+
 def _origens_intactas(target, pares):
     """[(rel antigo, rel novo)] (relativos ao alvo) → {ok: [pares cuja origem é a do HEAD], nao: [pares atestáveis
     com origem editada à mão]}. Sem git no alvo: nada a atestar (o pre-commit não existe)."""
@@ -1138,6 +1483,8 @@ def _origens_intactas(target, pares):
 
 def run_cs(target, argv, timeout=CMD_TIMEOUT):
     env = dict(os.environ, CLAUDE_PROJECT_DIR=target)
+    if target in _FAB_SIM:                      # simulação do plano: a fábrica do alvo-cópia é temporária
+        env[fabrica.ENV_DIR] = _FAB_SIM[target]
     cmd = [sys.executable, CS_PY, "--target", target] + list(argv)
     try:
         p = subprocess.run(cmd, cwd=target, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -1229,12 +1576,13 @@ def _wipe(sp, d=None):
 def _devolve_backups(sp, atual):
     """Layout antigo restaurado: os backups de antes que o mover levou para trabalho/copias/ voltam para backups/."""
     bk = os.path.join(sp, *BK.split("/"))
-    if not os.path.isdir(bk):
-        return
+    dst = os.path.join(sp, "backups")
+    if (not os.path.isdir(bk) or os.path.islink(bk) or _recusa_swarm(None, bk, link=True, sp=sp)
+            or _recusa_swarm(None, dst, sp=sp)):
+        return                   # trava: nada de trazer de fora (nem gravar fora) por symlink
     for name in os.listdir(bk):
         if name == atual or name.startswith(".restore-stash-"):
             continue
-        dst = os.path.join(sp, "backups")
         os.makedirs(dst, exist_ok=True)
         if not os.path.lexists(os.path.join(dst, name)):
             os.rename(os.path.join(bk, name), os.path.join(dst, name))
@@ -1253,7 +1601,9 @@ def _dedupe_roots(rels):
 
 def _emit_manifest_files(target):
     from cslib import json5io
-    m = json5io.read(zp(state_root(target), "emit/manifest.json5"), required=False) or {}
+    na_fabrica = zonas.swarm_path(target, "emit/manifest.json5")      # onde o emit novo o grava (D-103)
+    p = na_fabrica if os.path.isfile(na_fabrica) else zp(state_root(target), "emit/manifest.json5")
+    m = json5io.read(p, required=False) or {}
     return [f for f in m.get("files") or [] if isinstance(f, dict) and f.get("path")]
 
 
@@ -1341,6 +1691,11 @@ def describe(a):
                 "registros humanos byte a byte; o mecanismo antigo sai e o `harness` reinstala (hook do git, include "
                 "do Makefile, skills e agente com nome antigo saem pelo manifesto antigo no `emit`); config.json5 "
                 "migrado; `reviewer` → `revisor`" % NEW)
+    if k == KIND_FABRICA:
+        return ("mover-para-fabrica: leva o rastro da fábrica (sondas, painel, entrevista, relatório, manifesto do emit, "
+                "rascunho, cópias, fonte/, docs/, LEIA-ME.md, sanitize.json5) para a pasta da fábrica do alvo, fora do "
+                "repositório (sha conferido; o backup do upgrade guarda a cópia), e o inventário, o grafo e os roteiros "
+                "para %s/%s; memória, arquivo, sessão, fatos e aprovações não mudam; nada é recriado" % (NEW, zonas.pasta("knowledge")))
     if k == "rename-dir":
         return ("rename-dir: move %s/ → %s/ e reescreve os caminhos do mecanismo (hooks, settings, Makefile, "
                 "emitidos, %s/bin, %s/harness); dados e histórico vão intactos" % (LEGACY, NEW, NEW, NEW))
@@ -1413,6 +1768,24 @@ def _com_mover_se_layout_antigo(cat, migs, to_v, target):
     return sorted(list(migs) + [extra], key=lambda m: V.parse(m["to"])), True
 
 
+def _com_fabrica(actions, target):
+    """O mover-para-fabrica entra sozinho (D-103) quando o upgrade vai rodar e o alvo tem rastro da fábrica na `.swarm/`
+    (ou layout antigo que vai produzi-lo): na posição canônica da ORDER, uma vez. Sem rastro (alvo novo, podado à mão ou
+    já migrado): a lista volta igual — nada é recriado."""
+    if not actions or any(a["kind"] == KIND_FABRICA for a in actions) or not rastro_no_alvo(target):
+        return actions
+    pos = ORDER.index(KIND_FABRICA)
+    out, posto = [], False
+    for a in actions:
+        if not posto and ORDER.index(a["kind"]) > pos:
+            out.append({"kind": KIND_FABRICA})
+            posto = True
+        out.append(a)
+    if not posto:
+        out.append({"kind": KIND_FABRICA})
+    return out
+
+
 def build_plan(target):
     run = read_run(target)
     if run is None:
@@ -1434,7 +1807,7 @@ def build_plan(target):
     layout_legacy = is_legacy(target)
     layout_old = layout_antigo(target)
     plan = {"target": target, "from": from_v, "to": to_v, "legacy": legacy, "migrations": migs,
-            "actions": consolidate(migs), "run": run, "inside": [], "outside": [], "conflict": None,
+            "actions": _com_fabrica(consolidate(migs), target), "run": run, "inside": [], "outside": [], "conflict": None,
             "reexam": False, "dry": {}, "layout_legacy": layout_legacy, "renaming": False,
             "layout_old": layout_old, "zonas_forcado": zonas_forcado}
     for a in plan["actions"]:
@@ -1480,6 +1853,11 @@ def build_plan(target):
         if why:
             plan["conflict"] = why
             return plan
+    if KIND_FABRICA in kinds and not layout_old and not layout_legacy:
+        why = fabrica_conflito(target)
+        if why:
+            plan["conflict"] = why
+            return plan
     if layout_legacy:
         plan["renaming"] = True
         why = rename_conflict(target)
@@ -1497,8 +1875,12 @@ def build_plan(target):
         plan["outside"] += [("rename-dir", "update", rel) for _, rel in rename_targets(target)
                             if not rel.startswith(NEW + "/")]
         sim_tmp, root = _simulate_rename(target)
-    elif KIND_ZONAS in kinds and layout_old:
-        sim_tmp, root = _simulate_rename(target)
+    elif (KIND_ZONAS in kinds and layout_old) or KIND_FABRICA in kinds:
+        try:
+            sim_tmp, root = _simulate_rename(target)
+        except CsError as exc:
+            plan["conflict"] = str(exc)
+            return plan
     if KIND_ZONAS in kinds and layout_old:
         plan["inside"] += mover_linhas(target) if not layout_legacy else ["(layout antigo movido para as zonas logo "
                                                                           "depois do rename-dir)"]
@@ -1507,6 +1889,10 @@ def build_plan(target):
             plan["outside"] += [(KIND_ZONAS, "delete", r) for r in antigos_do_manifesto(target)[0]]
     if KIND_ZONAS in kinds:
         plan["inside"] += gitignore_linhas(state_root(target))
+    if KIND_FABRICA in kinds and not layout_old and not layout_legacy:
+        plan["inside"], plan["fabrica"] = plan["inside"] + fabrica_linhas(target)[0], fabrica_linhas(target)[1]
+    elif KIND_FABRICA in kinds:
+        plan["fabrica"] = ["(rastro do layout antigo: levado para a pasta da fábrica logo depois do mover-para-zonas)"]
     try:
         if stuck_na_sim:
             plan["stuck"] = stuck_items(root)    # root = cópia descartável com o mover aplicado (só leitura)
@@ -1515,6 +1901,7 @@ def build_plan(target):
         is_lines = _plan_item_status(plan, root, kinds) if "item-status" in kinds else []
     finally:
         if sim_tmp:
+            _FAB_SIM.pop(root, None)
             shutil.rmtree(sim_tmp, ignore_errors=True)
     for a in plan["actions"]:
         if a["kind"] == "state-format":
@@ -1655,6 +2042,10 @@ def render_plan(plan):
     L.append("  muda dentro de %s (%d):" % (here, len(plan["inside"])))
     for p in plan["inside"] or ["(nada)"]:
         L.append("    " + p)
+    if plan.get("fabrica"):
+        L.append("  vai para a pasta da fábrica do alvo, fora do repositório e fora do git (%d):" % len(plan["fabrica"]))
+        for p in plan["fabrica"]:
+            L.append("    " + p)
     L.append("  fora de %s (%d; exige --include-emitted):" % (here, len(plan["outside"])))
     for src, act, p in plan["outside"] or [("", "", "(nada)")]:
         L.append("    %-8s %s%s" % (act, p, ("  [%s]" % src) if src else ""))
@@ -1670,11 +2061,20 @@ def render_plan(plan):
 
 # ------------------------------------------------------------------ backup / restauração
 
+def backup_abs(target, rel):
+    """Caminho absoluto do backup `rel`: rótulo `fabrica:copias/upgrade-…` → pasta da fábrica do alvo (fora do
+    repositório); caminho relativo ao alvo (backup de um upgrade antigo) → `_at`."""
+    if rel.startswith(FAB_PREFIXO):
+        return os.path.join(fabrica.pasta_fabrica(target), *rel[len(FAB_PREFIXO):].split("/"))
+    return _at(target, rel)
+
+
 def backup_rel(target, from_v, to_v):
-    """Rel do backup com o nome NOVO da pasta (no legado, ele nasce lá e o rename-dir o leva junto)."""
-    base = os.path.join(paths.SPECIALISTS_DIRNAME, *BK.split("/"), "upgrade-%s-%s" % (from_v, to_v))
+    """Rótulo do backup: mora na pasta da fábrica do alvo (`fabrica:copias/upgrade-<de>-<para>`), nunca no repositório
+    (D-103). Nome já ocupado ganha sufixo -2, -3…"""
+    base = "%s/upgrade-%s-%s" % (FAB_BK, from_v, to_v)
     rel, i = base, 2
-    while os.path.lexists(_at(target, rel)) or os.path.lexists(os.path.join(target, rel)):
+    while os.path.lexists(backup_abs(target, rel)):
         rel, i = "%s-%d" % (base, i), i + 1
     return rel
 
@@ -1722,7 +2122,9 @@ def make_backup(target, rel, outside_paths):
     """Backup integral do mecanismo/estado, MENOS `<pasta>/tmp/` e `.git` aninhado (U-2): o que ficou de fora vai
     para manifest.json5 `excluded` (caminhos relativos ao alvo; os `.git` de dentro do tmp/ também são listados).
     → manifest das raízes de fora ({rel: existia})."""
-    dest = _at(target, rel)
+    dest = backup_abs(target, rel)
+    if rel.startswith(FAB_PREFIXO):
+        dest = fabrica.ensure_inside_fabrica(target, dest)      # só a pasta da fábrica DESTE alvo (sem symlink/..)
     sp = state_root(target)
     legacy_layout = is_legacy(target)
     sp_name = os.path.basename(sp)
@@ -1752,7 +2154,7 @@ def make_backup(target, rel, outside_paths):
             _copy(src, os.path.join(dest, "outside", *name.split("/")),
                   ignore=_excluding(src, r.replace(os.sep, "/"), excluded))
     from cslib import json5io
-    # no legado o guard de escrita (só <alvo>/STATE_DIR/) recusaria o caminho: grava sem ele (dest é do upgrade)
+    # no legado o guard de escrita (só <alvo>/STATE_DIR/ e a fábrica) recusaria o caminho: grava sem ele (dest é do upgrade)
     json5io.dump({"outside": manifest, "layout": LEGACY if legacy_layout else NEW, "excluded": excluded,
                   "stored_as": stored},
                  os.path.join(dest, "manifest.json5"),
@@ -1768,11 +2170,15 @@ def _excluded_roots(excluded):
     return [e for e in ex if not any(e != o and e.startswith(o + "/") for o in ex)]
 
 
+_STASH_CRIADAS = []
+
+
 def _stash_excluded(target, sp, excluded):
     """Move para fora do caminho da restauração o que o backup não tem (tmp/, .git aninhado). → [(stash, dest)]."""
     import tempfile
     sp_name, moved = os.path.basename(sp), []
     stash_root = None
+    _criadas = _STASH_CRIADAS[:] = []     # pastas que o stash criou (o backup mora na fábrica): saem vazias no fim
     for e in _excluded_roots(excluded):
         parts = e.split("/")
         if parts[0] in (sp_name, LEGACY, NEW):
@@ -1788,8 +2194,11 @@ def _stash_excluded(target, sp, excluded):
             src = na_zona
         else:
             src = cur
+        _trava_escrita(target, src, sp=sp, link=True)
         if stash_root is None:
             bkd = os.path.join(sp, *BK.split("/"))
+            _trava(_recusa_swarm(None, bkd, sp=sp))
+            _criadas.extend(d for d in (bkd, os.path.dirname(bkd)) if not os.path.lexists(d))
             os.makedirs(bkd, exist_ok=True)
             stash_root = tempfile.mkdtemp(prefix=".restore-stash-", dir=bkd)
         st = os.path.join(stash_root, str(len(moved)))
@@ -1806,6 +2215,12 @@ def _unstash(stash_root, moved):
         os.rename(st, cur)
     if stash_root:
         shutil.rmtree(stash_root, ignore_errors=True)
+    for d in _STASH_CRIADAS:                      # só as que o stash criou e ficaram vazias (a mais funda primeiro)
+        try:
+            os.rmdir(d)
+        except OSError:
+            pass
+    del _STASH_CRIADAS[:]
 
 
 def restore_backup(target, rel, manifest, layout_legacy=False):
@@ -1823,7 +2238,8 @@ def restore_backup(target, rel, manifest, layout_legacy=False):
                     if not os.path.lexists(os.path.join(ob, name)):
                         os.rename(os.path.join(nb, name), os.path.join(ob, name))
             _remove(new)
-    src = os.path.join(sp, *os.path.normpath(rel).split(os.sep)[1:])
+    src = backup_abs(target, rel) if rel.startswith(FAB_PREFIXO) else os.path.join(
+        sp, *os.path.normpath(rel).split(os.sep)[1:])
     from cslib import json5io
     meta = json5io.read(os.path.join(src, "manifest.json5"), required=False) or {}
     stored = meta.get("stored_as") or {}
@@ -2025,6 +2441,8 @@ def _run_action(target, run, a, allow_outside, say, record=None):
         return do_rename(target, say, record)
     if k == KIND_ZONAS:
         return do_mover(target, say, record)
+    if k == KIND_FABRICA:
+        return do_fabrica(target, say, record)
     if k == "state-tree":
         return do_state_tree(target, say)
     if k == "state-format":
@@ -2130,6 +2548,11 @@ def atesta_mover(target, record, say):
     return True, ""
 
 
+def sem_inventario(target):
+    """True se o inventário que o emit lê (`facts/inventory`, json5|json, pelo mapa de zonas) não existe no alvo."""
+    return not any(os.path.isfile(zonas.swarm_path(target, "facts/inventory" + ext)) for ext in (".json5", ".json"))
+
+
 def harness_stage_pending(run):
     """U-1: o alvo parou ANTES da subetapa que instala o harness (validate.5 não feita e run não finalizado)?"""
     run = run or {}
@@ -2153,6 +2576,11 @@ def verify(target, say, run=None, hook_before=None):
     Alvo que já passou de validate.5 (ou que já tinha o hook) continua exigindo o pre-commit."""
     lenient = run is not None and not hook_before and harness_stage_pending(run)
     for argv in VERIFY:
+        if tuple(argv) == ("emit", "validate") and sem_inventario(target):
+            say("    cs.py emit validate: pulado — sem inventário em %s/%s (alvo podado à mão ou ainda sem scan): não há "
+                "o que conferir e o upgrade não recria nada; `cs.py scan` refaz o inventário" % (
+                    NEW, zonas.pasta("facts/inventory.json5")))
+            continue
         rc, out, err = run_cs(target, list(argv))
         if rc != 0 and lenient and tuple(argv) == ("harness", "selftest") and _only_precommit_failed(out):
             say("    cs.py harness selftest: ok — pre-commit não exigido: %s ainda não feita (o alvo instala ao "
@@ -2206,6 +2634,7 @@ def apply(target, allow_outside=False, out=None):
             try:
                 rc, vout, verr = run_cs(sim, ["harness", "validate", "--strict", "--allow-empty"])
             finally:
+                _FAB_SIM.pop(sim, None)
                 shutil.rmtree(tmp, ignore_errors=True)
         else:
             rc, vout, verr = run_cs(target, ["harness", "validate", "--strict", "--allow-empty"])
@@ -2279,6 +2708,8 @@ def apply(target, allow_outside=False, out=None):
         entry["refs"] = record["refs"]
     if record.get("apagados"):
         entry["apagados"] = record["apagados"]
+    if record.get("fabrica"):
+        entry["fabrica"] = record["fabrica"]
     if record.get("agente"):
         entry["agente"] = record["agente"]
     if record.get("dropped_residue"):

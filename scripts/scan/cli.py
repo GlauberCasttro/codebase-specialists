@@ -176,7 +176,7 @@ def handler(args):
 
 
 def register(subparsers):
-    p = subparsers.add_parser("scan", help="escaneia o alvo (L0–L10) → .swarm/projeto/fatos/*.json5 (inventário e grafo em .swarm/regeneracao/)",
+    p = subparsers.add_parser("scan", help="escaneia o alvo (L0–L10) → .swarm/projeto/fatos/*.json5 (inventário e grafo em .swarm/projeto/conhecimento/; evidências na pasta da fábrica)",
                               description=__doc__)
     p.add_argument("--layers", default=None,
                    help="camadas separadas por vírgula (default: todas). Ex.: L0,L1,L5")

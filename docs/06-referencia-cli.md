@@ -76,7 +76,8 @@ positional arguments:
     stage          etapas: status | load <etapa> | check <sub> | skip <sub> |
                    done <etapa>
     scan           escaneia o alvo (L0–L10) → .swarm/projeto/fatos/*.json5
-                   (inventário e grafo em .swarm/regeneracao/)
+                   (inventário e grafo em .swarm/projeto/conhecimento/;
+                   evidências na pasta da fábrica)
     team           deriva e valida o roster (.swarm/projeto/time.json5)
     probes         sonda de maestria e gates G2/G3/G4/G8
     emit           emite agentes/regras/núcleo por plataforma; `emit validate`
@@ -122,7 +123,7 @@ options:
                         criado/mesclado por `cs.py init` explícito
   --check-repo          check de init.1: o alvo é a RAIZ de um repo git
   --replace-harness     substitui OUTRO harness detectado no alvo (backup fiel
-                        em .swarm/trabalho/copias/harness-anterior/; exige
+                        em <pasta da fábrica>/copias/harness-anterior/; exige
                         --include-emitted)
   --include-emitted     autoriza escrita fora de .swarm/ (exigido por
                         --replace-harness)
@@ -366,8 +367,8 @@ positional arguments:
   agent
 
 options:
-  --out OUT             grava o pacote (JSON5) neste caminho (em
-                        .swarm/trabalho/temporario)
+  --out OUT             grava o pacote (JSON5) neste caminho (em temporario/
+                        da pasta da fábrica)
   --target, --root TARGET
 ```
 
@@ -511,7 +512,7 @@ options:
 usage: cs.py team core pack [-h] --out OUT [--target TARGET]
 
 options:
-  --out OUT             arquivo JSON5 (em <alvo>/.swarm/trabalho/temporario ou
+  --out OUT             arquivo JSON5 (em temporario/ da pasta da fábrica ou
                         fora do alvo)
   --target, --root TARGET
 ```
@@ -524,8 +525,8 @@ usage: cs.py probes [-h]
 
 positional arguments:
   {generate,exam-pack,check,anticola,baseline-filter,existence,antitemplate,memory-recall}
-    generate            gera .swarm/regeneracao/sondas/bank.json5 a partir dos
-                        fatos
+    generate            gera <pasta da fábrica>/regeneracao/sondas/bank.json5
+                        a partir dos fatos
     exam-pack           pacote do exame SEM respostas (--out: cópia isolada do
                         alvo sem .swarm/)
     check               pontua respostas e decide G4 (<agente> ou --all
@@ -564,9 +565,10 @@ positional arguments:
 
 options:
   --target, --root TARGET
-  --out OUT             <alvo>/.swarm/trabalho/temporario/exam/<agente> ou
-                        diretório fora do alvo: <out>/repo/ (clone local com
-                        histórico, sem .swarm/) + <out>/questions.json5
+  --out OUT             diretório fora do alvo (recomendado:
+                        temporario/exam/<agente> da pasta da fábrica):
+                        <out>/repo/ (clone local com histórico, sem .swarm/) +
+                        <out>/questions.json5
 ```
 
 #### `cs.py probes check`
@@ -752,7 +754,7 @@ options:
                         antes
   --target TARGET
   --replace-harness     substitui OUTRO harness detectado no alvo (backup fiel
-                        em .swarm/trabalho/copias/harness-anterior/; exige
+                        em <pasta da fábrica>/copias/harness-anterior/; exige
                         --include-emitted)
 ```
 
@@ -848,8 +850,8 @@ options:
 usage: cs.py facts spotcheck pack [-h] --out OUT [--n N] [--batch BATCH]
 
 options:
-  --out OUT      arquivo JSON5 (em <alvo>/.swarm/trabalho/temporario ou fora
-                 do alvo)
+  --out OUT      arquivo JSON5 (em temporario/ da pasta da fábrica ou fora do
+                 alvo)
   --n N          fatos no pacote inteiro (default 10; scan.5 confere 5–10)
   --batch BATCH  K/M: só o lote K de M (lotes disjuntos; união = pacote)
 ```
@@ -956,8 +958,8 @@ positional arguments:
                         agente
     record              grava objeções JSON5 de um revisor
     status              revisões gravadas × plano
-    consolidate         confirma objeções mecanicamente; grava
-                        .swarm/regeneracao/painel/<agente>.json5
+    consolidate         confirma objeções mecanicamente; grava <pasta da
+                        fábrica>/regeneracao/painel/<agente>.json5
     why                 mérito de sonda POR-QUÊ: <agente> --probe --verdict |
                         pack | tally
     pack                cópia isolada do alvo sem .swarm/ + cartão como dado
@@ -1020,7 +1022,7 @@ usage: cs.py panel why [-h] [--probe PROBE] [--verdict {PASS,FAIL}]
 
 cs.py panel why <agente> --probe <id> --verdict PASS|FAIL  (um veredito)
 cs.py panel why pack <agente> --out <dir>   (pacote dos 3 juízes)
-cs.py panel why tally <agente> --from <dir> (maioria → .swarm/regeneracao/sondas/panel/)
+cs.py panel why tally <agente> --from <dir> (maioria → <pasta da fábrica>/regeneracao/sondas/panel/)
 
 positional arguments:
   <agente|pack|tally>
@@ -1029,7 +1031,8 @@ positional arguments:
     pack                pacote dos juízes: sondas why do agente + resposta do
                         exame + gabarito_fonte
     tally               maioria dos juízes (<dir>/j*.json5, ≥3 e ímpar) →
-                        .swarm/regeneracao/sondas/panel/<agente>.json5
+                        <pasta da
+                        fábrica>/regeneracao/sondas/panel/<agente>.json5
 
 options:
   --probe PROBE         id da sonda (forma `panel why <agente>`)
@@ -1059,7 +1062,8 @@ positional arguments:
   agent
 
 options:
-  --out OUT   diretório (em <alvo>/.swarm/trabalho/temporario ou fora do alvo)
+  --out OUT   diretório fora do alvo (recomendado: temporario/ da pasta da
+              fábrica)
 ```
 
 #### `cs.py panel why tally`
@@ -1086,7 +1090,8 @@ positional arguments:
 
 options:
   --role {cetico,adjacente}
-  --out OUT             fora do alvo ou em <alvo>/.swarm/trabalho/temporario
+  --out OUT             fora do alvo (recomendado: temporario/ da pasta da
+                        fábrica)
   --revisor REVISOR     adjacente: inclui o cartão do revisor
 ```
 
@@ -1096,12 +1101,12 @@ options:
 usage: cs.py sanitize [-h] [--apply] [--check] [--json]
 
 options:
-  --apply     apaga .swarm/trabalho/temporario/ inteiro e todo __pycache__ da
-              pasta da skill, grava .gitignore (scripts deixados em
-              .swarm/trabalho/temporario/ saem no relatório como DEFEITO antes
-              de apagar)
-  --check     check de approve.4: .swarm/trabalho/temporario/ vazio,
-              .gitignore completo, nenhum .git aninhado fora dele
+  --apply     apaga o rascunho da pasta da fábrica (temporario/) inteiro e
+              todo __pycache__ da pasta da skill, grava .gitignore (scripts
+              deixados em temporario/ da fábrica saem no relatório como
+              DEFEITO antes de apagar)
+  --check     check de approve.4: temporario/ da fábrica vazio, .gitignore
+              completo, nenhum .git aninhado fora dele
   --json      relatório em JSON (plano ou --apply)
 ```
 
@@ -1113,15 +1118,16 @@ usage: cs.py upgrade [-h] [--apply] [--dry-run] [--include-emitted]
 `cs.py upgrade [--apply [--include-emitted]]` — atualiza o MECANISMO de um
 alvo já gerado para a versão da skill. Sem flags = PLANO (não escreve nada):
 versão do alvo × da skill, migrações no intervalo, o que muda, o que é
-preservado e o que fica fora de .swarm/. `--apply`: backup em
-.swarm/trabalho/copias/upgrade-<de>-<para>/, roda só as ações necessárias,
-verifica (harness selftest, harness validate --strict --allow-empty, emit
-validate) e, se algo falhar, restaura o backup e sai com 1. Sucesso grava
-skill_version e upgrade_history no run.json5. Alvo no diretório legado
-(.specialists/): a migração rename-dir o move para .swarm/ antes das demais
-ações. Roster que declara ao mesmo tempo `reviewer` e `revisor`: recusa já no
-plano e no --apply (exit 3, nada escrito). Exit: 0 ok/nada a fazer · 1 falhou
-e restaurou · 2 entrada inválida · 3 recusado sem escrever (fora/conflito).
+preservado e o que fica fora de .swarm/. `--apply`: backup na pasta da
+fábrica, fora do alvo (fabrica:copias/upgrade-<de>-<para>/), roda só as ações
+necessárias, verifica (harness selftest, harness validate --strict --allow-
+empty, emit validate) e, se algo falhar, restaura o backup e sai com 1.
+Sucesso grava skill_version e upgrade_history no run.json5. Alvo no diretório
+legado (.specialists/): a migração rename-dir o move para .swarm/ antes das
+demais ações. Roster que declara ao mesmo tempo `reviewer` e `revisor`: recusa
+já no plano e no --apply (exit 3, nada escrito). Exit: 0 ok/nada a fazer · 1
+falhou e restaurou · 2 entrada inválida · 3 recusado sem escrever
+(fora/conflito).
 
 options:
   --apply            aplica: backup → ações das migrações → verificação →
@@ -1150,7 +1156,7 @@ options:
 usage: cs.py report [-h] [--check]
 
 options:
-  --check     check de approve.1: .swarm/regeneracao/report.md gerado sobre o
+  --check     check de approve.1: fabrica:regeneracao/report.md gerado sobre o
               acceptance atual
 ```
 

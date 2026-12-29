@@ -18,6 +18,7 @@ import os
 import re
 
 from .errors import CsError
+from . import fabrica
 from . import jsonio
 from . import paths
 
@@ -73,13 +74,17 @@ def ev_commit(sha, files=None):
 
 
 def store_blob(target, data):
-    """Copia bytes de evidência para <alvo>/.swarm/regeneracao/evidencias/<sha256>.txt (atômico, idempotente).
+    """Copia bytes de evidência para <pasta da fábrica>/regeneracao/evidencias/<sha256>.txt (atômico, idempotente).
 
-    Retorna o path relativo ao alvo.
+    Retorna o rótulo portável `fabrica:regeneracao/evidencias/<sha256>.txt` (a pasta da fábrica fica fora do alvo; o
+    rótulo não carrega o caminho da máquina) — ou o path relativo ao alvo se a zona estiver dentro dele.
     """
     digest = sha256_bytes(data)
     full = paths.swarm_path(target, "evidence", "%s.txt" % digest)
-    rel = os.path.relpath(full, target).replace(os.sep, "/")
+    if fabrica.aponta_para_fabrica(target, full):
+        rel = "fabrica:" + os.path.relpath(full, fabrica.pasta_fabrica(target)).replace(os.sep, "/")
+    else:
+        rel = os.path.relpath(full, target).replace(os.sep, "/")
     if not os.path.exists(full):
         jsonio.write_bytes_atomic(full, data, target=target)
     return rel

@@ -289,7 +289,7 @@ class TestConsulta(unittest.TestCase):
         self.assertEqual(nomes.pasta_pt("harness/guard.py"), "motor/harness/guard.py")
         self.assertEqual(nomes.pasta_pt("state/memory/l.json"), "trabalho/memoria/l.json")
         self.assertEqual(nomes.pasta_pt("state/T-1.json"), "trabalho/estado/T-1.json")
-        self.assertEqual(nomes.pasta_pt("facts/inventory.json5"), "regeneracao/inventario.json5")
+        self.assertEqual(nomes.pasta_pt("facts/inventory.json5"), "projeto/conhecimento/inventario.json5")
         self.assertEqual(nomes.pasta_pt("facts/rules.json5"), "projeto/fatos/rules.json5")
         self.assertEqual(nomes.pasta_pt("state\\sessoes\\a.json"), "trabalho/sessao/a.json")
         self.assertEqual(nomes.pasta_pt("events.jsonl"), "trabalho/eventos.jsonl")

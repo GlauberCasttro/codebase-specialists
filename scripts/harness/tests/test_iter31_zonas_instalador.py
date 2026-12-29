@@ -1,5 +1,5 @@
 """iter31 (0.19.0), task 10 — o instalador grava SÓ nas zonas da .swarm/ (CA-09 instalação, CA-11, CA-13):
-motor/harness, motor/comandos, motor/atalhos.mk, docs/brief-schema.json5, LEIA-ME.md; raiz dos binários sem
+motor/harness (com o brief-schema.json5), motor/comandos, motor/atalhos.mk; sem LEIA-ME.md nem docs/; raiz dos binários sem
 CLAUDE_PROJECT_DIR; hook do git; Makefile opt-in; `git check-ignore` antes do plano (exit 3). Pessoa = "Ana"."""
 import json
 import os
@@ -85,12 +85,12 @@ class TestInstalaSoNasZonas(Base):
         self.assertEqual(hcore.zpath(self.root, "harness"), self.p(MOTOR))
 
     def test_leia_me_e_brief_schema(self):
-        txt = open(self.p(".swarm", "LEIA-ME.md"), encoding="utf-8").read()
-        for zona in ("motor/", "projeto/", "trabalho/", "regeneracao/", "docs/", "fonte/"):
-            self.assertIn(zona, txt)
+        """D-92: sem LEIA-ME.md nem docs/; o brief-schema.json5 mora em motor/harness/."""
+        self.assertFalse(os.path.lexists(self.p(".swarm", "LEIA-ME.md")))
+        self.assertFalse(os.path.lexists(self.p(".swarm", "docs")))
         with open(os.path.join(SKILL, "references", "brief-schema.json5"), "rb") as f:
             origem = f.read()
-        with open(self.p(".swarm", "docs", "brief-schema.json5"), "rb") as f:
+        with open(self.p(".swarm", "motor", "harness", "brief-schema.json5"), "rb") as f:
             self.assertEqual(f.read(), origem)
 
     def test_manifesto_cobre_o_motor_instalado(self):
@@ -111,8 +111,9 @@ class TestInstalaSoNasZonas(Base):
         self.assertNotIn(".swarm/bin", ad)
         escrever(self.root, ".claude/settings.json", json.dumps({"permissions": {"allow": ["Bash(ls)"]}}))
         install.install(self.root, allow_outside=True)
-        copias = self.p(".swarm", "trabalho", "copias", "settings")
+        copias = os.path.join(hcore.pasta_fabrica(self.root), "copias", "settings")  # D-103: pasta da fábrica
         self.assertTrue(any(n.startswith("settings.json.bak-") for n in os.listdir(copias)))
+        self.assertFalse(os.path.exists(self.p(".swarm", "trabalho", "copias")))
         self.assertFalse(os.path.exists(self.p(".swarm", "backups")))
 
     def test_reinstalar_sem_mudanca_nao_escreve(self):
@@ -344,7 +345,7 @@ class TestGitignoreCiclo3(unittest.TestCase):
         self.assertEqual(code, 0, out + err)
         escrever(self.repo, ".swarm/projeto/contexto/src.md", "# src da Ana\n")
         for regra, citar in (("contexto/", ".swarm/projeto/contexto/"), ("territorios/", "territorios/"),
-                             ("sondas/", "sondas/"), ("src.md", ".swarm/projeto/contexto/src.md")):
+                             ("fatos/", "fatos/"), ("src.md", ".swarm/projeto/contexto/src.md")):
             escrever(self.repo, ".gitignore", regra + "\n")
             code, out, err = cs_install(self.repo, "--include-emitted")
             self.assertEqual(code, 3, (regra, out + err))
@@ -357,16 +358,18 @@ class TestGitignoreCiclo3(unittest.TestCase):
         cand = install._candidatos_gitignore(self.repo)
         self.assertIn(".swarm/projeto/contexto/src.md", cand)
         for pt in nomes.novos("pastas"):
-            if pt.startswith(("trabalho/temporario", "trabalho/copias")):
+            if pt.startswith(("trabalho/temporario", "trabalho/copias", "regeneracao")):  # zonas da fábrica (D-103)
                 continue
             self.assertTrue(any(c == ".swarm/" + pt or c.startswith(".swarm/" + pt + "/") for c in cand), pt)
-        self.assertFalse([c for c in cand if c.startswith((".swarm/trabalho/temporario/", ".swarm/trabalho/copias/"))])
+        self.assertFalse([c for c in cand if c.startswith((".swarm/trabalho/temporario/", ".swarm/trabalho/copias/",
+                                                           ".swarm/regeneracao/", ".swarm/LEIA-ME.md"))])
 
     def test_d_regra_so_das_pastas_ignoraveis_nao_recusa(self):
         code, out, err = cs_install(self.repo, "--include-emitted")
         self.assertEqual(code, 0, out + err)
-        escrever(self.repo, ".swarm/trabalho/temporario/x.json", "{}")
-        escrever(self.repo, ".swarm/trabalho/copias/settings/settings.json.bak-1", "{}")
+        # temporario/ e copias/ moram na pasta da fábrica (D-103): o que nelas há nunca entra no alvo nem na checagem
+        escrever(self.repo, os.path.join(hcore.zpath(self.repo, "tmp"), "x.json"), "{}")
+        escrever(self.repo, os.path.join(hcore.zpath(self.repo, "backups"), "settings", "settings.json.bak-1"), "{}")
         for regra in ("temporario/", "copias/", ".swarm/trabalho/temporario/\n.swarm/trabalho/copias/"):
             escrever(self.repo, ".gitignore", regra + "\n")
             code, out, err = cs_install(self.repo, "--include-emitted")
@@ -562,11 +565,11 @@ class TestGitignoreCiclo5(unittest.TestCase):
         code, out, err = cs_install(self.repo, "--include-emitted")
         self.assertEqual(code, 3, out + err)
         self.assertIn(".swarm/projeto/contexto/", err)
-        # a regeneracao/ (fora das cópias do emit) continua checada
-        escrever(self.repo, ".gitignore", "regeneracao/\n")
+        # o conhecimento/ (fora das cópias do emit) continua checado; a regeneracao/ saiu do alvo (fábrica, D-103)
+        escrever(self.repo, ".gitignore", "conhecimento/\n")
         code, out, err = cs_install(self.repo, "--include-emitted")
         self.assertEqual(code, 3, out + err)
-        self.assertIn(".swarm/regeneracao/", err)
+        self.assertIn(".swarm/projeto/conhecimento/", err)
 
     # finding 3 — o índice da memória é cache local (o sanitize o põe no .swarm/.gitignore)
     def test_3_indice_da_memoria_ignorado_nao_recusa(self):
@@ -634,18 +637,19 @@ class TestReplaceReconheceOLayoutNovo(Base):
         self.assertFalse(replace._swarm_is_foreign(self.root))
 
     def test_backup_do_harness_anterior_vai_para_a_zona_de_copias(self):
-        self.assertEqual(replace.BACKUP_REL, ".swarm/trabalho/copias/harness-anterior")
+        self.assertEqual(replace.BACKUP_REL, "fabrica:copias/harness-anterior")  # pasta da fábrica (D-103)
         escrever(self.root, ".swarm/instance.json", "{}")
         escrever(self.root, ".swarm/init/x.json", "{}")
         self.assertEqual(sorted(replace._swarm_entries(self.root)), [".swarm/init", ".swarm/instance.json"])
-        escrever(self.root, ".swarm/trabalho/copias/harness-anterior/MANIFEST.json", "{}")
+        escrever(self.root, ".swarm/trabalho/estado/x.json", "{}")
         self.assertNotIn(".swarm/trabalho", replace._swarm_entries(self.root))
 
     def test_a_recusa_do_harness_estranho_cita_a_zona_de_copias(self):
         escrever(self.root, ".swarm/instance.json", "{}")
         with self.assertRaises(install.ForeignHarness) as cm:
             install.install(self.root, allow_outside=True)
-        self.assertIn(".swarm/trabalho/copias/harness-anterior/", cm.exception.steps[0]["reason"])
+        self.assertIn("fabrica:copias/harness-anterior/", cm.exception.steps[0]["reason"])
+        self.assertNotIn(".swarm/trabalho/copias", cm.exception.steps[0]["reason"])
 
 
 # ------------------------------------------- D-85: alvo REAL da 0.18.0 (layout antigo) → o install recusa e aponta o upgrade
@@ -657,8 +661,13 @@ _REAL = {}
 
 
 def _env_real():
+    """Ambiente sem CS_*/GIT_*, mas COM a pasta da fábrica: sem ela o produto cairia em `~/.codebase-specialists`."""
     e = {k: v for k, v in os.environ.items()
          if not (k.startswith("CS_") or k.startswith("GIT_") or k == "CLAUDE_PROJECT_DIR")}
+    if "CS_FABRICA_DIR" not in _REAL:
+        import tempfile
+        _REAL["CS_FABRICA_DIR"] = os.environ.get("CS_FABRICA_DIR") or tempfile.mkdtemp(prefix="cs-fab-real-")
+    e["CS_FABRICA_DIR"] = _REAL["CS_FABRICA_DIR"]
     e.update(GIT_ID, PYTHONDONTWRITEBYTECODE="1")
     return e
 

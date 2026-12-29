@@ -37,7 +37,7 @@ Markdown só onde a plataforma exige (§8-decies); o que é da skill sai em JSON
 | Kernel do orquestrador (≤80) | `.claude/orquestrador.md` (S0 aponta; injeção pelo hook `SessionStart` do harness) | `.cursor/rules/cs-orquestrador.mdc` (`alwaysApply: true`) | mesmo bloco do S0, após o núcleo | mesmo bloco do S0, após o núcleo |
 | S1 cartão (≤80) | `.claude/agents/<n>.md` | `.cursor/agents/<n>.md` | `.github/agents/<n>.agent.md` | `.codex/agents/<n>.toml` (`developer_instructions`) |
 | S2 território (≤60) | `.claude/rules/cs-<n>.md` (`paths:`) | `.cursor/rules/cs-<n>.mdc` (`globs`) | `.github/instructions/cs-<n>.instructions.md` (`applyTo`) | `<dir>/AGENTS.md` aninhado quando o território é `dir/**`; senão `.swarm/projeto/contexto/territorios/<n>.json5` |
-| S4 playbooks | `.claude/skills/seguir-roteiros-do-<n>/SKILL.md` (não listado em `skills:` para não pré-carregar) | `.swarm/regeneracao/roteiros/<n>.json5` | idem | idem |
+| S4 playbooks | `.claude/skills/seguir-roteiros-do-<n>/SKILL.md` (não listado em `skills:` para não pré-carregar) | `.swarm/projeto/conhecimento/roteiros/<n>.json5` | idem | idem |
 | S5 mapas | `.swarm/projeto/conhecimento/tree.json5`, `stack.json5` (gerados aqui); `deps.json5`, `collision.json5` (do `cs.py team`, só validados) | idem | idem | idem |
 | Skills de estado (14) e do mandato (9) | `.claude/skills/<n>/SKILL.md` | `.cursor/skills/<n>/SKILL.md` | `.github/skills/<n>/SKILL.md` | `.agents/skills/<n>/SKILL.md` |
 | Comandos (≤15 / ≤25) | `/salvar-sessao`, `/carregar-sessao`, `/registrar-licao`, `/iniciar-feature-autonoma`, `/planejar-sprint` como skills com `disable-model-invocation: true` | linhas de terminal no S0 | linhas de terminal no S0 | linhas de terminal no S0 |
@@ -75,11 +75,11 @@ faz a emissão **falhar** com a sugestão de para onde mover.
 
 Idempotente (mesma entrada → mesmos bytes; sem timestamp). Arquivo inteiro gerado leva o marcador
 `codebase-specialists:generated`; arquivo humano no mesmo caminho = **conflito** (nada é escrito;
-proposta + diff em `.swarm/regeneracao/emit/conflicts/`; `--force` faz backup + diff e sobrescreve). Arquivos
+proposta + diff em `fabrica:regeneracao/emit/conflicts/`; `--force` faz backup + diff e sobrescreve). Arquivos
 compartilhados (`CLAUDE.md`, `AGENTS.md`, `copilot-instructions.md`) só têm o bloco
 `<!-- codebase-specialists:begin -->`…`<!-- codebase-specialists:end -->` reescrito; primeira inserção
-num arquivo humano faz backup + diff em `.swarm/regeneracao/emit/backups/`. Destino symlink ou fora da raiz é
-recusado. Manifesto `.swarm/regeneracao/manifesto-emit.json5` permite podar artefatos de agentes removidos.
+num arquivo humano faz backup + diff em `fabrica:regeneracao/emit/backups/`. Destino symlink ou fora da raiz é
+recusado. Manifesto `fabrica:regeneracao/manifesto-emit.json5` permite podar artefatos de agentes removidos (a pasta `fabrica:` fica fora do alvo). O emit não grava `.swarm/fonte/`: cada plataforma recebe o próprio corpo; os roteiros por agente (`.swarm/projeto/conhecimento/roteiros/<agente>.json5`) são lidos pelos cartões de Cursor, Copilot e Codex.
 
 ### 4.1 O que é escrito FORA de `.swarm/` (e como o usuário consente)
 

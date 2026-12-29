@@ -6,6 +6,8 @@ import unittest
 
 from helpers import cs, synth
 
+from cslib import zonas
+
 
 class ScopeComma(unittest.TestCase):
     def setUp(self):
@@ -15,7 +17,7 @@ class ScopeComma(unittest.TestCase):
         synth.cleanup(self.root)
 
     def log(self):
-        p = os.path.join(self.root, ".swarm", "regeneracao", "entrevista.jsonl")
+        p = zonas.swarm_path(self.root, "interview.jsonl")
         return open(p).read() if os.path.isfile(p) else ""
 
     def test_ask_refuses_comma_scope(self):

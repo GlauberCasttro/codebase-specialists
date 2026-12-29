@@ -2,7 +2,7 @@
 
 Ordem: decisão (GO | GO (simulado) | NO-GO | pendente) em uma linha; pulos (caminho --fast); tabela do time
 (placar da sonda, status, modo fechado como SINAL); garantia por plataforma (hook × instructions); lacunas
-declaradas (gap.*); gates vermelhos. Grava `.swarm/regeneracao/report.md` com o sha do acceptance que descreveu —
+declaradas (gap.*); gates vermelhos. Grava `fabrica:regeneracao/report.md` com o sha do acceptance que descreveu —
 `report --check` (check de approve.1) falha se o acceptance mudou depois.
 """
 import os
@@ -34,6 +34,99 @@ def _decision_line(acc, run):
             line += " (sem humano: aprovação SIMULADA, não vale como aceite do dono)"
         return line
     return "Decisão: pendente do founder — gates %s (`cs.py approve --by <nome> --decision GO|NO-GO`)" % gates
+
+
+VEREDITO_MARK = "<!-- cs-veredito -->"
+
+
+def veredito_path(target):
+    """Veredito curto (registro novo; não muda approvals/acceptance): `.swarm/projeto/aprovacoes/veredito.md`."""
+    return store.sp(target, "projeto", "aprovacoes", "veredito.md")
+
+
+def _dia(ts):
+    t = str(ts or "")
+    return t[:10] if re.match(r"\d{4}-\d{2}-\d{2}", t) else "-"
+
+
+def _dia_epoch(ts):
+    """Data (UTC) de um carimbo epoch (`probes/issued.json5`) → AAAA-MM-DD | "-"."""
+    import time
+    try:
+        return time.strftime("%Y-%m-%d", time.gmtime(float(ts)))
+    except (TypeError, ValueError, OverflowError, OSError):
+        return "-"
+
+
+def veredito_text(target):
+    """Uma linha por agente: emissão das sondas, exame (sonda) nota/status/data e painel veredito/objeções/data,
+    lidos do rastro na pasta da fábrica. Sem caminho absoluto (o arquivo é versionado no alvo) e sem a data do dia
+    (mesmo rastro ⇒ mesmos bytes)."""
+    team = store.read5(store.sp(target, "team.json5"), required=False, default=None) or {}
+    rep = store.read5(store.sp(target, "probes", "report.json5"), required=False, default=None) or {}
+    cyc = store.read5(store.sp(target, "probes", "cycles.json5"), required=False, default=None) or {}
+    iss = store.read5(store.sp(target, "probes", "issued.json5"), required=False, default=None) or {}
+    agg = rep.get("agents") or {}
+    # sem a data do dia no cabeçalho: mesmo rastro ⇒ mesmos bytes (sem reescrita nem reatestado diário)
+    lines = [VEREDITO_MARK, "# Veredito curto — exame (sonda) e painel", "",
+             "Registro gerado pela máquina (`cs.py report`/`cs.py verify`), não aprovação humana: a decisão GO/NO-GO "
+             "do dono fica em `approvals.jsonl` (`cs.py approve`).",
+             "Fonte: rastro da pasta da fábrica (fora do alvo); as datas são as do rastro de cada agente (emissão "
+             "das sondas, exame, painel).",
+             "",
+             "| agente | sondas: emitidas | exame (sonda): nota | exame: status | exame: data | painel: veredito "
+             "| painel: objeções confirmadas | painel: data |", "|---|---|---|---|---|---|---|---|"]
+    for a in team.get("agents") or []:
+        name = a.get("name")
+        r = agg.get(name) or {}
+        cl = [c for c in (cyc.get(name) or []) if isinstance(c, dict)]
+        last = cl[-1] if cl else {}
+        pj = store.read5(store.sp(target, "panel", "%s.json5" % name), required=False, default=None) or {}
+        conf = pj.get("confirmed")
+        n_conf = sum(len(v) for v in conf.values() if isinstance(v, list)) if isinstance(conf, dict) else None
+        dec = r.get("status") or r.get("decision") or "não examinado"
+        emitidas = _dia_epoch(iss.get(name)) if isinstance(iss, dict) else "-"
+        lines.append("| %s | %s | %s | %s | %s | %s | %s | %s |" % (
+            name, emitidas, _fmt(r.get("score_territory")), dec, _dia(last.get("examined_at") or last.get("at")),
+            pj.get("verdict") or "sem painel", _fmt(n_conf), _dia(pj.get("at"))))
+    return "\n".join(lines) + "\n"
+
+
+def write_veredito(target, fabrica_antes=None):
+    """Grava o veredito curto e o atesta (pre-commit protege aprovacoes/). Sem RASTRO do exame na pasta da fábrica
+    (outra máquina, ou pasta criada vazia por outro comando — `gates.fabrica_presente`) não há o que ler: não grava,
+    não sobrescreve nem apaga o veredito existente → None. → caminho gravado | None."""
+    from verify import gates
+    if fabrica_antes is None:
+        fabrica_antes = gates.fabrica_presente(target)
+    if not fabrica_antes:
+        return None
+    text = veredito_text(target)
+    p = veredito_path(target)
+    full, tmp = _trava(target, p)  # CA-07: ANTES de ler, criar pasta ou gravar; recusa = CsError, sem atestado
+    if os.path.isfile(full):
+        with open(full, "r", encoding="utf-8") as fh:
+            if fh.read() == text:
+                return p
+    _grava(full, tmp, text)
+    gates._avisa_atestado(gates.attest_aprovacoes(target, "cs.py report", approvals=False, paths=(p,)))
+    return p
+
+
+def _trava(target, p):
+    """CA-07: trava de escrita (`paths.ensure_inside_specialists`) no destino e no `.tmp` do write-then-rename: só
+    `<alvo>/.swarm/**` e a pasta da fábrica DESTE alvo; symlink (no arquivo ou num pai), `..` e outro alvo recusam
+    com `CsError` (exit != 0 pelo cs.py). → (caminho do destino, caminho do .tmp), ambos com o pai resolvido."""
+    from cslib import paths
+    return paths.ensure_inside_specialists(target, p), paths.ensure_inside_specialists(target, p + ".tmp")
+
+
+def _grava(full, tmp, text):
+    """Write-then-rename nos caminhos que a trava devolveu (`_trava`)."""
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    os.replace(tmp, full)
 
 
 def _fmt(x):
@@ -102,13 +195,14 @@ def build(target):
 
 
 def write(target):
+    from verify import gates
+    fab_antes = gates.fabrica_presente(target)  # o rastro do exame, não a pasta (gravar o report.md a cria vazia)
     text = build(target)
-    p = report_path(target)
-    os.makedirs(os.path.dirname(p), exist_ok=True)
-    tmp = p + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    os.replace(tmp, p)
+    full, tmp = _trava(target, report_path(target))  # CA-07: a recusa vem antes de qualquer escrita
+    if fab_antes:
+        _trava(target, veredito_path(target))  # o veredito também: recusado ⇒ nem o report.md é gravado
+    _grava(full, tmp, text)
+    write_veredito(target, fab_antes)
     return text
 
 

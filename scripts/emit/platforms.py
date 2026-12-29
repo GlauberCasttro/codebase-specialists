@@ -17,7 +17,7 @@ OWNED = "owned"   # arquivo inteiro é gerado (carrega GEN_MARK)
 BLOCK = "block"   # só o bloco entre marcadores é gerado; o resto é humano
 SHARED = "shared"  # artefato neutro (.swarm/...) usado por mais de uma plataforma
 MAPS = "maps"      # .swarm/projeto/conhecimento/*.json5 — sempre emitidos
-FONTE = "fonte"    # .swarm/fonte/{agentes,skills,regras}: o que as plataformas em uso reescrevem (fonte única)
+FONTE = "fonte"    # camada antiga .swarm/fonte/ (D-91: não é mais escrita); segue GOVERNADA para podar a de um alvo antigo
 
 FONTE_DIR = "%s/fonte" % STATE_DIR  # zona nova (não vem de pasta antiga: fora do mapa de zonas)
 # contexto por pasta do produto (era <pasta>/AGENTS.md): irmã de `territorios/` no mapa de zonas
@@ -552,7 +552,7 @@ def build(team, kn, root, platforms):
     for p in platforms:
         arts.extend(EMITTERS[p](ctx))
     arts.extend(ctx.shared.values())
-    arts.extend(ctx.fonte.values())
+    # a camada `fonte/` deixou de ser escrita (D-91 item 3): `ctx.fonte` só serve de registro interno da emissão
     s5 = render.s5_items(team)
     if s5:  # camadas.s5_memoria dos cartões → indexado por cs-memoria (fonte única: não aparece em S0–S2)
         arts.append(Artifact(MAPS, "maps.s5-memoria", "S5", "%s/s5-memoria.json5" % maps.KNOW_DIR, OWNED,

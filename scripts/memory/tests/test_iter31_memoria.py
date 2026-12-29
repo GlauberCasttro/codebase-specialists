@@ -278,13 +278,27 @@ class TestZonasDaMemoria(Base):
         self.assertEqual(code, 0, out + err)
         self.assertIn("total-zona", out)
 
+    def test_inventario_e_grafo_em_conhecimento_entram_na_memoria(self):
+        kd = os.path.join(self.root, ".swarm", "projeto", "conhecimento")
+        os.makedirs(kd, exist_ok=True)
+        with open(os.path.join(kd, "inventario.json5"), "w") as f:
+            f.write(j5.dumps({"facts": [{"id": "inv.zona", "claim": "inventario-zebra listado", "scope": []}]}))
+        with open(os.path.join(kd, "grafo.json5"), "w") as f:
+            f.write(j5.dumps({"facts": [{"id": "gra.zona", "claim": "grafo-zebra listado", "scope": []}]}))
+        res = mem.search(self.root, "inventario-zebra", k=3)
+        self.assertIn("inv.zona", [r["id"] for r in res])
+        self.assertIn("gra.zona", [r["id"] for r in mem.search(self.root, "grafo-zebra", k=3)])
+
     def test_inventario_e_grafo_em_regeneracao_entram_na_memoria(self):
+        """lugar antigo (até a 0.20.0): o mem.py ainda lê, até o upgrade mover"""
         reg = os.path.join(self.root, ".swarm", "regeneracao")
         os.makedirs(reg, exist_ok=True)
         with open(os.path.join(reg, "inventario.json5"), "w") as f:
-            f.write(j5.dumps({"facts": [{"id": "inv.zona", "claim": "inventario-zebra listado", "scope": []}]}))
-        res = mem.search(self.root, "inventario-zebra", k=3)
-        self.assertIn("inv.zona", [r["id"] for r in res])
+            f.write(j5.dumps({"facts": [{"id": "inv.velho", "claim": "inventario-zebra velho", "scope": []}]}))
+        with open(os.path.join(reg, "grafo.json5"), "w") as f:
+            f.write(j5.dumps({"facts": [{"id": "gra.velho", "claim": "grafo-zebra velho", "scope": []}]}))
+        self.assertIn("inv.velho", [r["id"] for r in mem.search(self.root, "inventario-zebra", k=3)])
+        self.assertIn("gra.velho", [r["id"] for r in mem.search(self.root, "grafo-zebra", k=3)])
 
     def test_indice_de_versao_antiga_e_refeito(self):
         mem.search(self.root, "centavos")
@@ -316,10 +330,10 @@ class TestZonasDaMemoria(Base):
         self.assertIn("incrum", " ".join(r["text"] for r in mem.search(self.root, "incrum")))
 
     def test_stale_refaz_fato_nas_duas_zonas_de_fatos(self):
-        """Mudou o stale.json5: fato em projeto/fatos E fato em regeneracao/ (mapa de zonas) são refeitos;
+        """Mudou o stale.json5: fato em projeto/fatos E fato em projeto/conhecimento (mapa de zonas) são refeitos;
         a lição (fonte que não é fato e não mudou) é mantida."""
         sw = os.path.join(self.root, ".swarm")
-        reg = os.path.join(sw, "regeneracao")
+        reg = os.path.join(sw, "projeto", "conhecimento")
         fat = os.path.join(sw, "projeto", "fatos")
         os.makedirs(reg, exist_ok=True)
         os.makedirs(fat, exist_ok=True)

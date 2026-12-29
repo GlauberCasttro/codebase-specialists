@@ -10,7 +10,7 @@ baseline da sessão para detectar drift depois.
  approve.1 (main)              approve.2 (user)                          approve.4 (main)                     approve.3 (main)
  ┌─────────────────────────┐   ┌─────────────────────────────────┐       ┌──────────────────────────────┐     ┌──────────────────────────────────┐
  │ cs.py report            │──▶│ cs.py approve --by <dono>       │──────▶│ cs.py sanitize   (plano)     │────▶│ .swarm/motor/comandos/cs-sessao salvar │
- │ → .swarm/regeneracao/report.md│   │   --decision GO|NO-GO [--note]  │       │ cs.py sanitize --apply       │     │   --did "…" --next "…"           │
+ │ → fabrica:regeneracao/report.md│   │   --decision GO|NO-GO [--note]  │       │ cs.py sanitize --apply       │     │   --did "…" --next "…"           │
  └─────────────────────────┘   │ sem usuário: … --simulated      │       └──────────────────────────────┘     └──────────────────────────────────┘
   check: report --check        └─────────────────────────────────┘        check: sanitize --check               check: cs-sessao salvar --check
                                 check: approve --check --recorded
@@ -25,8 +25,8 @@ baseline da sessão para detectar drift depois.
 | Quem | main |
 | Comando | `cs.py report` |
 | Check | `cs.py report --check` — `report.md` gerado sobre o acceptance **atual** |
-| Lê | `acceptance.json5`, `.swarm/regeneracao/sondas/report.json5`, `.swarm/projeto/execucao.json5` (pulos), `.swarm/projeto/fatos/gaps.json5`, `.swarm/projeto/time.json5` |
-| Grava | `.swarm/regeneracao/report.md` (primeira linha: `<!-- cs-report acceptance=<sha> -->`) |
+| Lê | `acceptance.json5`, `fabrica:regeneracao/sondas/report.json5`, `.swarm/projeto/execucao.json5` (pulos), `.swarm/projeto/fatos/gaps.json5`, `.swarm/projeto/time.json5` |
+| Grava | `fabrica:regeneracao/report.md` (primeira linha: `<!-- cs-report acceptance=<sha> -->`) |
 
 Ordem do relatório (SKILL.md): (1) modo (`--fast`\|`--full`) e GO/NO-GO em uma linha; (2) tabela agente ·
 território · placar · status (modo fechado à parte, como sinal); (3) garantia por plataforma (hook × instrução,
@@ -53,21 +53,21 @@ O NO-GO formal é sempre alcançável: validate não fechou, ou fechou com qualq
 |---|---|
 | Quem | main |
 | Comandos | `cs.py sanitize` (plano: lista o que apaga, com tamanhos; **não escreve**) → `cs.py sanitize --apply` |
-| Check | `cs.py sanitize --check` — `.swarm/trabalho/temporario/` ausente ou vazio, `.swarm/.gitignore` com `trabalho/temporario/`, `trabalho/memoria/index/`, `__pycache__/`, `trabalho/copias/`, e nenhum `.git` aninhado fora de `.swarm/trabalho/temporario/` |
-| Grava | apaga `.swarm/trabalho/temporario/` inteiro e todo `__pycache__` sob `.swarm/`; grava `.swarm/.gitignore` (mescla: só acrescenta o que falta) e `.swarm/sanitize.json5` (registro); evento `sanitize` no ledger |
+| Check | `cs.py sanitize --check` — `fabrica:temporario/` ausente ou vazio, `.swarm/.gitignore` com `trabalho/memoria/index/` e `__pycache__/` (o rascunho e as cópias moram na pasta da fábrica, fora do alvo), e nenhum `.git` aninhado fora de `fabrica:temporario/` |
+| Grava | apaga `fabrica:temporario/` inteiro e todo `__pycache__` sob `.swarm/`; grava `.swarm/.gitignore` (mescla: só acrescenta o que falta) e, na pasta da fábrica, `sanitize.json5` (registro: `fabrica:sanitize.json5`); evento `sanitize` no ledger |
 
 Ordem: o id é `approve.4` (sub-etapa nova), mas em `stages.json5` ela vem ANTES de `approve.3` — o save final
 congela o baseline já com a pasta saneada.
 
 Por que existe (DEC-SANITIZE, 2026-10-03): no repositório-piloto (projeto-legado) o init deixou 91 MB de lixo em
-`.swarm/trabalho/temporario/` — 15 cópias de exame com `.git` próprio (86 MB), pacotes de entrada, rascunhos, 4 scripts
+`fabrica:temporario/` — 15 cópias de exame com `.git` próprio (86 MB), pacotes de entrada, rascunhos, 4 scripts
 de contorno do executor — mais `harness/__pycache__`, e nenhum `.gitignore`: um `git add .` commitaria 91 MB e 15
 repositórios aninhados.
 
-O relatório (plano e `--apply`) traz, nesta ordem: o que apaga (com tamanho por item de `.swarm/trabalho/temporario/` e por
-`__pycache__`); o `.gitignore` a gravar; **DEFEITO** para todo script deixado em `.swarm/trabalho/temporario/` (contorno manual do
-executor — listado ANTES de apagar e guardado em `sanitize.json5`; cópias de repositório dentro de `.swarm/trabalho/temporario/` não
-contam); **DEFEITO** para `.git` aninhado fora de `.swarm/trabalho/temporario/`; aviso para arquivo alterado fora do esperado (o esperado
+O relatório (plano e `--apply`) traz, nesta ordem: o que apaga (com tamanho por item de `fabrica:temporario/` e por
+`__pycache__`); o `.gitignore` a gravar; **DEFEITO** para todo script deixado em `fabrica:temporario/` (contorno manual do
+executor — listado ANTES de apagar e guardado em `sanitize.json5`; cópias de repositório dentro de `fabrica:temporario/` não
+contam); **DEFEITO** para `.git` aninhado fora de `fabrica:temporario/`; aviso para arquivo alterado fora do esperado (o esperado
 é `.swarm/`, os caminhos do manifesto do emit, `Makefile`, `CLAUDE.md`, `.swarm/motor/atalhos.mk`,
 `.claude/settings.json` e `.claude/hooks/cs-guarda.sh`); o tamanho que fica; e o que entra no commit
 (`git status --porcelain -uall` já com o `.gitignore` novo). `--json` dá o mesmo relatório em JSON.
@@ -129,8 +129,8 @@ primeiro `verify` deu NO-GO e os exames foram pontuados sobre os cartões de ant
 |---|---|---|
 | `approve --check` recusa | acceptance velho (algo mudou depois do `verify`: team, bank, manifest do emit, índice de fatos, manifest do harness) | rode `cs.py verify` de novo, depois `cs.py report` e `cs.py approve` |
 | `team approve` sem `--simulated` | defeito da iteração 3 | corrigido: `cs.py team approve --by <quem> --simulated` existe |
-| `sanitize --check` falha com `.swarm/trabalho/temporario/ não está vazio` ou `.gitignore ausente` | `--apply` não rodou, ou algo escreveu em `.swarm/trabalho/temporario/` depois | `cs.py sanitize --apply` de novo (idempotente) |
-| `DEFEITO (contorno manual do executor …)` no relatório | o executor deixou um script próprio em `.swarm/trabalho/temporario/` em vez de usar a CLI | registre o contorno como defeito da execução; o script é apagado com `.swarm/trabalho/temporario/` |
+| `sanitize --check` falha com `fabrica:temporario/ não está vazio` ou `.gitignore ausente` | `--apply` não rodou, ou algo escreveu em `fabrica:temporario/` depois | `cs.py sanitize --apply` de novo (idempotente) |
+| `DEFEITO (contorno manual do executor …)` no relatório | o executor deixou um script próprio em `fabrica:temporario/` em vez de usar a CLI | registre o contorno como defeito da execução; o script é apagado com `fabrica:temporario/` |
 | GO esperado, NO-GO registrado | algum agente `nao-especialista` ou `em-refino` | regra de GO: só todos `especialista` e gates verdes dão GO |
 
 ## O que muda no `--fast`

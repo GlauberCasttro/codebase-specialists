@@ -1,6 +1,6 @@
 """Mesa redonda estruturada (etapa round-table-deep-specialize): crítica independente + checagem mecânica.
 
-Arquivos (todos em <alvo>/.swarm/regeneracao/painel):
+Arquivos (todos em <pasta da fábrica>/regeneracao/painel, fora do alvo):
   plan.json5                    {schema_version, roster_sha256, deps_sha256, agents: {<autor>: {reviewers: [
                                   {name, role: adjacent|fallback|skeptic, weight, territory[]}]}}}
   reviews/<autor>/<revisor>.json5   objeções do revisor, schema REVIEW_KEYS
@@ -8,7 +8,7 @@ Arquivos (todos em <alvo>/.swarm/regeneracao/painel):
                                   core_candidates[], inputs{plan_sha256, reviews_sha256}, at}
   core-candidates.json5         regras cross-cutting apontadas por ≥2 revisores de territórios diferentes
 O painel de MÉRITO das sondas POR-QUÊ (lido por `probes check`) é outro arquivo:
-  <alvo>/.swarm/regeneracao/sondas/panel/<agente>.json5 = {<id da sonda>: "PASS"|"FAIL"} (comando `panel why`).
+  <pasta da fábrica>/regeneracao/sondas/panel/<agente>.json5 = {<id da sonda>: "PASS"|"FAIL"} (comando `panel why`).
 
 Revisores: 2 adjacentes pelo knowledge/deps.json5 (maior nº de arestas nos dois sentidos; empate por nome;
 sem vizinho suficiente → `fallback` determinístico) + 1 cético externo (`cetico`, de preferência outro modelo).
@@ -125,7 +125,7 @@ def load_plan(target, team=None):
     p = pdir(target, "plan.json5")
     doc = store.read5(p, required=False, default=None)
     if doc is None:
-        raise CsError("%s ausente" % zonas.rotulo("panel/plan.json5"), "rode `cs.py panel plan`")
+        raise CsError("%s ausente" % zonas.rotulo("panel/plan.json5", target), "rode `cs.py panel plan`")
     if team is not None and doc.get("roster_sha256") != roster_sha(team):
         raise CsError("roster mudou depois do plano do painel", "rode `cs.py panel plan` de novo", code=1)
     return doc
@@ -237,7 +237,7 @@ def _own_file_only(team, pl, agent, reviewer, path):
     if parts[0] in known and parts[1] in known and (parts[0], parts[1]) != (agent, reviewer):
         raise CsError("arquivo %s é das objeções de %s sobre %s, não de %s sobre %s (um revisor não grava nem "
                       "sobrescreve as de outro)" % (os.path.basename(path), parts[1], parts[0], reviewer, agent),
-                      "grave as objeções de %s em .swarm/trabalho/temporario/panel/%s.%s.json5" % (reviewer, agent, reviewer))
+                      "grave as objeções de %s em temporario/panel/%s.%s.json5 (pasta da fábrica)" % (reviewer, agent, reviewer))
 
 
 def record(target, agent, reviewer, path, role=None):
@@ -513,7 +513,7 @@ def _why_out_ok(target, out):
 def why_pack(target, agent, out):
     """`panel why pack <agente> --out <dir>` → <dir>/pack.json5 {kind: "why-pack", agent, judges: 3,
     items: [{probe, question, answer, evidence, gabarito_fonte, probe_sha256}], judge_file, judge_format}.
-    `answer`/`evidence` = resposta do exame do agente (caminho único `.swarm/regeneracao/sondas/exams/<a>.answers.json5`);
+    `answer`/`evidence` = resposta do exame do agente (caminho único `<pasta da fábrica>/regeneracao/sondas/exams/<a>.answers.json5`);
     `gabarito_fonte` = `answer.source` da sonda no bank (o juiz abre a fonte que define a resposta certa).
     Re-empacotar o mesmo <dir> apaga os votos antigos (j*.json5): voto vale só para o pacote atual."""
     import glob
@@ -678,8 +678,8 @@ def pack(target, agent, role, out, reviewer=None):
     out = os.path.realpath(os.path.abspath(out))
     root = os.path.realpath(target)
     sp_tmp = store.sp(root, "tmp")
-    if (out == root or out.startswith(root + os.sep)) and not out.startswith(sp_tmp + os.sep):
-        raise CsError("--out dentro do alvo só em .swarm/trabalho/temporario (senão o pacote polui o produto): %s" % out,
+    if out == root or out.startswith(root + os.sep):
+        raise CsError("--out dentro do alvo (o pacote polui o produto; o rascunho mora na pasta da fábrica): %s" % out,
                       "use %s/<nome> ou um diretório fora do alvo" % sp_tmp)
     if os.path.isdir(out) and os.listdir(out):
         if not os.path.isfile(os.path.join(out, "pack.json5")):

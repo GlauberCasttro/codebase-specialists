@@ -172,8 +172,8 @@
     "harness/adapters": "motor/harness/adaptadores",
     "specialists.mk": "motor/atalhos.mk",
     facts: "projeto/fatos",
-    "facts/inventory.json5": "regeneracao/inventario.json5",
-    "facts/graph.json5": "regeneracao/grafo.json5",
+    "facts/inventory.json5": "projeto/conhecimento/inventario.json5",
+    "facts/graph.json5": "projeto/conhecimento/grafo.json5",
     knowledge: "projeto/conhecimento",
     "team.json5": "projeto/time.json5",
     "run.json5": "projeto/execucao.json5",
@@ -191,7 +191,7 @@
     "team-approvals.jsonl": "projeto/aprovacoes/team-approvals.jsonl",
     "acceptance.json5": "projeto/aprovacoes/acceptance.json5",
     "emit/manifest.json5": "regeneracao/manifesto-emit.json5",
-    playbooks: "regeneracao/roteiros",
+    playbooks: "projeto/conhecimento/roteiros",
     probes: "regeneracao/sondas",
     panel: "regeneracao/painel",
     cards: "regeneracao/cartoes",
@@ -205,7 +205,14 @@
     "report.md": "regeneracao/report.md",
     tmp: "trabalho/temporario",
     backups: "trabalho/copias",
-    "brief-schema.json5": "docs/brief-schema.json5",
+    "brief-schema.json5": "motor/harness/brief-schema.json5",
+  },
+  // zonas da .swarm/ (como na tabela acima) que moram na PASTA DA FÁBRICA do alvo, fora do repositório
+  // (cslib.fabrica): zona -> subpasta dentro da pasta da fábrica. O resto da .swarm/ fica no alvo.
+  fabrica: {
+    regeneracao: "regeneracao",
+    "trabalho/temporario": "temporario",
+    "trabalho/copias": "copias",
   },
   // o que NÃO muda de nome (documentado para a varredura): .engine/, instance.json (sinal do outro harness)
   pastas_fixas: [".engine", "instance.json"],

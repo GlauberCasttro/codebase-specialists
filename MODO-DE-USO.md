@@ -25,7 +25,7 @@ Na sessão do Claude Code aberta **no repositório**:
 | `/codebase-specialists status` | onde a execução está; não altera nada |
 | `/codebase-specialists retomar` | continua de onde parou (outra sessão, limite de uso) |
 | `/codebase-specialists uso` | mostra este guia |
-| `/codebase-specialists upgrade` | repo já tem o time e a skill evoluiu: mostra o **plano** (`cs.py upgrade`: o que muda, o que fica preservado, o que sai de `.swarm/`; não escreve). Com o seu OK, `cs.py upgrade --apply` (backup em `.swarm/trabalho/copias/`; se algo falhar, restaura) |
+| `/codebase-specialists upgrade` | repo já tem o time e a skill evoluiu: mostra o **plano** (`cs.py upgrade`: o que muda, o que fica preservado, o que sai de `.swarm/`; não escreve). Com o seu OK, `cs.py upgrade --apply` (backup em `fabrica:copias/upgrade-<de>-<para>`, na pasta da fábrica; se algo falhar, restaura; leva o rastro antigo da `.swarm/` para a pasta da fábrica) |
 
 Ou em linguagem natural:
 
@@ -46,16 +46,19 @@ Ou em linguagem natural:
    --dry-run`) antes de escrever.
 5. **Aprovação final** — GO só se todos os agentes passaram na sonda e os 16 gates estão verdes.
 6. **Saneamento** (fim do init, approve.4) — `cs.py sanitize` mostra o plano (tamanhos; não apaga nada) e
-   `cs.py sanitize --apply` apaga `.swarm/trabalho/temporario/` e `__pycache__`, grava `.swarm/.gitignore` e diz o que
-   entra no commit. Script deixado em `.swarm/trabalho/temporario/` aparece como DEFEITO (contorno manual) — anote para a `auto-correcao`.
+   `cs.py sanitize --apply` apaga `fabrica:temporario/` (na pasta da fábrica) e `__pycache__`, grava `.swarm/.gitignore` e diz o que
+   entra no commit. Script deixado em `fabrica:temporario/` aparece como DEFEITO (contorno manual) — anote para a `auto-correcao`.
 
 ## Onde fica o que a skill gera — `.swarm/`
 
 Tudo o que a skill gera no alvo mora em `.swarm/`: `.swarm/projeto/execucao.json5` (progresso e `skill_version`),
 `.swarm/projeto/fatos/`, `.swarm/trabalho/estado/` (árvore de itens), `.swarm/motor/harness/` (motor e guard), `.swarm/motor/comandos/cs-*`,
-`.swarm/trabalho/memoria/`, `.swarm/trabalho/temporario/` e `.swarm/trabalho/copias/`. A pasta tem **cinco zonas** (a `LEIA-ME.md` dentro dela
-as explica): `motor/` (o que roda), `projeto/` (o que o scan sabe), `trabalho/` (o que muda no dia a dia), `regeneracao/`
-(só a skill relê) e `fonte/` (agentes, skills e regras escritos uma vez). Fora dela, só os artefatos emitidos (`.claude/`, `.cursor/`,
+`.swarm/trabalho/memoria/`. A pasta tem **três zonas** (árvore canônica): `motor/` (o que roda), `projeto/` (o que o scan sabe,
+incluindo `conhecimento/` com inventário, grafo e roteiros, e `aprovacoes/` com o `veredito.md` — veredito curto por agente,
+gerado pela máquina, que NÃO é aprovação humana) e `trabalho/` (o que muda no dia a dia), mais o runtime `.engine/`. O rastro da
+fábrica (sondas, painel, etapas, rascunhos `fabrica:temporario/`, backups `fabrica:copias/`…) NÃO mora no alvo: fica na
+**pasta da fábrica**, fora do repositório e nunca versionada (`$CS_FABRICA_DIR` absoluto ou `~/.codebase-specialists`, +
+`/<nome-do-alvo>-<sha256(realpath)[:12]>`). Fora da `.swarm/`, só os artefatos emitidos (`.claude/`, `.cursor/`,
 `.github/`, `.codex/`, `AGENTS.md`, `CLAUDE.md`), o `.git/hooks/pre-commit` e — só com `--makefile` — a linha `include
 .swarm/motor/atalhos.mk` no `Makefile` da raiz — sempre listados antes (`--dry-run`) e escritos só com `--include-emitted`. Alvo
 instalado antes da 0.19.0: `cs.py upgrade --apply` move tudo para as zonas (veja `docs/09-upgrade.md`).
@@ -73,7 +76,7 @@ python3 ~/.claude/skills/codebase-specialists/scripts/cs.py init --platforms cla
 ```
 
 1. **Backup fiel** (sha256 conferido antes de apagar) de todo arquivo do harness anterior em
-   `.swarm/trabalho/copias/harness-anterior/<caminho original>`, com manifesto.
+   `fabrica:copias/harness-anterior/<caminho original>`, com manifesto.
 2. Remove o harness anterior (`scripts/harness/`, `.claude/kernel/`, os hooks dele e o bloco dele no
    `lefthook.yml` e no `Makefile`), preservando o resto do repo byte a byte.
 3. **Importa os fatos**: as invariantes de domínio (`DOMAIN_INVARIANTS.yaml`, BIZ-n) viram fatos citáveis em
@@ -226,7 +229,7 @@ novo e antes do `emit`: o board plano vira árvore, a cadeia `.swarm/trabalho/ev
 `board.json5` antigo fica em backup e cada item migrado guarda o `legacy_id`. Rodar de novo não muda nada. Duas
 correções do mesmo upgrade: **alvo pausado** no meio do init (ex.: antes da instalação do pre-commit em `validate.5`)
 é atualizado sem restaurar o backup e **retoma do ponto onde parou** (`cs.py stage status`); e o **backup** deixa de
-copiar `.git` aninhado e `.swarm/trabalho/temporario/` (listados em `excluded` no `manifest.json5`; o hook `pre-commit` é guardado sob
+copiar `.git` aninhado e `fabrica:temporario/` (listados em `excluded` no `manifest.json5`; o hook `pre-commit` é guardado sob
 outro nome).
 
 ## Modo autônomo (0.8.0)

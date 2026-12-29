@@ -40,7 +40,7 @@ def h_plan(args):
     doc = core.plan(args.target)
     for a, v in sorted(doc["agents"].items()):
         print("%-24s ← %s" % (a, ", ".join("%s(%s)" % (r["name"], r["role"]) for r in v["reviewers"])))
-    print("gravado: .swarm/regeneracao/painel/plan.json5")
+    print("gravado: %s" % zonas.swarm_path(args.target, "panel/plan.json5"))
     return 0
 
 
@@ -88,7 +88,7 @@ def h_consolidate(args):
     res, cands = core.consolidate(args.target)
     for a, r in sorted(res.items()):
         print("%-24s %s (%d confirmada(s), %d descartada(s))" % (a, r["verdict"], r["n_confirmed"], len(r["rejected"])))
-    print("candidatas a core: %d → .swarm/regeneracao/painel/core-candidates.json5" % len(cands))
+    print("candidatas a core: %d → %s" % (len(cands), zonas.swarm_path(args.target, "panel/core-candidates.json5")))
     return 0
 
 
@@ -98,7 +98,7 @@ def h_why(args):
         raise CsError("`panel why <agente>` exige --probe <id> e --verdict PASS|FAIL",
                       "ou use `panel why pack <agente> --out <dir>` / `panel why tally <agente> --from <dir>`")
     core.why_verdict(args.target, args.agent, args.probe, args.verdict)
-    print("mérito de %s: %s → %s" % (args.probe, args.verdict, zonas.rotulo("probes/panel/%s.json5" % args.agent)))
+    print("mérito de %s: %s → %s" % (args.probe, args.verdict, zonas.swarm_path(args.target, "probes/panel/%s.json5" % args.agent)))
     return 0
 
 
@@ -116,7 +116,7 @@ def h_why_tally(args):
     for pid, (v, n_pass, tot) in sorted(res.items()):
         print("%-24s %s (%d/%d PASS)" % (pid, v, n_pass, tot))
     print("maioria de %d juízes → %s; depois: cs.py probes check %s"
-          % (n, zonas.rotulo("probes/panel/%s.json5" % args.agent), args.agent))
+          % (n, zonas.swarm_path(args.target, "probes/panel/%s.json5" % args.agent), args.agent))
     return 0
 
 
@@ -169,7 +169,7 @@ def register(subparsers):
     s3 = sub.add_parser("status", help="revisões gravadas × plano")
     s3.add_argument("--all-reviewed", action="store_true", help="check: falha se falta alguma revisão")
     s3.set_defaults(func=h_status)
-    s4 = sub.add_parser("consolidate", help="confirma objeções mecanicamente; grava .swarm/regeneracao/painel/<agente>.json5")
+    s4 = sub.add_parser("consolidate", help="confirma objeções mecanicamente; grava <pasta da fábrica>/regeneracao/painel/<agente>.json5")
     s4.add_argument("--check", action="store_true", help="check: consolidado presente e fresco")
     s4.add_argument("--core", action="store_true",
                     help="com --check: exige também a promoção ao core registrada (`team core from-panel`)")
@@ -177,7 +177,7 @@ def register(subparsers):
     s5 = sub.add_parser("why", help="mérito de sonda POR-QUÊ: <agente> --probe --verdict | pack | tally",
                         description="cs.py panel why <agente> --probe <id> --verdict PASS|FAIL  (um veredito)\n"
                                     "cs.py panel why pack <agente> --out <dir>   (pacote dos 3 juízes)\n"
-                                    "cs.py panel why tally <agente> --from <dir> (maioria → .swarm/regeneracao/sondas/panel/)",
+                                    "cs.py panel why tally <agente> --from <dir> (maioria → <pasta da fábrica>/regeneracao/sondas/panel/)",
                         formatter_class=argparse.RawDescriptionHelpFormatter)
     s5.register("action", "why_parsers", _WhyAction)
     wsub = s5.add_subparsers(dest="why_cmd", metavar="<agente|pack|tally>", action="why_parsers")
@@ -191,16 +191,16 @@ def register(subparsers):
     w0.set_defaults(func=h_why)
     w1 = wsub.add_parser("pack", help="pacote dos juízes: sondas why do agente + resposta do exame + gabarito_fonte")
     w1.add_argument("agent")
-    w1.add_argument("--out", required=True, help="diretório (em <alvo>/.swarm/trabalho/temporario ou fora do alvo)")
+    w1.add_argument("--out", required=True, help="diretório fora do alvo (recomendado: temporario/ da pasta da fábrica)")
     w1.set_defaults(func=h_why_pack)
-    w2 = wsub.add_parser("tally", help="maioria dos juízes (<dir>/j*.json5, ≥3 e ímpar) → .swarm/regeneracao/sondas/panel/<agente>.json5")
+    w2 = wsub.add_parser("tally", help="maioria dos juízes (<dir>/j*.json5, ≥3 e ímpar) → <pasta da fábrica>/regeneracao/sondas/panel/<agente>.json5")
     w2.add_argument("agent")
     w2.add_argument("--from", dest="src", required=True, help="diretório do `panel why pack` com os j*.json5")
     w2.set_defaults(func=h_why_tally)
     s6 = sub.add_parser("pack", help="cópia isolada do alvo sem .swarm/ + cartão como dado (cético)")
     s6.add_argument("agent")
     s6.add_argument("--role", required=True, choices=["cetico", "adjacente"])
-    s6.add_argument("--out", required=True, help="fora do alvo ou em <alvo>/.swarm/trabalho/temporario")
+    s6.add_argument("--out", required=True, help="fora do alvo (recomendado: temporario/ da pasta da fábrica)")
     s6.add_argument("--revisor", default=None, help="adjacente: inclui o cartão do revisor")
     s6.add_argument("--reviewer", default=None, help=argparse.SUPPRESS)  # alias antigo
     s6.set_defaults(func=h_pack)

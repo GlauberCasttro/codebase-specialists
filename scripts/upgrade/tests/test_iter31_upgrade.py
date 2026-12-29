@@ -9,6 +9,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.dirname(os.path.dirname(_HERE))
@@ -89,6 +90,7 @@ def alvo_antigo(tmp):
 
 class Base(unittest.TestCase):
     def setUp(self):
+        _fabrica_no_ambiente(self)
         self.tmp = os.path.realpath(tempfile.mkdtemp(prefix="cs-iter31-up-"))
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.out = []
@@ -141,7 +143,7 @@ class TestMover(Base):
             self.assertEqual(sha(self.sw(rel)), h, rel)
         self.assertEqual(rb(self.sw("trabalho/eventos.jsonl")), EVENTOS)
         self.assertEqual(rb(self.sw("projeto/aprovacoes/team-approvals.jsonl")), APROV)
-        self.assertTrue(os.path.isfile(self.sw("regeneracao/inventario.json5")))
+        self.assertTrue(os.path.isfile(self.sw("projeto/conhecimento/inventario.json5")))
         self.assertTrue(os.path.isfile(self.sw("trabalho/memoria/agents/dev-x.json5")))
         self.assertTrue(os.path.isfile(self.sw("trabalho/copias/upgrade-0.16.0-0.17.0/manifest.json5")))
         self.assertTrue(os.path.isfile(self.sw("regeneracao/manifesto-emit.json5")))
@@ -252,9 +254,10 @@ class TestLayoutEBackup(Base):
     def test_backup_mora_em_trabalho_copias_e_fica_fora_do_backup(self):
         alvo_antigo(self.tmp)
         rel = core.backup_rel(self.tmp, "0.17.0", "0.19.0")
-        self.assertEqual(rel, ".swarm/trabalho/copias/upgrade-0.17.0-0.19.0")
+        self.assertEqual(rel, "fabrica:copias/upgrade-0.17.0-0.19.0")       # o backup mora na pasta da fábrica
         core.make_backup(self.tmp, rel, [])
-        bk = os.path.join(self.tmp, *rel.split("/"))
+        bk = core.backup_abs(self.tmp, rel)
+        self.assertFalse(bk.startswith(self.tmp + os.sep), "o backup do upgrade ficou dentro do repositório")
         self.assertTrue(os.path.isfile(os.path.join(bk, "specialists", "events.jsonl")))
         self.assertFalse(os.path.exists(os.path.join(bk, "specialists", "backups")))
 
@@ -350,7 +353,7 @@ class TestCiclo2(Base):
             m = re.match(r"^(\S+) → (\S+) ", l)
             if m:
                 self.assertNotEqual(m.group(1), m.group(2), "linha falsa: " + l)
-        self.assertTrue(any(l.startswith(".swarm/facts/inventory.json5 → .swarm/regeneracao/inventario.json5")
+        self.assertTrue(any(l.startswith(".swarm/facts/inventory.json5 → .swarm/projeto/conhecimento/inventario.json5")
                             for l in linhas), linhas)
 
 
@@ -361,10 +364,28 @@ GIT_ENV = {"GIT_AUTHOR_NAME": "Ana", "GIT_AUTHOR_EMAIL": "ana@x", "GIT_COMMITTER
 _E2E = {}
 
 
+def _fabrica_dir():
+    """Pasta-raiz das fábricas dos testes: a do ambiente, ou uma temporária (o produto nunca grava no HOME real)."""
+    d = os.environ.get("CS_FABRICA_DIR")
+    if not d:
+        if "fab" not in _E2E:
+            _E2E["fab"] = tempfile.mkdtemp(prefix="cs-fab-iter31-")
+        d = _E2E["fab"]
+    return d
+
+
+def _fabrica_no_ambiente(case):
+    """Testes em processo (core.make_backup/apply) gravam o backup na fábrica: aponta CS_FABRICA_DIR para a pasta
+    temporária dos testes (nunca o HOME real) e desfaz ao fim."""
+    p = mock.patch.dict(os.environ, {"CS_FABRICA_DIR": _fabrica_dir()})
+    p.start()
+    case.addCleanup(p.stop)
+
+
 def _env():
     e = {k: v for k, v in os.environ.items()
          if not (k.startswith("CS_") or k.startswith("GIT_") or k == "CLAUDE_PROJECT_DIR")}
-    e.update(GIT_ENV, PYTHONDONTWRITEBYTECODE="1")
+    e.update(GIT_ENV, PYTHONDONTWRITEBYTECODE="1", CS_FABRICA_DIR=_fabrica_dir())
     return e
 
 
@@ -447,6 +468,8 @@ def alvo_git_antigo(previos=None):
 def tearDownModule():
     if "dir" in _E2E:
         shutil.rmtree(_E2E["dir"], ignore_errors=True)
+    if "fab" in _E2E:
+        shutil.rmtree(_E2E["fab"], ignore_errors=True)
 
 
 class TestPontaAPontaGit(unittest.TestCase):
@@ -892,8 +915,10 @@ class TestGitignoreInternoUnidade(unittest.TestCase):
                "meu-rascunho.txt\n\xe9\n")
         w(self.tmp, ".swarm/.gitignore", txt.encode("latin-1"))
         g = core.gitignore_zonas(self.sp)
-        esperado = ("# cabeçalho da Ana\r\n/" + zonas.pasta("tmp") + "/\r\n*.log\n!tmp/guarda\nmemory/\n"
-                    + zonas.pasta("memory/index") + "/\n" + zonas.pasta("backups") + "/\nmeu-rascunho.txt\n\xe9\n"
+        # só `memory/index/` ainda é entrada do sanitize na árvore; `tmp/` e `backups/` moram na fábrica e ficam como o
+        # usuário deixou (byte a byte, na ordem)
+        esperado = ("# cabeçalho da Ana\r\n/tmp\r\n*.log\n!tmp/guarda\nmemory/\n"
+                    + zonas.pasta("memory/index") + "/\nbackups/\nmeu-rascunho.txt\n\xe9\n"
                     "__pycache__/\n")
         self.assertEqual(g["novo"].encode("utf-8", "surrogateescape"), esperado.encode("latin-1"))
         self.assertEqual(g["faltam"], ["__pycache__/"])
@@ -902,7 +927,7 @@ class TestGitignoreInternoUnidade(unittest.TestCase):
 
     def test_nova_ja_presente_nao_duplica_e_zonas_nao_muda(self):
         from sanitize import core as S
-        w(self.tmp, ".swarm/.gitignore", "tmp/\n" + "".join(e + "\n" for e in S.GITIGNORE_ENTRIES))
+        w(self.tmp, ".swarm/.gitignore", "memory/index/\n" + "".join(e + "\n" for e in S.GITIGNORE_ENTRIES))
         g = core.gitignore_zonas(self.sp)
         self.assertEqual(g["novo"], "".join(e + "\n" for e in S.GITIGNORE_ENTRIES))
         w(self.tmp, ".swarm/.gitignore", "# x\n" + "".join(e + "\n" for e in S.GITIGNORE_ENTRIES))
@@ -923,7 +948,11 @@ class TestGitignoreInternoUnidade(unittest.TestCase):
 
 class TestGitignoreInternoAlvoReal(unittest.TestCase):
     """Reabertura 12 (QA fase 2, regressão): alvo REAL 0.18.0 que passou pelo sanitize tem `.swarm/.gitignore` com
-    `tmp/`, `memory/index/`, `backups/`; depois do upgrade o backup em trabalho/copias/ entrava no `git add -A`."""
+    `tmp/`, `memory/index/`, `backups/`; depois do upgrade o backup (hoje na pasta da fábrica, fora do repositório)
+    não pode entrar no `git add -A`."""
+
+    def setUp(self):
+        _fabrica_no_ambiente(self)
 
     def clone(self, tag, sanitiza=True, extra=None):
         src, _tid = alvo_real_revisado("0.18.0")
@@ -952,17 +981,17 @@ class TestGitignoreInternoAlvoReal(unittest.TestCase):
     def confere_ignorado(self, root):
         gi = rt(os.path.join(root, ".swarm", ".gitignore"))
         linhas = [l.strip() for l in gi.splitlines()]
-        for e in ("trabalho/temporario/", "trabalho/memoria/index/", "trabalho/copias/", "__pycache__/"):
+        for e in ("trabalho/memoria/index/", "__pycache__/"):      # as entradas do sanitize que ficam na árvore
             self.assertIn(e, linhas, gi)
-        for e in ("tmp/", "backups/", "memory/index/"):
-            self.assertNotIn(e, linhas, gi)
+        self.assertNotIn("memory/index/", linhas, gi)
         st = _ok(["git", "status", "--porcelain", "-uall"], root)
-        self.assertEqual([l for l in st.splitlines() if "trabalho/copias" in l], [], st[-3000:])
-        bk = os.path.join(root, ".swarm", "trabalho", "copias")
+        self.assertEqual([l for l in st.splitlines() if "copias" in l], [], st[-3000:])
+        self.assertFalse(os.path.lexists(os.path.join(root, ".swarm", "trabalho", "copias")),
+                         "backup/cópias dentro do repositório")
+        from cslib import fabrica
+        bk = os.path.join(_fabrica_dir(), fabrica.nome_da_pasta(root), "copias")
         arqs = [os.path.join(d, f) for d, _, fs in os.walk(bk) for f in fs]
-        self.assertTrue(arqs, "sem backup em trabalho/copias/")
-        rc, _o, _e = _run(["git", "check-ignore", "-q", os.path.relpath(arqs[0], root)], root)
-        self.assertEqual(rc, 0, "%s não é ignorado" % arqs[0])
+        self.assertTrue(arqs, "sem backup na pasta da fábrica (copias/)")
         return gi
 
     def test_sanitizado_com_linha_do_usuario_sobe_ignorando_o_backup_e_e_idempotente(self):
@@ -971,7 +1000,7 @@ class TestGitignoreInternoAlvoReal(unittest.TestCase):
         velho = rt(p)
         self.sobe(root)
         gi = self.confere_ignorado(root)
-        esperado = "".join((zonas.pasta(l.rstrip("/")) + "/" if l in ("tmp/", "memory/index/", "backups/") else l)
+        esperado = "".join((zonas.pasta(l.rstrip("/")) + "/" if l in ("memory/index/",) else l)
                            + "\n" for l in velho.splitlines())
         self.assertEqual(gi, esperado, "linhas do usuário fora de ordem ou alteradas")
         self.assertIn("# rascunho da Ana\nmeu-rascunho.txt\n", gi)
@@ -1001,8 +1030,7 @@ class TestGitignoreInternoAlvoReal(unittest.TestCase):
         bloco = out.split("muda dentro de .swarm/", 1)[1].split("fora de .swarm/", 1)[0]
         linha = [l for l in bloco.splitlines() if ".swarm/.gitignore" in l]
         self.assertTrue(linha, out[-3000:])
-        for a, n in (("tmp/", "trabalho/temporario/"), ("memory/index/", "trabalho/memoria/index/"),
-                     ("backups/", "trabalho/copias/")):
+        for a, n in (("memory/index/", "trabalho/memoria/index/"),):
             self.assertIn("%s → %s" % (a, n), linha[0])
         self.assertEqual(arvore_sha(root), antes, "o plano escreveu")
 

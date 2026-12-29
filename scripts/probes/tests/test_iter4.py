@@ -117,7 +117,7 @@ class ExamPackHistory(unittest.TestCase):
 
     def test_out_inside_specialists_tmp_is_accepted(self):
         mine = self.git_target()
-        out = os.path.join(self.root, STATE_DIR, "trabalho", "temporario", "exam", AGENT)
+        out = os.path.join(sp_path(self.root, "tmp"), "exam", AGENT)  # pasta da fábrica (fora do alvo)
         repo = self.pack(out)
         self.assertEqual(shas(repo)[1], mine)
         self.assert_no_specialists(out)
@@ -126,7 +126,7 @@ class ExamPackHistory(unittest.TestCase):
     def test_out_inside_target_outside_tmp_is_refused(self):
         code, _, err = cs(self.root, "probes", "exam-pack", AGENT, "--out", os.path.join(self.root, "exam"))
         self.assertEqual(code, 2)
-        self.assertIn(".swarm/trabalho/temporario/", err)
+        self.assertIn("temporario", err)
 
     def test_specialists_in_history_never_reaches_the_copy(self):
         git(self.root, "init", "-q")

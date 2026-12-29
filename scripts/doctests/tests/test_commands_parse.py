@@ -71,7 +71,7 @@ CONTRATO_CITADO = {
     "roster_simulado": r"team approve --by \S+ --simulated",
     "harness_dry": r"harness install [^\n`]*--dry-run",
     "harness_fora": r"harness install [^\n`]*--include-emitted",
-    "exame_no_tmp": r"probes exam-pack \S+ --out <alvo>/\.swarm/trabalho/temporario/exam/",
+    "exame_no_tmp": r"probes exam-pack \S+ --out \{tmp\}/exam/",
     "nao_especialista": r"probes check (<agente>|\{agente\}) --allow-non-specialist --reason",
 }
 

@@ -61,6 +61,16 @@ done
 : > "$OUT"
 echo "portão $F · $(date '+%Y-%m-%d %H:%M %Z') · HEAD $(git -C "$REPO" rev-parse --short HEAD) · src $SRC · ${#ARQS[@]} arquivo(s)" >> "$OUT"
 
+# a fábrica (CS_FABRICA_DIR) fica sob o portão: nenhum oráculo nem suíte grava no HOME real (D-103); apagada no fim
+export CS_FABRICA_DIR="$G/fabrica"; mkdir -p "$CS_FABRICA_DIR"
+# o que já existe no HOME antes (só relata depois; o portão nunca apaga nada no HOME)
+HOME_FAB_FALHOU=0
+lista_home() {  # pasta ausente = lista vazia; pasta existente que o ls não lista = detecção cega (alarme)
+  [ -d "$HOME/.codebase-specialists" ] || return 0
+  local l; l="$(ls -1 "$HOME/.codebase-specialists" 2>/dev/null)" || { HOME_FAB_FALHOU=1; return 0; }
+  [ -z "$l" ] || printf '%s\n' "$l" | LC_ALL=C sort
+}
+lista_home > "$G/home-antes.txt"
 RUIM=0
 roda() {  # <rótulo> <dir> <python> <args...>
   local rot="$1" dir="$2" py="$3"; shift 3
@@ -96,8 +106,19 @@ for f in "${ARQS[@]}"; do
   r="$(comm -23 <(printf '%s\n' "$antes") <(printf '%s\n' "$depois") | tr '\n' ',' | sed 's/,$//; s/,/, /g')"
   if [ -n "$r" ]; then echo "REMOVIDA $f: $r" >> "$OUT"; RUIM=1; fi
 done
+lista_home > "$G/home-depois.txt"
+novas="$(comm -13 "$G/home-antes.txt" "$G/home-depois.txt")"
+if [ -n "$novas" ]; then
+  echo "FABRICA NO HOME: $(printf '%s\n' "$novas" | wc -l | tr -d ' ') pasta(s) nova(s) em ~/.codebase-specialists: $(printf '%s\n' "$novas" | tr '\n' ' ' | sed 's/ $//')" >> "$OUT"
+  RUIM=1
+fi
+if [ "$HOME_FAB_FALHOU" -ne 0 ]; then
+  echo "FABRICA NO HOME: não consegui listar ~/.codebase-specialists" >> "$OUT"
+  RUIM=1
+fi
 grep -E 'skipped=' "$OUT" | sed 's/^/SKIP /' >> "$OUT"
 if [ "$RUIM" -eq 0 ]; then echo "RESULTADO: VERDE" >> "$OUT"; else echo "RESULTADO: VERMELHO" >> "$OUT"; fi
+rm -rf "$CS_FABRICA_DIR"
 echo "FIM" >> "$OUT"
 tail -3 "$OUT"
 [ "$RUIM" -eq 0 ]

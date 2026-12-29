@@ -6,6 +6,7 @@ import sys
 if __package__ in (None, ""):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from cslib import zonas  # noqa: E402
 from team._shared_tmp.common import CsError, resolve_target  # noqa: E402
 
 
@@ -30,8 +31,8 @@ def _generate(args):
     for name, m in sorted(bank["agents"].items()):
         print("%-22s território=%-2d cross=%-2d negativas=%d %s" % (
             name, m["territory"], m["cross"], m["negatives"], "; ".join(m["warnings"])))
-    print("gravado: .swarm/regeneracao/sondas/bank.json5 (%d sondas) — NUNCA mostre a agentes examinados"
-          % len(bank["probes"]))
+    print("gravado: %s (%d sondas) — NUNCA mostre a agentes examinados"
+          % (zonas.rotulo("probes/bank.json5"), len(bank["probes"])))
     return 0
 
 
@@ -214,13 +215,13 @@ def register(subparsers):
             s.add_argument("agent")
         s.set_defaults(func=fn)
         return s
-    g = mk("generate", _generate, "gera .swarm/regeneracao/sondas/bank.json5 a partir dos fatos")
+    g = mk("generate", _generate, "gera <pasta da fábrica>/regeneracao/sondas/bank.json5 a partir dos fatos")
     g.add_argument("--seed", dest="seed_explicit", default=None, help="semente (default cs-probes-v1; rotação: <semente>-rN)")
     g.add_argument("--rotate", action="store_true", help="refino: troca só as sondas de --agent por sondas novas")
     g.add_argument("--agent", default=None)
     ep = mk("exam-pack", _pack, "pacote do exame SEM respostas (--out: cópia isolada do alvo sem .swarm/)",
             agent=True)
-    ep.add_argument("--out", default=None, help="<alvo>/.swarm/trabalho/temporario/exam/<agente> ou diretório fora do alvo: "
+    ep.add_argument("--out", default=None, help="diretório fora do alvo (recomendado: temporario/exam/<agente> da pasta da fábrica): "
                                             "<out>/repo/ (clone local com histórico, sem .swarm/) + "
                                             "<out>/questions.json5")
     c = mk("check", _check, "pontua respostas e decide G4 (<agente> ou --all [--final])")

@@ -133,6 +133,30 @@ class PanelTest(unittest.TestCase):
         write_json(self.root, sp_path(self.root, "team.json5"), t)
         self.assertEqual(cs(self.root, "panel", "status", "--all-reviewed")[0], 1)
 
+    def test_missing_plan_message_shows_real_fabrica_path(self):
+        """D-106: o erro do plano ausente aponta o caminho REAL na pasta da fábrica, não `.swarm/regeneracao`."""
+        import shutil
+        import tempfile
+        from cslib import CsError
+        from cslib.fabrica import nome_da_pasta
+        from panel import core
+        fab = tempfile.mkdtemp(prefix="fab-")
+        old = os.environ.get("CS_FABRICA_DIR")
+        os.environ["CS_FABRICA_DIR"] = fab
+        try:
+            with self.assertRaises(CsError) as ctx:
+                core.load_plan(self.root)
+        finally:
+            if old is None:
+                os.environ.pop("CS_FABRICA_DIR", None)
+            else:
+                os.environ["CS_FABRICA_DIR"] = old
+            shutil.rmtree(fab, ignore_errors=True)
+        msg = ctx.exception.message
+        self.assertIn(nome_da_pasta(self.root) + "/regeneracao/painel/plan.json5", msg)
+        self.assertNotIn(".swarm/regeneracao", msg)
+        self.assertNotIn("fabrica:", msg)
+
 
 class WhyPanelTest(unittest.TestCase):
     def setUp(self):

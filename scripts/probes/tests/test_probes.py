@@ -310,5 +310,297 @@ class MemoryRecallTest(Base):
             memory_recall(self.root, mem="/nao/existe/mem.py")
 
 
+def _tree_state(root):
+    """Snapshot de uma árvore (caminho, tipo, tamanho, mtime, conteúdo) sem seguir symlink."""
+    import hashlib
+    rows = []
+    for dp, dn, fn in os.walk(root):
+        dn.sort()
+        for n in sorted(fn + [d for d in dn if os.path.islink(os.path.join(dp, d))]):
+            p = os.path.join(dp, n)
+            st = os.lstat(p)
+            dig = None
+            if os.path.isfile(p) and not os.path.islink(p):
+                with open(p, "rb") as fh:
+                    dig = hashlib.sha256(fh.read()).hexdigest()
+            rows.append((os.path.relpath(p, root), st.st_mode, st.st_size, st.st_mtime_ns, dig))
+        rows.append(("D", os.path.relpath(dp, root), tuple(dn)))
+    return rows
+
+
+class ExamCopyFabricaLockTest(unittest.TestCase):
+    """CA-07 (iter35, R12): cópia de exame no destino PADRÃO na pasta da fábrica passa pela trava da fábrica.
+    `temporario/exam/<agente>` como symlink para outro alvo (com `exam.json5` do agente e `repo/`): o explorador
+    provou que `remove_exam_copy` apagava `<outro>/ext/repo` e que `exam_pack_isolated`/`copy_for_exam` gravavam lá."""
+    AGENT = "ag"
+
+    def setUp(self):
+        from cslib import fabrica
+        self.root = synth.make_repo()
+        self.other = os.path.realpath(tempfile.mkdtemp(prefix="cs-outro-alvo-"))
+        self.ext = os.path.join(self.other, "ext")
+        os.makedirs(os.path.join(self.ext, "repo"))
+        with open(os.path.join(self.ext, "exam.json5"), "w") as fh:
+            fh.write('{"agent": "%s"}\n' % self.AGENT)
+        with open(os.path.join(self.ext, "repo", "keep.txt"), "w") as fh:
+            fh.write("do outro alvo\n")
+        self.fab = fabrica.garantir(self.root)
+        self.default = sp_path(self.root, "tmp", "exam", self.AGENT)
+
+    def tearDown(self):
+        import shutil
+        if os.path.islink(self.default):
+            os.unlink(self.default)
+        synth.cleanup(self.root)
+        shutil.rmtree(self.other, ignore_errors=True)
+
+    def _link_default(self):
+        os.makedirs(os.path.dirname(self.default), exist_ok=True)
+        os.symlink(self.ext, self.default)
+
+    def test_remove_exam_copy_recusa_symlink_para_outro_alvo(self):
+        from probes.exam import remove_exam_copy
+        self._link_default()
+        before = _tree_state(self.other)
+        with self.assertRaises(CsError):
+            remove_exam_copy(self.root, self.AGENT)
+        self.assertEqual(_tree_state(self.other), before, "o outro alvo foi alterado")
+
+    def test_remove_exam_copy_recusa_ponteiro_na_fabrica_por_symlink(self):
+        # o ponteiro (na fábrica) aponta `out` para dentro da pasta da fábrica, por um componente symlink
+        from probes.exam import _copy_pointer, remove_exam_copy
+        self._link_default()
+        write_json(self.root, _copy_pointer(self.root, self.AGENT),
+                   {"schema_version": 1, "agent": self.AGENT, "out": self.default})
+        before = _tree_state(self.other)
+        with self.assertRaises(CsError):
+            remove_exam_copy(self.root, self.AGENT)
+        self.assertEqual(_tree_state(self.other), before)
+
+    def test_copy_for_exam_recusa_destino_padrao_por_symlink(self):
+        from probes.exam import copy_for_exam
+        self._link_default()
+        before = _tree_state(self.other)
+        with self.assertRaises(CsError):
+            copy_for_exam(os.path.realpath(self.root), os.path.join(self.default, "repo2"))
+        self.assertEqual(_tree_state(self.other), before)
+
+    def test_exam_pack_isolated_recusa_destino_padrao_por_symlink(self):
+        from probes.exam import exam_pack_isolated
+        self._link_default()
+        before = _tree_state(self.other)
+        with self.assertRaises(CsError):
+            exam_pack_isolated(self.root, self.AGENT, self.default)
+        self.assertEqual(_tree_state(self.other), before)
+
+    def test_exam_pack_isolated_recusa_ponto_ponto_no_destino_da_fabrica(self):
+        from probes.exam import exam_pack_isolated
+        os.makedirs(self.default)
+        sneaky = os.path.join(self.default, "..", self.AGENT)
+        with self.assertRaises(CsError):
+            exam_pack_isolated(self.root, self.AGENT, sneaky)
+
+    def test_nao_regressao_destino_padrao_real_copia_e_apaga(self):
+        from probes.exam import copy_for_exam, remove_exam_copy
+        n, _ = copy_for_exam(os.path.realpath(self.root), os.path.join(self.default, "repo"))
+        self.assertGreater(n, 0)
+        with open(os.path.join(self.default, "exam.json5"), "w") as fh:
+            fh.write('{"agent": "%s"}\n' % self.AGENT)
+        removed = remove_exam_copy(self.root, self.AGENT)
+        self.assertEqual(os.path.realpath(removed), os.path.realpath(os.path.join(self.default, "repo")))
+        self.assertFalse(os.path.exists(os.path.join(self.default, "repo")))
+
+    def test_nao_regressao_out_explicito_fora_do_alvo(self):
+        # `--out` explícito do usuário fora do alvo e fora da fábrica: comportamento de antes (D-108)
+        from probes.exam import copy_for_exam, remove_exam_copy
+        out = os.path.join(self.other, "meu-exame")
+        n, _ = copy_for_exam(os.path.realpath(self.root), os.path.join(out, "repo"))
+        self.assertGreater(n, 0)
+        with open(os.path.join(out, "exam.json5"), "w") as fh:
+            fh.write('{"agent": "%s"}\n' % self.AGENT)
+        from probes.exam import _copy_pointer
+        write_json(self.root, _copy_pointer(self.root, self.AGENT),
+                   {"schema_version": 1, "agent": self.AGENT, "out": out})
+        self.assertIsNotNone(remove_exam_copy(self.root, self.AGENT))
+        self.assertFalse(os.path.exists(os.path.join(out, "repo")))
+        self.assertTrue(os.path.isfile(os.path.join(self.ext, "repo", "keep.txt")))
+
+    def test_out_explicito_dentro_do_alvo_continua_recusado(self):
+        from probes.exam import exam_pack_isolated
+        with self.assertRaises(CsError):
+            exam_pack_isolated(self.root, self.AGENT, os.path.join(self.root, "exame"))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "exame")))
+
+
+class ProbesCheckCliFabricaLockTest(Base):
+    """`cs.py probes check <agente>` (CLI) com `temporario/exam/<agente>` symlink para outro alvo: exit ≠ 0 e o outro
+    alvo idêntico (a pontuação já foi gravada; a remoção da cópia é que recusa)."""
+    AGENT = "dev-billing"
+
+    def test_probes_check_cli_recusa_e_nao_apaga_outro_alvo(self):
+        import shutil
+        other = os.path.realpath(tempfile.mkdtemp(prefix="cs-outro-alvo-"))
+        default = sp_path(self.root, "tmp", "exam", self.AGENT)
+        try:
+            ext = os.path.join(other, "ext")
+            os.makedirs(os.path.join(ext, "repo"))
+            with open(os.path.join(ext, "exam.json5"), "w") as fh:
+                fh.write('{"agent": "%s"}\n' % self.AGENT)
+            with open(os.path.join(ext, "repo", "keep.txt"), "w") as fh:
+                fh.write("do outro alvo\n")
+            probes = self.probes(self.AGENT)
+            self.answer(self.AGENT, [perfect(p) for p in probes])
+            write_json(self.root, sp_path(self.root, "probes", "panel", "%s.json5" % self.AGENT),
+                       {p["id"]: "PASS" for p in probes})  # sem painel pendente: o check tenta apagar a cópia
+            os.makedirs(os.path.dirname(default), exist_ok=True)
+            os.symlink(ext, default)
+            before = _tree_state(other)
+            cs_py = os.path.join(os.path.dirname(os.path.dirname(HERE)), "cs.py")
+            p = subprocess.run([sys.executable, cs_py, "--target", self.root, "probes", "check", self.AGENT],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=_GIT_ENV)
+            out = p.stdout.decode() + p.stderr.decode()
+            self.assertNotIn(p.returncode, (0, 1), out)
+            self.assertIn("symlink", out)
+            self.assertEqual(_tree_state(other), before, "o outro alvo foi alterado")
+        finally:
+            if os.path.islink(default):
+                os.unlink(default)
+            shutil.rmtree(other, ignore_errors=True)
+
+
+def _cs_cli(root, *args):
+    cs_py = os.path.join(os.path.dirname(os.path.dirname(HERE)), "cs.py")
+    env = dict(_GIT_ENV)
+    env.pop("CLAUDE_PROJECT_DIR", None)
+    p = subprocess.run([sys.executable, cs_py, "--target", root] + list(args), stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, env=env, cwd=tempfile.gettempdir())
+    return p.returncode, p.stdout.decode(), p.stderr.decode()
+
+
+class ExistenceFeedbackFabricaLockTest(unittest.TestCase):
+    """CA-07 (iter35, review ciclo 3): `author_feedback` (`probes existence`, e o G2 do `verify`) lista e APAGA
+    pacotes velhos em `<fábrica>/regeneracao/sondas/existence-fix`. Com `existence-fix` (cenário A) ou `sondas` inteira
+    (cenário B) como symlink para a fábrica de OUTRO alvo, apagava os pacotes do outro alvo sem recusa."""
+
+    def setUp(self):
+        from cslib import fabrica
+        self.root = synth.make_repo()
+        derive(self.root)
+        self.other = os.path.realpath(tempfile.mkdtemp(prefix="cs-outro-alvo-"))
+        self.fab_other = fabrica.garantir(self.other)
+        self.fix_a = sp_path(self.root, "probes", "existence-fix")
+        self.fix_b = sp_path(self.other, "probes", "existence-fix")
+        os.makedirs(self.fix_b)
+
+    def tearDown(self):
+        import shutil
+        for p in (self.fix_a, os.path.dirname(self.fix_a)):
+            if os.path.islink(p):
+                os.unlink(p)
+        synth.cleanup(self.root)
+        shutil.rmtree(self.fab_other, ignore_errors=True)
+        shutil.rmtree(self.other, ignore_errors=True)
+
+    def _put_b(self, name):
+        with open(os.path.join(self.fix_b, name), "w") as fh:
+            fh.write('{"agent": "do-outro-alvo"}\n')
+
+    def _link(self, src, dst):
+        import shutil
+        if os.path.isdir(dst) and not os.path.islink(dst):
+            shutil.rmtree(dst)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        os.symlink(src, dst)
+
+    def test_cenario_a_existence_fix_symlink_para_outro_alvo_recusa_e_nao_apaga(self):
+        self._put_b("dev.json5")
+        self._link(self.fix_b, self.fix_a)
+        before = _tree_state(self.fab_other)
+        code, o, e = _cs_cli(self.root, "probes", "existence")
+        self.assertNotIn(code, (0, 1), o + e)
+        self.assertIn("symlink", o + e)
+        self.assertEqual(_tree_state(self.fab_other), before, "a fábrica do outro alvo foi alterada")
+        self.assertFalse(os.path.exists(sp_path(self.root, "probes", "existence.json5")), "gravou após a recusa")
+
+    def test_cenario_a_author_feedback_direto_levanta_cserror(self):
+        from probes.existence import author_feedback
+        self._put_b("dev.json5")
+        self._link(self.fix_b, self.fix_a)
+        before = _tree_state(self.fab_other)
+        with self.assertRaises(CsError):
+            author_feedback(self.root, {"agents": {}, "core": {}})
+        self.assertEqual(_tree_state(self.fab_other), before)
+
+    def test_cenario_b_sondas_inteira_symlink_recusa_antes_de_apagar(self):
+        self._put_b("qa.json5")
+        self._link(os.path.dirname(self.fix_b), os.path.dirname(self.fix_a))
+        before = _tree_state(self.fab_other)
+        code, o, e = _cs_cli(self.root, "probes", "existence")
+        self.assertNotIn(code, (0, 1), o + e)
+        self.assertIn("symlink", o + e)
+        self.assertEqual(_tree_state(self.fab_other), before, "a fábrica do outro alvo foi alterada")
+
+    def test_cenario_b_author_feedback_com_falta_recusa_sem_apagar_nem_gravar(self):
+        from probes.existence import author_feedback
+        self._put_b("qa.json5")
+        self._link(os.path.dirname(self.fix_b), os.path.dirname(self.fix_a))
+        before = _tree_state(self.fab_other)
+        rep = {"agents": {"dev-billing": {"missing": [{"type": "path", "value": "x.py", "why": "não existe"}]}},
+               "core": {}}
+        with self.assertRaises(CsError):
+            author_feedback(self.root, rep)
+        self.assertEqual(_tree_state(self.fab_other), before)
+
+    def test_pacote_velho_symlink_recusa_antes_de_qualquer_remocao(self):
+        from probes.existence import author_feedback
+        self._put_b("dev.json5")
+        os.makedirs(self.fix_a, exist_ok=True)
+        real_velho = os.path.join(self.fix_a, "a-velho.json5")
+        with open(real_velho, "w") as fh:
+            fh.write('{"agent": "a-velho"}\n')
+        os.symlink(os.path.join(self.fix_b, "dev.json5"), os.path.join(self.fix_a, "z-link.json5"))
+        before = _tree_state(self.fab_other)
+        with self.assertRaises(CsError):
+            author_feedback(self.root, {"agents": {}, "core": {}})
+        self.assertEqual(_tree_state(self.fab_other), before)
+        self.assertTrue(os.path.isfile(real_velho), "apagou antes de travar todos os pacotes a remover")
+
+    def test_nao_regressao_sem_symlink_apaga_velhos_e_grava_novos(self):
+        from probes.existence import author_feedback
+        os.makedirs(self.fix_a, exist_ok=True)
+        velho = os.path.join(self.fix_a, "velho.json5")
+        with open(velho, "w") as fh:
+            fh.write('{"agent": "velho"}\n')
+        rep = {"agents": {"dev-billing": {"missing": [{"type": "path", "value": "x.py", "why": "não existe"}]},
+                          "dev-limpo": {"missing": []}},
+               "core": {"missing": [{"type": "path", "value": "y.py", "why": "não existe"}]}}
+        out = author_feedback(self.root, rep)
+        self.assertFalse(os.path.exists(velho), "o pacote velho não foi apagado")
+        self.assertEqual(sorted(out), ["_core", "dev-billing"])
+        for p in out.values():
+            self.assertTrue(os.path.isfile(p), p)
+        self.assertEqual(read_json(out["dev-billing"])["missing"][0]["value"], "x.py")
+        # pelo CLI: o pacote velho some e o relatório é gravado
+        with open(velho, "w") as fh:
+            fh.write('{"agent": "velho"}\n')
+        code, o, e = _cs_cli(self.root, "probes", "existence")
+        self.assertIn(code, (0, 1), o + e)
+        self.assertFalse(os.path.exists(velho), o + e)
+        self.assertTrue(os.path.isfile(sp_path(self.root, "probes", "existence.json5")), o + e)
+
+
+class GenerateMessageLabelTest(Base):
+    """`probes generate` (aviso informativo): rótulo portátil `fabrica:`, nunca o caminho absoluto da máquina."""
+
+    def test_generate_imprime_rotulo_fabrica(self):
+        from cslib import fabrica, zonas
+        code, o, e = _cs_cli(self.root, "probes", "generate")
+        self.assertEqual(code, 0, o + e)
+        self.assertIn("gravado: %s (" % zonas.rotulo("probes/bank.json5"), o)
+        self.assertIn("gravado: fabrica:regeneracao/sondas/bank.json5", o)
+        self.assertNotIn(fabrica.pasta_fabrica(self.root), o + e)
+        self.assertNotIn(fabrica.raiz_das_pastas(), o + e)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,22 +4,37 @@ Garantias:
 - idempotente: mesma entrada -> mesmos bytes (sem timestamp, ordem estável, LF);
 - conteúdo humano fora dos blocos gerenciados nunca é alterado;
 - arquivo humano (sem marcador) em caminho de arquivo gerado = conflito (proposta + diff em
-  .swarm/regeneracao/emit/conflicts/), nada é escrito; `--force` faz backup + diff e sobrescreve;
+  <pasta da fábrica do alvo>/regeneracao/emit/conflicts/), nada é escrito; `--force` faz backup + diff e sobrescreve;
 - arquivo com conteúdo humano que recebe bloco pela 1ª vez ganha backup + diff;
-- destino symlink ou fora da raiz = recusado (nem com --force).
+- destino symlink ou fora da raiz = recusado (nem com --force);
+- manifesto, backups e conflitos (pasta da fábrica) e o que vai para a `.swarm/` passam pela trava de escrita
+  (`cslib.paths.ensure_inside_specialists`, CA-07): symlink, `..` ou outro alvo = `CsError` ANTES de gravar qualquer
+  coisa (nem os artefatos no alvo).
 """
 import difflib
 from pathlib import Path
-from cslib import zonas
+from cslib import fabrica, paths, zonas
 from cslib.paths import STATE_DIR
 
 from emit import j5
 from emit.common import ALL_PLATFORMS, GEN_TOKEN, atomic_write, find_block, merge_block, read_text, safe_dest, sha256_bytes
 from emit.platforms import OWNED
 
-# manifesto pelo mapa de zonas (regeneracao/manifesto-emit.json5); cópias e conflitos numa subpasta `emit/` ao lado
+# manifesto pelo mapa de zonas (regeneracao/manifesto-emit.json5); cópias e conflitos numa subpasta `emit/` ao lado.
+# MANIFEST/EMIT_DIR são os nomes RELATIVOS à `.swarm/`; onde gravar de fato (pasta da fábrica do alvo, D-91) vem de
+# `manifest_path(root)` / `emit_dir(root)` — o resolvedor `zonas.swarm_path`.
 MANIFEST = Path(STATE_DIR) / zonas.pasta("emit/manifest.json5")
 EMIT_DIR = MANIFEST.parent / "emit"
+
+
+def manifest_path(root):
+    """Caminho FINAL do manifesto do emit para o alvo `root` (na pasta da fábrica, fora do repositório)."""
+    return Path(zonas.swarm_path(str(root), "emit/manifest.json5"))
+
+
+def emit_dir(root):
+    """Pasta `emit/` (backups/ e conflicts/) do alvo `root`, ao lado do manifesto."""
+    return manifest_path(root).parent / "emit"
 
 
 class Step(object):
@@ -82,7 +97,7 @@ def plan(root, artifacts, platforms, force=False, platforms_in_use=None):
 
 
 def _load_manifest(root):
-    path = Path(root) / MANIFEST
+    path = manifest_path(root)
     if not path.is_file():
         return []
     try:
@@ -134,11 +149,12 @@ def has_conflict(steps):
 def apply(root, steps, artifacts, platforms):
     """Escreve. Pré-condição: sem conflitos. Retorna caminhos de backup criados."""
     root = Path(root)
+    travados = _trava_apply(root, steps)  # CA-07: recusa (CsError) antes de gravar qualquer coisa
     backups = []
     for s in steps:
         if s.action in ("unchanged",):
             continue
-        dest = root / s.path
+        dest = travados.get(s.path, root / s.path)
         if s.action in ("overwrite", "append-block"):
             backups.append(_backup(root, s))
         if s.action == "delete":
@@ -212,24 +228,60 @@ def _rmdir_if_empty(root, d):
         pass
 
 
-def _backup(root, step):
+def _trava(root, path):
+    """CA-07: trava de escrita da fábrica (`cslib.paths.ensure_inside_specialists`): só `<alvo>/.swarm/**` e a pasta
+    da fábrica DESTE alvo; symlink (no arquivo ou num pai), `..` e outro alvo recusam com `CsError`. → Path com o pai
+    resolvido (é nele que se grava; o temporário do `atomic_write` nasce no mesmo pai, já conferido)."""
+    return Path(paths.ensure_inside_specialists(str(root), str(path)))
+
+
+def _backup_base(root, step):
     tag = sha256_bytes(step.old.encode("utf-8"))[:12]
-    base = root / EMIT_DIR / "backups" / ("%s.%s" % (step.path, tag))
-    atomic_write(Path(str(base) + ".bak"), step.old)
-    atomic_write(Path(str(base) + ".diff"), _diff(step.old, step.new, step.path))
+    return emit_dir(root) / "backups" / ("%s.%s" % (step.path, tag))
+
+
+def _trava_apply(root, steps):
+    """Confere TODOS os destinos de `apply` na pasta da fábrica e na `.swarm/` antes da 1ª escrita: manifesto,
+    backups (.bak/.diff) e artefatos sob `.swarm/`. Os de fora da `.swarm/` continuam com `safe_dest` (no plano).
+    → {path relativo do artefato em `.swarm/`: Path travado}."""
+    _trava(root, manifest_path(root))
+    out = {}
+    for s in steps:
+        if s.action in ("overwrite", "append-block"):
+            base = _backup_base(root, s)
+            _trava(root, str(base) + ".bak")
+            _trava(root, str(base) + ".diff")
+        if s.action not in ("unchanged", "delete", "conflict") and s.path.startswith(STATE_DIR + "/"):
+            out[s.path] = _trava(root, Path(root) / s.path)
+    return out
+
+
+def _backup(root, step):
+    fabrica.garantir(str(root))
+    base = _backup_base(root, step)
+    bak, diff = _trava(root, str(base) + ".bak"), _trava(root, str(base) + ".diff")
+    atomic_write(bak, step.old)
+    atomic_write(diff, _diff(step.old, step.new, step.path))
     return str(base) + ".bak"
 
 
 def write_conflicts(root, steps):
-    out = []
-    for s in steps:
+    alvos = []
+    for s in steps:  # CA-07: todos os destinos travados antes da 1ª escrita
         if s.action != "conflict":
             continue
-        base = Path(root) / EMIT_DIR / "conflicts" / s.path
+        fabrica.garantir(str(root))
+        base = emit_dir(root) / "conflicts" / s.path
         if s.new is not None:
-            atomic_write(Path(str(base) + ".proposed"), s.new)
-            atomic_write(Path(str(base) + ".diff"), _diff(s.old, s.new, s.path))
-        out.append(str(base))
+            alvos.append((s, _trava(root, str(base) + ".proposed"), _trava(root, str(base) + ".diff")))
+        else:
+            alvos.append((s, None, None))
+    out = []
+    for s, prop, diff in alvos:
+        if prop is not None:
+            atomic_write(prop, s.new)
+            atomic_write(diff, _diff(s.old, s.new, s.path))
+        out.append(str(emit_dir(root) / "conflicts" / s.path))
     return out
 
 
@@ -239,7 +291,8 @@ def _write_manifest(root, artifacts, platforms):
                      "sha256": sha256_bytes(a.content.encode("utf-8"))} for a in artifacts]
     files.sort(key=lambda e: e["path"])
     data = {"schema_version": 1, "generator": "codebase-specialists/emit", "files": files}
-    path = Path(root) / MANIFEST
+    fabrica.garantir(str(root))
+    path = _trava(root, manifest_path(root))  # CA-07
     text = j5.dumps(data, "manifesto do que `cs.py emit` gerou (caminho, plataforma, sha256); gerado, não edite")
     if not path.is_file() or read_text(path) != text:
         atomic_write(path, text)

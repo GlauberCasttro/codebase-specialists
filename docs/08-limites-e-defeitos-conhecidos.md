@@ -29,9 +29,10 @@ Este documento diz o que a skill **não** garante, o que está quebrado hoje e q
   execução no seu repositório. **G11 é parcial**: o eval end-to-end de autonomia não roda no `verify`.
 - **G3 é léxico** e foi calibrado com cartões genéricos de referência, não com um repositório de controle.
 - **Modo `--fast` não certifica o time**: o relatório diz "time NÃO certificado como especialista".
-- **Exame isolado não é estanque**: com `--out` dentro de `.swarm/trabalho/temporario/`, o banco de sondas fica alcançável
-  por `../../..`; a instrução do exame proíbe sair da cópia, mas não há bloqueio mecânico. Para certificação
-  estrita, use `--out` fora do alvo (`references/probes.md` §11).
+- **Exame isolado não é estanque**: o `--out` dentro do alvo é recusado (rc 2); o destino é `{tmp}` (a pasta temporária da
+  fábrica, `fabrica:temporario/`), mas ela é irmã de `fabrica:regeneracao/`: o banco de sondas fica alcançável por caminho
+  relativo; a instrução do exame proíbe sair da cópia, mas não há bloqueio mecânico. Para certificação estrita, use um
+  `--out` fora do alvo e fora da pasta da fábrica (`references/probes.md` §11).
 - **Modo fechado não é placar**: é sinal (cartão = mapa).
 - **Território sem sonda discriminante é "não medido"** (`baseline_saturated: true`), não reprovado — e também
   não aprovado com o mesmo rigor.

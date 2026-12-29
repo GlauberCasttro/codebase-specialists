@@ -1,9 +1,10 @@
 """`cs.py upgrade [--apply [--include-emitted]]` — atualiza o MECANISMO de um alvo já gerado para a versão da skill.
 
 Sem flags = PLANO (não escreve nada): versão do alvo × da skill, migrações no intervalo, o que muda, o que é
-preservado e o que fica fora de .swarm/. `--apply`: backup em .swarm/trabalho/copias/upgrade-<de>-<para>/,
-roda só as ações necessárias, verifica (harness selftest, harness validate --strict --allow-empty, emit validate)
-e, se algo falhar, restaura o backup e sai com 1. Sucesso grava skill_version e upgrade_history no run.json5.
+preservado e o que fica fora de .swarm/. `--apply`: backup na pasta da fábrica, fora do alvo
+(fabrica:copias/upgrade-<de>-<para>/), roda só as ações necessárias, verifica (harness selftest, harness validate
+--strict --allow-empty, emit validate) e, se algo falhar, restaura o backup e sai com 1. Sucesso grava skill_version
+e upgrade_history no run.json5.
 Alvo no diretório legado (.specialists/): a migração rename-dir o move para .swarm/ antes das demais ações.
 Roster que declara ao mesmo tempo `reviewer` e `revisor`: recusa já no plano e no --apply (exit 3, nada escrito).
 Exit: 0 ok/nada a fazer · 1 falhou e restaurou · 2 entrada inválida · 3 recusado sem escrever (fora/conflito).

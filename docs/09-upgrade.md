@@ -66,18 +66,19 @@ ação reservada) · 3 recusado sem escrever.
 
 ## Ações (`kind`)
 
-Ordem canônica de execução: `rename-dir → mover-para-zonas → schema → scan → facts-refresh → harness → state-tree → state-format → item-status → emit → cards → probes`.
+Ordem canônica de execução: `rename-dir → mover-para-zonas → mover-para-fabrica → schema → scan → facts-refresh → harness → state-tree → state-format → item-status → emit → cards → probes`.
 
 | kind | Parâmetros | Chama |
 |---|---|---|
 | `harness` | — | `cs.py harness install` com as plataformas advisory do run (`cursor,copilot,codex`), `--git-hook` se o pre-commit já está ligado |
+| `mover-para-fabrica` | — | entra **sozinha** no plano quando há rastro (0.19.x/0.20.0), depois do `mover-para-zonas`; leva o rastro da fábrica para a pasta da fábrica e o inventário, grafo e roteiros para `projeto/conhecimento/` (ver § Migração 0.21.0). Listá-la no catálogo é opcional |
 | `emit` | — | `cs.py emit` (plataformas do run) |
 | `scan` | `layers: ["L2", ...]`, `no_exec?` | `cs.py scan --layers ...` (só essas camadas; as outras ficam byte a byte) |
 | `facts-refresh` | `layers?` (default todas) | `cs.py facts check --layers ...`; se velho, `cs.py scan --layers ...` |
 | `schema` | `script` (relativo à skill) | `python3 <script> --target <alvo>` — conversor **idempotente** de team.json5/board |
 | `cards` / `probes` | `argv?` (args do cs.py) | só quando a migração exige; **sempre** avisam que haverá reexame |
 | `rename-dir` | `from: ".specialists"`, `to: ".swarm"` (únicos aceitos) | move a pasta legada desta skill para `.swarm/` (sem mesclar), reescreve os caminhos do mecanismo (hooks, settings, `Makefile`, `specialists.mk`, emitidos, `.git/hooks`, `.swarm/bin`, `.swarm/harness`); dados e ledgers vão intactos. Outra pasta → exit 2; legado junto de um `.swarm/` de outro harness → exit 3 |
-| `mover-para-zonas` | — | leva o layout antigo da `.swarm/` para as zonas (`motor/`, `projeto/`, `trabalho/`, `regeneracao/`) pelo mapa `pastas` de `nomes.json5`: bytes conferidos por sha, mecanismo antigo removido (o `harness` reinstala), caminhos nos dados do emit e no `config.json5` migrados; idempotente (ver § Migração 0.19.0) |
+| `mover-para-zonas` | — | leva o layout antigo da `.swarm/` para as zonas (`motor/`, `projeto/`, `trabalho/`, `regeneracao/`) pelo mapa `pastas` de `nomes.json5`: bytes conferidos por sha, mecanismo antigo removido (o `harness` reinstala), caminhos nos dados do emit e no `config.json5` migrados; idempotente (ver § Migração 0.19.0) (na 0.21.0, a `regeneracao/` e o resto do rastro seguem para a pasta da fábrica pela ação `mover-para-fabrica`) |
 
 Várias migrações no intervalo são consolidadas: `harness`/`emit` rodam uma vez; `scan`/`facts-refresh` unem as
 camadas; `schema`/`cards`/`probes` rodam uma vez por entrada distinta.
@@ -441,7 +442,7 @@ python3 scripts/cs.py --target <repo> upgrade
 python3 scripts/cs.py --target <repo> upgrade --apply --include-emitted
 ```
 
-**Backup e recusa.** O `--apply` guarda o backup em `.swarm/trabalho/copias/upgrade-<de>-<para>/` (com sufixo
+**Backup e recusa.** O `--apply` guarda o backup na pasta da fábrica, em `fabrica:copias/upgrade-<de>-<para>/` (fora do repositório; com sufixo
 `-2`, `-3`... se a pasta já existir). Se o destino na zona já existe com conteúdo diferente, ou se um arquivo
 commitado do usuário em `bin/` ou `harness/` tem o nome de um arquivo que o motor atual instala, o upgrade recusa
 sem escrever nada ("upgrade recusado (nada escrito)"): o usuário renomeia ou resolve o arquivo à mão e roda de novo.
@@ -560,6 +561,8 @@ As skills `/auto-approve`, `/auto-amend`, `/auto-resolve`, `/auto-stop`, `/auto-
 
 Não mudam: `.engine/` e `instance.json` (sinal de outro harness).
 
+(Tabela da 0.19.0, histórica: o que ela chama de `trabalho/copias`, `regeneracao/` e `docs/` foi movido de novo na 0.21.0, § Migração 0.21.0.)
+
 ### Subcomandos de primeiro nível
 
 | binário (antes → agora) | subcomandos (antes → agora) |
@@ -623,3 +626,28 @@ Não mudam: `.engine/` e `instance.json` (sinal de outro harness).
 
 Não cobre: nomes de agentes que o time escolheu, chaves e valores gravados nos JSON, nem o histórico das
 migrações anteriores (as seções acima não foram reescritas).
+
+## Migração 0.21.0: a árvore canônica e a pasta da fábrica
+
+A entrada `to: "0.21.0"` do catálogo traz `{kind: "harness"}`; a ação `mover-para-fabrica` entra sozinha no plano quando o alvo
+(0.19.x ou 0.20.0) tem rastro da fábrica ou layout antigo — sem ela o catálogo não precisa listá-la. Esta é a nota de migração
+onde as zonas antigas aparecem como alvo.
+
+**O que sai do alvo** (para a pasta da fábrica, `$CS_FABRICA_DIR` absoluto ou `~/.codebase-specialists`, + `/<nome-do-alvo>-<sha256(realpath)[:12]>`;
+uma por alvo, fora do repositório e nunca versionada): `.swarm/regeneracao/` (sondas, painel, etapas, cartões, entrevista,
+derivação/validação do time, ledger, relatório, manifesto do emit), `.swarm/trabalho/temporario/`, `.swarm/trabalho/copias/`,
+`.swarm/fonte/`, `.swarm/docs/`, `.swarm/LEIA-ME.md` e `.swarm/sanitize.json5`. Cada arquivo é conferido por sha256; destino já
+existente com conteúdo diferente é conflito e o upgrade recusa (nada é sobrescrito).
+
+**Para onde vai o que o alvo usa:** `regeneracao/inventario.json5`, `regeneracao/grafo.json5` e `regeneracao/roteiros/<agente>.json5` →
+`.swarm/projeto/conhecimento/` (os cartões de Cursor, Copilot e Codex leem os roteiros de lá). O `brief-schema.json5` fica em
+`.swarm/motor/harness/` (o `harness install` o grava; não há mais `.swarm/docs/`).
+
+**Backup:** `fabrica:copias/upgrade-<de>-<para>` (na pasta da fábrica, não em `.swarm/trabalho/copias/`).
+
+**O que fica:** `motor/`, `projeto/` (fatos, conhecimento, aprovações incluindo o `veredito.md`, time, execução), `trabalho/` (estado,
+backlog, arquivo, eventos, memória, sessão, índice) e `.engine/`; memória, arquivo, sessão, fatos e aprovações não mudam. O
+`.gitignore` interno da `.swarm/` só ignora `trabalho/memoria/index/` e `__pycache__/`. Alvo podado à mão não recria nada: o
+`emit validate` do `verify` é pulado com aviso quando falta o inventário. Sem o rastro da fábrica (outra máquina), o G4 do
+`verify` dá NOT_RUN com o motivo e o `veredito.md` existente não é sobrescrito. O `emit` não grava mais `.swarm/fonte/`.
+

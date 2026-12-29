@@ -55,7 +55,7 @@ class Facts(object):
                     self.by_id[f["id"]] = f
             self.facts[layer] = sorted(fl, key=lambda x: x["id"])
         if require_inventory and "inventory" in self.missing:
-            raise CsError("inventory.json5 ausente em %s" % self.dir,
+            raise CsError("inventário (inventario.json5) ausente em %s" % self.dir,
                           "rode o scan L0; sem inventário a classificação fixture/vendor não existe")
         self._files = None
         self._all = None

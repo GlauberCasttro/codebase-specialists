@@ -11,10 +11,28 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file
 sys.path.insert(0, SCRIPTS)
 CS = os.path.join(SCRIPTS, "cs.py")
 
-from cslib import json5io  # noqa: E402
+from cslib import fabrica, json5io  # noqa: E402
 from cslib.paths import STATE_DIR  # noqa: E402
 
 FOUR = ["claude-code", "codex", "copilot", "cursor"]
+
+
+_FAB = {}
+
+
+def setUpModule():
+    """Os alvos temporários daqui criam a pasta da fábrica: sem CS_FABRICA_DIR (verify ou portão já isolam) usa uma
+    fábrica temporária, para não deixar órfãs na do usuário."""
+    if not os.environ.get(fabrica.ENV_DIR):
+        _FAB["dir"] = tempfile.mkdtemp(prefix="cs-fab-plat-")
+        os.environ[fabrica.ENV_DIR] = _FAB["dir"]
+
+
+def tearDownModule():
+    d = _FAB.pop("dir", None)
+    if d:
+        os.environ.pop(fabrica.ENV_DIR, None)
+        shutil.rmtree(d, ignore_errors=True)
 
 
 class PlatformsDefault(unittest.TestCase):

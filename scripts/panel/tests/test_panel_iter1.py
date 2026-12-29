@@ -91,7 +91,7 @@ class PanelIter1(unittest.TestCase):
         self.assertNotIn("--reviewer", cs(self.root, "panel", "pack", "--help")[1])
 
     def test_pack_isolated_copy_without_specialists(self):
-        out = os.path.join(self.root, STATE_DIR, "trabalho", "temporario", "pack-ceticos")
+        out = os.path.join(sp_path(self.root, "tmp"), "pack-ceticos")  # pasta da fábrica (fora do alvo)
         code, o, err = cs(self.root, "panel", "pack", "dev-billing", "--role", "cetico", "--out", out)
         self.assertEqual(code, 0, err)
         repo = os.path.join(out, "repo")
@@ -107,7 +107,10 @@ class PanelIter1(unittest.TestCase):
             for f in fn:
                 with open(os.path.join(dp, f), "rb") as fh:
                     self.assertNotIn(b"segredo da entrevista", fh.read(), f)
-        # fora de .swarm/trabalho/temporario é recusado só se for dentro do alvo e fora de tmp? pack em dir externo vale
+        # dentro do alvo é recusado (inclusive .swarm/trabalho/temporario); fora do alvo vale
+        self.assertNotEqual(cs(self.root, "panel", "pack", "dev-billing", "--role", "cetico", "--out",
+                               os.path.join(self.root, STATE_DIR, "trabalho", "temporario", "x"))[0], 0)
+        self.assertFalse(os.path.lexists(os.path.join(self.root, STATE_DIR, "trabalho", "temporario")))
         self.assertNotEqual(cs(self.root, "panel", "pack", "dev-billing", "--role", "cetico",
                                "--out", os.path.join(self.root, "src", "pack"))[0], 0)
 

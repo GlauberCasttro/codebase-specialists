@@ -60,9 +60,13 @@ def zrel(*parts):
     return STATE_DIR + "/" + (nomes.pasta_pt(rel) or rel)
 
 
+_FATOS_LUGAR_ANTIGO = {"inventory.json5": "inventario.json5", "graph.json5": "grafo.json5"}
+
+
 def fact_files(root):
     """[(nome, caminho)] de todas as camadas de fatos: a pasta de fatos + as que o mapa leva a outra zona
-    (inventário e grafo, em regeneracao/). Ordenado por nome."""
+    (inventário e grafo, em projeto/conhecimento/). Durante a migração ainda acha o lugar antigo
+    (regeneracao/inventario.json5, regeneracao/grafo.json5) quando o novo não existe. Ordenado por nome."""
     d = zp(root, "facts")
     got = {n: os.path.join(d, n) for n in (os.listdir(d) if os.path.isdir(d) else [])}
     for k in (nomes.tabela().get("pastas") or {}):
@@ -71,6 +75,10 @@ def fact_files(root):
             p = zp(root, k)
             if os.path.dirname(p) != d and os.path.isfile(p):
                 got[n] = p
+    for n, velho in _FATOS_LUGAR_ANTIGO.items():  # alvo ainda não migrado (cs upgrade --apply)
+        p = os.path.join(root, STATE_DIR, "regeneracao", velho)
+        if n not in got and os.path.isfile(p):
+            got[n] = p
     return sorted(got.items())
 
 NOT_KNOWLEDGE = ("gaps",)  # facts/gaps.json5 (contrato `gap`): lacuna não vira conhecimento

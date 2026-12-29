@@ -11,7 +11,7 @@ verified | failed | unavailable | declared.
 - `failed`: executou com a ferramenta presente e saiu ≠ 0.
 - `--no-exec`: nada é executado; tudo fica `declared`.
 - Comando que precisa de shell (pipe, &&, $VAR...): `declared` + motivo.
-- Saída (stdout+stderr) copiada para .swarm/regeneracao/evidencias/<sha256>.txt; fato guarda o sha dos BYTES.
+- Saída (stdout+stderr) copiada para <pasta da fábrica>/regeneracao/evidencias/<sha256>.txt; fato guarda o sha dos BYTES.
 - Nota de determinismo: com execução, duração e saída variam entre execuções; sem execução
   (--no-exec) o arquivo é byte a byte determinístico.
 """

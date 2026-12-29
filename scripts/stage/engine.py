@@ -4,7 +4,7 @@ run.json5 (chaves desta camada; demais chaves de outros componentes são preserv
   {schema_version, run_id, target, commit, platforms[], skill, skill_version, upgrade_history[], current_stage,
    stages: {<etapa>: {status: pending|in_progress|done, started_at?, done_at?,
                       substages: {<id>: {status: done|failed, at, exit?, out_sha256?, detail?, answer?}}}}}
-Handoff: <alvo>/.swarm/regeneracao/etapas/<etapa>.handoff.json5 (≤ limits.handoff_max_tokens).
+Handoff: <pasta da fábrica>/regeneracao/etapas/<etapa>.handoff.json5 (≤ limits.handoff_max_tokens).
 Tokens estimados como ceil(caracteres/4) — conservador para texto PT/EN com JSON5.
 """
 
@@ -16,7 +16,7 @@ import shutil
 import subprocess
 import sys
 
-from cslib import CsError, gitx, json5io, log, paths
+from cslib import CsError, fabrica, gitx, json5io, log, paths, zonas
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))           # scripts/
 SKILL_ROOT = os.path.dirname(HERE)
@@ -398,7 +398,7 @@ def load_package(target, cfg, run, name):
 
 
 def produced_summary(target):
-    """Inventário compacto do que existe em .swarm/ (paths e números)."""
+    """Inventário compacto do que existe em .swarm/ e na pasta da fábrica (paths e números)."""
     sp = paths.specialists_dir(target)
     produced, numbers = [], {}
     for root, dirs, files in os.walk(sp):
@@ -409,6 +409,16 @@ def produced_summary(target):
                 continue
             rel = os.path.relpath(os.path.join(root, f), os.path.dirname(sp)).replace(os.sep, "/")
             produced.append(rel)
+    # o rastro da fábrica (sondas, painel, etapas, entrevista...) mora fora do alvo: entra com o rótulo `fabrica:`; o
+    # rascunho (temporario/), as cópias e as evidências (blobs) não são artefato produzido
+    fab = fabrica.pasta_fabrica(target)
+    skip_fab = set(zonas.destino_fabrica(zonas.pasta(z)) for z in ("evidence", "tmp", "backups"))
+    for root, dirs, files in os.walk(fab):
+        dirs[:] = sorted(d for d in dirs if os.path.relpath(os.path.join(root, d), fab).replace(os.sep, "/")
+                         not in skip_fab)
+        for f in sorted(files):
+            if not f.startswith(".tmp-"):
+                produced.append("fabrica:" + os.path.relpath(os.path.join(root, f), fab).replace(os.sep, "/"))
     for fn, full in paths.fact_layer_files(target):
         if fn.endswith(".json5") and fn != "index.json5" and os.path.isfile(full):
             try:

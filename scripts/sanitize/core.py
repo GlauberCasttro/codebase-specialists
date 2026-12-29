@@ -6,7 +6,7 @@ próprio, pacotes de entrada, rascunhos, 4 scripts de contorno do executor — e
 
 - `plan(target)`   → o que seria apagado (com tamanhos) e o que seria gravado; não escreve nada.
 - `apply(target)`  → lista os scripts deixados em `tmp/` como DEFEITO (contorno manual), apaga `tmp/` inteiro e
-                     todo `__pycache__` sob a pasta, grava `<pasta>/.gitignore` e `<pasta>/sanitize.json5`.
+                     todo `__pycache__` sob a pasta, grava `<pasta>/.gitignore` e, na pasta da fábrica, `sanitize.json5`.
 - `check(target)`  → efeito (check de approve.4): `tmp/` ausente ou vazio, `.gitignore` com as 4 entradas, nenhum
                      `.git` aninhado fora de `tmp/`. `__pycache__` recriado depois (ignorado) e produto alterado
                      viram aviso: o repo pode ter trabalho do dono não commitado.
@@ -15,7 +15,7 @@ import os
 import shutil
 import stat
 
-from cslib import gitx, json5io, jsonio, log, paths, zonas
+from cslib import fabrica, gitx, json5io, jsonio, log, paths, zonas
 from cslib.errors import CsError
 
 # Nome da pasta da skill num lugar só (o rename para .swarm/ troca a constante em cslib.paths).
@@ -24,7 +24,11 @@ DIRNAME = paths.STATE_DIR
 TMP_REL = zonas.pasta("tmp")
 INDEX_REL = zonas.pasta("memory/index")
 BACKUPS_REL = zonas.pasta("backups")
-GITIGNORE_ENTRIES = (TMP_REL + "/", INDEX_REL + "/", "__pycache__/", BACKUPS_REL + "/")
+# rascunho e cópias moram na pasta da fábrica (fora do alvo, D-103): só o que ainda mora em `.swarm/` entra no .gitignore
+GITIGNORE_ENTRIES = tuple(e for e in (TMP_REL + "/", INDEX_REL + "/", "__pycache__/", BACKUPS_REL + "/")
+                          if not zonas.eh_da_fabrica(e.rstrip("/")))
+# rótulo portável do rascunho (mesma forma de `fabrica:` das evidências): o caminho da máquina não aparece
+TMP_LABEL = "fabrica:" + (zonas.destino_fabrica(TMP_REL) or TMP_REL)
 SCRIPT_EXT = frozenset([".py", ".sh", ".bash", ".zsh", ".js", ".mjs", ".cjs", ".ts", ".rb", ".pl", ".ps1"])
 # Escritas gerenciadas fora da pasta além do manifesto do emit: Makefile/CLAUDE.md (blocos gerenciados) e o
 # que `harness install` grava (settings, hook do guard, specialists.mk).
@@ -34,7 +38,8 @@ RECORD = "sanitize.json5"
 
 
 def tmp_dir(target):
-    return os.path.join(skill_dir(target), *TMP_REL.split("/"))
+    """Rascunho (`temporario/`): na pasta da fábrica do alvo, não no alvo."""
+    return zonas.swarm_path(os.path.realpath(target), "tmp")
 
 
 def skill_dir(target):
@@ -76,6 +81,9 @@ def human(n):
 
 
 def _rel(target, path):
+    """Caminho exibido: relativo ao alvo; o que mora na pasta da fábrica sai como `fabrica:<subpasta>/...`."""
+    if fabrica.aponta_para_fabrica(target, path):
+        return "fabrica:" + os.path.relpath(path, fabrica.pasta_fabrica(target)).replace(os.sep, "/")
     return os.path.relpath(path, os.path.realpath(target)).replace(os.sep, "/")
 
 
@@ -141,7 +149,7 @@ def nested_git(target, status=None):
             out.append(_rel(target, os.path.join(dp, ".git")))
             if ".git" in dn:
                 dn.remove(".git")
-    tmp_rel = DIRNAME + "/" + TMP_REL + "/"
+    tmp_rel = DIRNAME + "/" + TMP_REL + "/"  # legado: rascunho dentro do alvo (hoje fica na pasta da fábrica)
     for code, rel in status or []:
         if code == "??" and rel.endswith("/") and not rel.startswith(tmp_rel):
             if os.path.exists(os.path.join(target, rel, ".git")):
@@ -243,9 +251,9 @@ def plan(target):
     gi_path, gi_text, gi_missing = gitignore_state(target)
     expected, unexpected = classify_status(target, status)
     before = size_of(sp)
-    freed = size_of(tmp) + sum(c["bytes"] for c in caches)
+    freed = sum(c["bytes"] for c in caches)  # o rascunho mora na pasta da fábrica: não conta no tamanho de .swarm/
     return {"schema_version": 1, "dir": DIRNAME, "applied": False,
-            "delete": {"tmp": {"path": DIRNAME + "/" + TMP_REL + "/", "exists": os.path.lexists(tmp), "bytes": size_of(tmp),
+            "delete": {"tmp": {"path": TMP_LABEL + "/", "exists": os.path.lexists(tmp), "bytes": size_of(tmp),
                                "items": tmp_items},
                        "pycache": caches},
             "gitignore": {"path": _rel(target, gi_path), "exists": gi_text is not None, "missing": gi_missing},
@@ -267,19 +275,51 @@ def _write_gitignore(target, path, text, missing):
     return True
 
 
+def _trava_rascunho(target, tmp):
+    """Trava da fábrica para o rascunho (`temporario/`) antes de apagá-lo (CA-07). `fabrica.garantir` recusa a pasta
+    da fábrica deste alvo como symlink (e a cria se faltar — o `apply` sempre a criou ao gravar o registro). Nenhum
+    componente entre a pasta da fábrica e o rascunho pode ser symlink (exceto o próprio rascunho, que é só desfeito:
+    `os.unlink` não toca o destino) e o realpath do pai tem de ficar dentro da pasta da fábrica REAL deste alvo; o
+    rascunho como pasta tem de resolver dentro dela. Recusa = CsError."""
+    fab = fabrica.garantir(target)
+    real_fab = fabrica.pasta_fabrica_real(target)
+    if not fabrica.aponta_para_fabrica(target, tmp):
+        raise CsError("rascunho fora da pasta da fábrica deste alvo: %s" % tmp, "isto é um bug do chamador")
+    t = os.path.abspath(tmp)
+    base = fab if (t == fab or t.startswith(fab.rstrip(os.sep) + os.sep)) else real_fab
+    rel = [c for c in os.path.relpath(t, base).split(os.sep) if c not in ("", ".")]
+    if ".." in rel:
+        raise CsError("`..` no caminho do rascunho recusado: %s" % tmp, "isto é um bug do chamador")
+    cur = base
+    for comp in rel[:-1]:
+        cur = os.path.join(cur, comp)
+        if os.path.islink(cur):
+            raise CsError("symlink na pasta da fábrica recusado: %s" % cur,
+                          "remova o symlink; a fábrica só apaga na pasta da fábrica deste alvo (%s)" % fab)
+    parent = os.path.realpath(os.path.dirname(os.path.abspath(tmp)))
+    if not (parent == real_fab or parent.startswith(real_fab + os.sep)):
+        raise CsError("rascunho fora da pasta da fábrica deste alvo recusado: %s" % tmp,
+                      "a fábrica só apaga em %s" % fab)
+    if os.path.isdir(tmp) and not os.path.islink(tmp):
+        fabrica.ensure_inside_fabrica(target, tmp)
+
+
 def apply(target):
     """Lista contornos (antes de apagar), apaga `tmp/` e `__pycache__`, grava `.gitignore` e o registro."""
     target = os.path.realpath(target)
     pl = plan(target)
     sp = skill_dir(target)
     tmp = tmp_dir(target)
+    # CA-07 (iter35): trava da fábrica ANTES de qualquer remoção — a pasta da fábrica deste alvo é real (não symlink
+    # para a de outro alvo) e o rascunho resolve dentro dela; senão CsError e nada é apagado
+    _trava_rascunho(target, tmp)
     deleted = []
     if os.path.islink(tmp):
-        os.unlink(tmp)
-        deleted.append(DIRNAME + "/" + TMP_REL)
+        os.unlink(tmp)  # só o link (dentro da pasta da fábrica real); o destino não é tocado
+        deleted.append(TMP_LABEL)
     elif os.path.isdir(tmp):
         shutil.rmtree(tmp)
-        deleted.append(DIRNAME + "/" + TMP_REL + "/")
+        deleted.append(TMP_LABEL + "/")
     for c in pl["delete"]["pycache"]:
         p = os.path.join(target, c["path"].rstrip("/"))
         if paths.is_within(sp, p) and os.path.isdir(p) and not os.path.islink(p):
@@ -297,7 +337,7 @@ def apply(target):
     rep["defects"] = {"workaround_scripts": pl["defects"]["workaround_scripts"],
                       "nested_git": nested_git(target, status)}
     rep["size"] = {"before": pl["size"]["before"], "after": size_of(sp)}
-    json5io.dump(rep, os.path.join(sp, RECORD), "registro do último `cs.py sanitize --apply` (approve.4); gerado",
+    json5io.dump(rep, os.path.join(fabrica.garantir(target), RECORD), "registro do último `cs.py sanitize --apply` (approve.4); gerado",
                  target=target)
     rep["size"]["after"] = size_of(sp)
     log.ledger(target, "sanitize", actor="cs.py sanitize", deleted=deleted,
@@ -314,7 +354,7 @@ def check(target):
     problems, warnings = [], []
     tmp = tmp_dir(target)
     if os.path.islink(tmp) or (os.path.isdir(tmp) and os.listdir(tmp)) or os.path.isfile(tmp):
-        problems.append("%s/%s/ não está vazio (%s)" % (DIRNAME, TMP_REL, human(size_of(tmp))))
+        problems.append("%s/ não está vazio (%s)" % (TMP_LABEL, human(size_of(tmp))))
     _, gi_text, gi_missing = gitignore_state(target)
     if gi_text is None:
         problems.append("%s/.gitignore ausente" % DIRNAME)
@@ -322,7 +362,7 @@ def check(target):
         problems.append("%s/.gitignore sem %s" % (DIRNAME, ", ".join(gi_missing)))
     status = git_status(target)
     for g in nested_git(target, status):
-        problems.append(".git aninhado fora de %s/: %s" % (zonas.rotulo("tmp"), g))
+        problems.append(".git aninhado fora de %s/: %s" % (TMP_LABEL, g))
     caches = pycaches(target)
     if caches:
         warnings.append("__pycache__ recriado depois do sanitize (ignorado pelo .gitignore): %s"
@@ -348,7 +388,7 @@ def render(rep):
         if len(t["items"]) > 20:
             lines.append("  … +%d item(ns)" % (len(t["items"]) - 20))
     else:
-        lines.append("%s/%s/: já ausente" % (rep["dir"], TMP_REL))
+        lines.append("%s/: já ausente" % TMP_LABEL)
     for c in rep["delete"]["pycache"]:
         lines.append("%s: %s (%s)" % (verb, c["path"], human(c["bytes"])))
     gi = rep["gitignore"]
@@ -358,10 +398,10 @@ def render(rep):
         lines.append(".gitignore: %s — %s" % (gi["path"], ("gravar + " + ", ".join(gi["missing"])) if gi["missing"]
                                                else "já completo"))
     for w in rep["defects"]["workaround_scripts"]:
-        lines.append("DEFEITO (contorno manual do executor, script deixado em " + zonas.rotulo("tmp") + "/): %s (%s)"
+        lines.append("DEFEITO (contorno manual do executor, script deixado em " + TMP_LABEL + "/): %s (%s)"
                      % (w["path"], human(w["bytes"])))
     for g in rep["defects"]["nested_git"]:
-        lines.append("DEFEITO: .git aninhado fora de %s/: %s" % (zonas.rotulo("tmp"), g))
+        lines.append("DEFEITO: .git aninhado fora de %s/: %s" % (TMP_LABEL, g))
     for u in rep["product_changes"]:
         lines.append("aviso: alterado fora do esperado (produto?): %s %s" % (u["status"], u["path"]))
     lines.append("tamanho de %s/: antes %s; %s %s" % (rep["dir"], human(rep["size"]["before"]),

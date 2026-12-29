@@ -1,6 +1,6 @@
 """Entrevista de lacunas (scan.6): perguntas do orquestrador, respostas literais do dono.
 
-Log append-only: <alvo>/.swarm/regeneracao/entrevista.jsonl (compartilhado com `cs.py stage check --answer`,
+Log append-only: <pasta da fábrica>/regeneracao/entrevista.jsonl (compartilhado com `cs.py stage check --answer`,
 cujos registros sem `type` são ignorados aqui):
   {type: "question", id, question, context, scope[], ts}
   {type: "answer", id, answer, unknown: bool, by, ts}
@@ -20,7 +20,11 @@ LAYER = "interview"
 PREFIX = "interview."
 BATCH_MAX = 8
 QID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-LOG_REL = STATE_DIR + "/" + zonas.pasta("interview.jsonl")  # evidência gravada: caminho pelo mapa de zonas
+# evidência gravada: o log mora na pasta da fábrica (fora do alvo); rótulo portável `fabrica:<subpasta>/...`, a mesma
+# forma das evidências do scan (`cslib.evidence.store_blob`), sem o caminho da máquina
+_LOG_ZONA = zonas.pasta("interview.jsonl")
+LOG_REL = ("fabrica:" + zonas.destino_fabrica(_LOG_ZONA)) if zonas.destino_fabrica(_LOG_ZONA) \
+    else STATE_DIR + "/" + _LOG_ZONA
 
 
 def log_path(target):

@@ -10,8 +10,26 @@ SCRIPTS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file
 sys.path.insert(0, SCRIPTS)
 CS = os.path.join(SCRIPTS, "cs.py")
 
-from cslib import json5io  # noqa: E402
+from cslib import fabrica, json5io  # noqa: E402
 from cslib.paths import STATE_DIR  # noqa: E402
+
+
+_FAB = {}
+
+
+def setUpModule():
+    """Os alvos temporários daqui criam a pasta da fábrica: sem CS_FABRICA_DIR (verify ou portão já isolam) usa uma
+    fábrica temporária, para não deixar órfãs na do usuário."""
+    if not os.environ.get(fabrica.ENV_DIR):
+        _FAB["dir"] = tempfile.mkdtemp(prefix="cs-fab-it3-")
+        os.environ[fabrica.ENV_DIR] = _FAB["dir"]
+
+
+def tearDownModule():
+    d = _FAB.pop("dir", None)
+    if d:
+        os.environ.pop(fabrica.ENV_DIR, None)
+        shutil.rmtree(d, ignore_errors=True)
 
 
 class Base(unittest.TestCase):
@@ -98,14 +116,14 @@ class StageSkip(Base):
         st = json5io.loads(out)
         self.assertEqual([s["id"] for s in st["skipped"]], ["rt.1", "rt.2", "rt.3", "rt.4"])
         self.assertEqual(st["skipped"][0]["reason"], "--fast pedido pelo usuário")
-        os.makedirs(os.path.join(self.root, STATE_DIR, "regeneracao", "etapas"), exist_ok=True)
+        from stage import engine
+        os.makedirs(os.path.dirname(engine.handoff_path(self.root, "specialize")), exist_ok=True)
         json5io.dump({"schema_version": 1, "stage": "specialize", "pending": []},
-                     os.path.join(self.root, STATE_DIR, "regeneracao", "etapas", "specialize.handoff.json5"), "h",
-                     target=self.root)
+                     engine.handoff_path(self.root, "specialize"), "h", target=self.root)
         code, out, err = self.cs("stage", "done", "round-table-deep-specialize")
         self.assertEqual(code, 0, err)
-        ho = json5io.load(os.path.join(self.root, STATE_DIR, "regeneracao", "etapas",
-                                       "round-table-deep-specialize.handoff.json5"))
+        ho = json5io.load(engine.handoff_path(self.root, "round-table-deep-specialize"))
+        self.assertFalse(os.path.exists(os.path.join(self.root, STATE_DIR, "regeneracao")), "handoff fora do alvo")
         self.assertEqual(len(ho["skipped"]), 4)
 
 

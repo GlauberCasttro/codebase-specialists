@@ -76,7 +76,11 @@ instalado_estado() {
   [ "${1:-}" = "--rapido" ] && return $_r
   PYTHONDONTWRITEBYTECODE=1 python3 "$INST/scripts/cs.py" --help >/dev/null 2>&1 \
     || { echo "o instalado não roda: python3 scripts/cs.py --help falhou"; _r=1; }
-  _int="$(cd "$PKDIST" && find . \( -name .claude -o -name campanhas -o -name local -o -name tests -o -name evals \) -print | head -5)"
-  [ -z "$_int" ] || { echo "o instalado contém pasta interna: $(echo $_int)"; _r=1; }
+  # mesma regra do pacote: UMA fonte (package_validar.vazamentos), sem segunda lista de "pasta interna"
+  if _int="$(python3 -B -c 'import sys; sys.path.insert(0, sys.argv[1]); import package_validar as pv; print("\n".join(pv.vazamentos(sys.argv[2])[:5]))' "$TOOLS" "$PKDIST" 2>/dev/null)"; then
+    [ -z "$_int" ] || { echo "o instalado contém pasta interna: $(echo $_int)"; _r=1; }
+  else
+    echo "não consegui conferir pastas internas: package_validar falhou"; _r=1
+  fi
   return $_r
 }

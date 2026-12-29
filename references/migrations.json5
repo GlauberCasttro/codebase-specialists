@@ -26,7 +26,7 @@
 // Nunca refeito num upgrade (salvo migração explícita): entrevista, roster aprovado, cartões aprovados,
 // memória de lições, board/eventos.
 {
- version: "0.20.0",
+ version: "0.21.0",
  migrations: [
   {
    to: "0.5.0",
@@ -193,6 +193,13 @@
   {
    to: "0.20.0",
    why: "bootstrap e guard (campanha-iter34): o primeiro commit do alvo passa pelo hook com atestado das aprovações; o guard recusa git de escrita com o kill-switch no ambiente do comando e libera `git restore --staged`; o pacote leva e mede as suítes; o architect recebe `docs/adr/**` semeado (aceito pela sonda de existência sem arquivo); orientações de sessão na ordem commit → fechar. Reinstala o motor; times já derivados não mudam (rode o derive de novo para semear o ADR). Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"}
+   ]
+  },
+  {
+   to: "0.21.0",
+   why: "árvore canônica do alvo e pasta da fábrica (campanha-iter35): o rastro da fábrica (regeneracao/, trabalho/temporario, trabalho/copias, fonte/, docs/, LEIA-ME.md, sanitize.json5) sai da .swarm/ para a pasta da fábrica, fora do repositório ($CS_FABRICA_DIR ou ~/.codebase-specialists, + /<nome>-<sha256(realpath)[:12]>), com sha conferido e backup em fabrica:copias/upgrade-<de>-<para>; inventario.json5, grafo.json5 e roteiros/ vão para .swarm/projeto/conhecimento/; brief-schema.json5 passa a morar em .swarm/motor/harness/; o install deixa de gravar LEIA-ME.md e docs/ e o emit deixa de gravar fonte/. A ação mover-para-fabrica entra sozinha no plano quando há rastro. Reinstala o motor. Sem refazer entrevista, roster, cartões, memória nem board",
    actions: [
     {kind: "harness"}
    ]

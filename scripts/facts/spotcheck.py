@@ -1,6 +1,6 @@
 """Conferência de fatos contra o código (scan.5) e correções `llm_interpretation`.
 
-Registros (append-only): <alvo>/.swarm/regeneracao/spotcheck.jsonl
+Registros (append-only): <pasta da fábrica>/regeneracao/spotcheck.jsonl
   {ts, fact, verdict: ok|wrong, note, by, correction?}
 Correções: <alvo>/.swarm/projeto/fatos/interpretation.json5 (camada `interpretation`, ids `interp.*`),
   fatos origin=llm_interpretation com supports=[ids mecânicos] e data.corrects=<id do fato errado>.
@@ -159,7 +159,7 @@ PACK_MECANICOS = 30
 
 
 def _out_ok(target, out):
-    """--out fora do alvo ou em <alvo>/.swarm/trabalho/temporario (rascunho; nunca polui o produto)."""
+    """--out fora do alvo (o rascunho `temporario/` mora na pasta da fábrica; nunca polui o produto)."""
     root = os.path.realpath(target)
     out = os.path.realpath(out)
     if out != root and not out.startswith(root + os.sep):
@@ -253,7 +253,8 @@ def pack(target, n=PACK_DEFAULT_N, batch=None):
 
 def write_pack(target, out, n=PACK_DEFAULT_N, batch=None):
     if not _out_ok(target, out):
-        raise CsError("--out dentro do alvo só em %s/ (senão o pacote polui o produto): %s" % (store.sp(os.path.realpath(target), "tmp"), out),
+        raise CsError("--out dentro do alvo (o pacote polui o produto; o rascunho mora na pasta da fábrica, %s/): %s"
+                      % (store.sp(os.path.realpath(target), "tmp"), out),
                       "use %s/<nome>.json5 ou um caminho fora do alvo"
                       % store.sp(os.path.realpath(target), "tmp", "in"))
     doc = pack(target, n=n, batch=batch)

@@ -5,8 +5,12 @@ Contrato (ESPEC campanha-iter9, SWARM-DIR-2/4; PONTOS-DO-FOUNDER C4 "um harness 
   nada e imprime o "plano de substituição"; o diretório legado DESTA skill não é "outro harness" (é migração:
   `cs.py upgrade`).
 - `--replace-harness` (+ `--include-emitted`, porque mexe fora de .swarm/): backup fiel de todo arquivo do harness
-  anterior em `.swarm/trabalho/copias/harness-anterior/<caminho original>` (zona de cópias; sha256 conferido ANTES de
-  apagar qualquer coisa),
+  anterior em `<pasta da fábrica do alvo>/copias/harness-anterior/<caminho original>` (fora do repositório, D-103;
+  rótulo portável `fabrica:copias/harness-anterior`; o destino passa pela trava da fábrica — symlink, `..` ou outro
+  alvo recusam — e o sha256 é conferido ANTES de apagar qualquer coisa). O que o replace POUPA no alvo (as zonas
+  desta skill numa `.swarm/` estranha: motor/, projeto/, trabalho/, .engine/) também é COPIADO para o backup (cópia,
+  não movimento): nada do alvo fica sem cópia. Pasta da fábrica sem raiz absoluta (CS_FABRICA_DIR relativo, HOME que
+  não resolve) = exit 3 sem escrever nada,
   desinstala hooks/settings/kernel/scripts/gate de pre-commit/alvos do Makefile do anterior, importa os invariantes
   de domínio (DOMAIN_INVARIANTS.yaml do v8) como fatos com `origin` e evidência apontando a cópia no backup.
   O produto (tudo fora das zonas do harness) nunca é tocado.
@@ -28,7 +32,9 @@ for _p in (os.path.join(HERE, "engine"), SCRIPTS):
 import hcore  # noqa: E402
 
 EXIT_REFUSED = 3
-BACKUP_REL = hcore.STATE_DIR + "/" + hcore.zrel(None, "backups") + "/harness-anterior"  # trabalho/copias/ (zona)
+# o backup mora na pasta da fábrica do alvo (D-103: fora do repositório); rótulo portável `fabrica:<subpasta>/...`
+_BACKUP_SUB = (hcore._fabrica_sub(hcore.zrel(None, "backups")) or hcore.zrel(None, "backups")) + "/harness-anterior"
+BACKUP_REL = "fabrica:" + _BACKUP_SUB
 IMPORT_LAYER = "imported-harness"
 IMPORT_PREFIX = "imported."
 IMPORT_FILE = IMPORT_LAYER + ".json5"
@@ -93,14 +99,34 @@ def _walk_files(root, rel):
     return [o.replace(os.sep, "/") for o in out]
 
 
+def _own_in_foreign_swarm():
+    """Entradas de topo de uma `.swarm/` estranha que são DESTA skill: as zonas da árvore canônica (motor/, projeto/,
+    trabalho/), `.engine/` e o nome lógico antigo `backups`."""
+    return ("backups", ".engine") + tuple(sorted(set(hcore.zrel(None, z).split("/")[0] for z in ("bin", "team.json5",
+                                                                                                "state"))))
+
+
 def _swarm_entries(root):
     sw = os.path.join(root, hcore.STATE_DIR)
     if not os.path.isdir(sw):
         return []
     if _swarm_is_foreign(root):
-        own = ("backups", BACKUP_REL.split("/")[1])  # a zona das cópias (trabalho/) só existe aqui por causa do backup
+        # as zonas da árvore canônica (motor/, projeto/, trabalho/) e `.engine/` são DESTA skill, nunca do estranho:
+        # não são removidas (o veredito e as aprovações, em projeto/aprovacoes/, são registro protegido) — mas são
+        # COPIADAS para o backup (`_swarm_spared`)
+        own = _own_in_foreign_swarm()
         return sorted(hcore.STATE_DIR + "/" + x for x in os.listdir(sw) if x not in own)
     return [hcore.STATE_DIR + "/" + x for x in V8_SWARM if os.path.lexists(os.path.join(sw, x))]
+
+
+def _swarm_spared(root):
+    """O que o replace POUPA (não remove) numa `.swarm/` estranha: as entradas desta skill que existem. Vão para o
+    backup como CÓPIA (nada do alvo fica sem cópia) e continuam no lugar."""
+    sw = os.path.join(root, hcore.STATE_DIR)
+    if not os.path.isdir(sw) or not _swarm_is_foreign(root):
+        return []
+    own = _own_in_foreign_swarm()
+    return sorted(hcore.STATE_DIR + "/" + x for x in os.listdir(sw) if x in own)
 
 
 def _settings_path(root):
@@ -145,6 +171,10 @@ def build_plan(root):
     for rel in _swarm_entries(root):
         backup += _walk_files(root, rel)
         remove.append(rel)
+    spared = []
+    for rel in _swarm_spared(root):   # copiado, não removido
+        spared += _walk_files(root, rel)
+    backup += spared
     for rel in ("scripts/harness", ".claude/kernel"):
         if os.path.lexists(os.path.join(root, rel)):
             backup += _walk_files(root, rel)
@@ -174,16 +204,23 @@ def build_plan(root):
             invariants = parse_invariants(fh.read())
     seen = set()
     backup = [b for b in backup if not (b in seen or seen.add(b))]
-    return {"root": root, "foreign": foreign, "legacy": legacy, "backup": backup, "remove": remove,
+    return {"root": root, "foreign": foreign, "legacy": legacy, "backup": backup, "remove": remove, "spared": spared,
             "hook_cmds": hook_cmds, "lefthook": lh, "makefile_targets": mk_targets, "invariants": invariants,
             "backup_dir": _backup_dir(root)}
 
 
 def _backup_dir(root):
-    d = os.path.join(root, BACKUP_REL)
+    """Caminho ABSOLUTO do backup, na pasta da fábrica do alvo (nunca dentro de `.swarm/`)."""
+    d = os.path.join(hcore.pasta_fabrica(root), *_BACKUP_SUB.split("/"))
     if os.path.isdir(d) and os.listdir(d):
-        return BACKUP_REL + "-" + time.strftime("%Y%m%d%H%M%S")
-    return BACKUP_REL
+        return d + "-" + time.strftime("%Y%m%d%H%M%S")
+    return d
+
+
+def _backup_rotulo(root, backup_dir):
+    """Rótulo PORTÁTIL do backup para as mensagens (`fabrica:copias/harness-anterior[-<ts>]`): o caminho absoluto da
+    pasta da fábrica (nome do alvo + hash) só serve para GRAVAR; o aviso de onde algo foi guardado não o mostra."""
+    return "fabrica:" + os.path.relpath(backup_dir, hcore.pasta_fabrica(root)).replace(os.sep, "/")
 
 
 def render_plan(plan, cmd="init"):
@@ -196,7 +233,7 @@ def render_plan(plan, cmd="init"):
         lines.append("  - %s — %s%s" % (rel, whys[0], (" (+%d)" % (len(whys) - 1)) if len(whys) > 1 else ""))
     lines.append("plano de substituição (nada foi escrito):")
     lines.append("  1. backup fiel (sha256 conferido antes de apagar) de %d arquivo(s) → %s/<caminho original>"
-                 % (len(plan["backup"]), plan["backup_dir"]))
+                 % (len(plan["backup"]), _backup_rotulo(plan["root"], plan["backup_dir"])))
     groups = {}
     for b in plan["backup"]:
         top = b.split("/")[0] if not b.startswith((".claude/", hcore.STATE_DIR + "/", "scripts/")) \
@@ -209,6 +246,10 @@ def render_plan(plan, cmd="init"):
     if hooks_rm:
         rest.append(".claude/hooks/* (%d item(ns); só cs-guarda.sh fica)" % len(hooks_rm))
     lines.append("  2. remove o harness anterior: %s" % (", ".join(rest) or "(nada)"))
+    if plan.get("spared"):
+        lines.append("     fica no lugar (desta skill) e entra no backup como cópia: %d arquivo(s) em %s"
+                     % (len(plan["spared"]), ", ".join(sorted(set("/".join(x.split("/")[:2])
+                                                                    for x in plan["spared"])))))
     if plan["hook_cmds"]:
         lines.append("  3. .claude/settings.json: remove %d hook(s) do harness anterior (permissions/env ficam); "
                      "entram só os hooks cs-guarda.sh" % len(plan["hook_cmds"]))
@@ -284,7 +325,8 @@ def import_invariants(root, plan, backup_dir):
         return []
     from cslib import evidence
     from facts import store
-    ev_rel = backup_dir + "/" + INVARIANTS_REL
+    # evidência com o rótulo portável da pasta da fábrica (o caminho da máquina não entra no fato)
+    ev_rel = _backup_rotulo(root, backup_dir) + "/" + INVARIANTS_REL
     fb = evidence.FactBuilder(root)
     facts = []
     for inv in plan["invariants"]:
@@ -434,6 +476,32 @@ def _copy_faithful(src, dst):
     return _sha(dst)
 
 
+def _trava_backup(root, bdir, dst=None):
+    """Trava da fábrica (CA-07) no destino do backup: a pasta da fábrica DO alvo e cada nível até `bdir` (e até `dst`,
+    se dado) não podem ser symlink, e o caminho resolvido fica dentro da pasta da fábrica (`..`, outro alvo e symlink
+    recusam — `cslib.fabrica.ensure_inside_fabrica`). → caminho completo. Recusa = `hcore.StateError`."""
+    from cslib import fabrica
+    from cslib.errors import CsError
+    alvo = dst or bdir
+    try:
+        fab = fabrica.pasta_fabrica(root)
+        rel = os.path.relpath(os.path.abspath(alvo), fab)
+        if rel == ".." or rel.startswith(".." + os.sep) or os.path.isabs(rel):
+            raise CsError("escrita fora da pasta da fábrica deste alvo recusada: %s" % alvo,
+                          "o backup do --replace-harness mora em %s" % fab)
+        nivel = fab
+        for parte in [x for x in rel.split(os.sep) if x not in ("", ".")]:
+            if os.path.islink(nivel):
+                raise CsError("recusa escrever através de symlink: %s" % nivel,
+                              "remova o symlink; a pasta da fábrica e suas subpastas são pastas reais")
+            nivel = os.path.join(nivel, parte)
+        if os.path.islink(nivel):
+            raise CsError("recusa escrever em symlink: %s" % nivel, "remova o symlink na pasta da fábrica")
+        return fabrica.ensure_inside_fabrica(root, alvo)
+    except CsError as e:
+        raise hcore.StateError("destino do backup recusado pela trava da fábrica: %s" % e)
+
+
 def _rm(path):
     if os.path.islink(path) or os.path.isfile(path):
         os.unlink(path)
@@ -452,10 +520,13 @@ def apply(root, plan=None, out=None):
     bdir = plan["backup_dir"]
     babs = os.path.join(root, bdir)
     manifest = []
+    # 0. o destino passa pela trava da fábrica ANTES de copiar ou remover qualquer coisa
+    _trava_backup(root, babs)
     # 1. backup (verificado antes de qualquer remoção)
     for rel in plan["backup"]:
         src = os.path.join(root, rel)
         dst = os.path.join(babs, rel)
+        _trava_backup(root, babs, dst)
         got = _copy_faithful(src, dst)
         if not os.path.islink(src):
             want = _sha(src)
@@ -509,7 +580,8 @@ def apply(root, plan=None, out=None):
         with open(p, "r", encoding="utf-8") as fh:
             _write_text(p, clean_makefile(fh.read()))
     out.write("harness anterior substituído: backup de %d arquivo(s) em %s/; removidos: %s; %d invariante(s) "
-              "importado(s) como fatos (%s)\n" % (len(manifest), bdir, ", ".join(plan["remove"]) or "nada",
+              "importado(s) como fatos (%s)\n" % (len(manifest), _backup_rotulo(root, bdir),
+                                                  ", ".join(plan["remove"]) or "nada",
                                                   len(imported), ", ".join(imported) or "-"))
     return {"backup_dir": bdir, "files": len(manifest), "imported": imported}
 
@@ -524,7 +596,11 @@ def gate(root, replace=False, allow_outside=False, cmd="init", out=None, err=Non
     if not foreign:
         err.write(render_legacy(legacy) + "\n")
         return EXIT_REFUSED
-    plan = build_plan(root)
+    try:
+        plan = build_plan(root)
+    except hcore.StateError as e:   # pasta da fábrica sem raiz absoluta (CS_FABRICA_DIR relativo, HOME que não resolve)
+        err.write("recusado (exit %d): %s. Nada foi escrito.\n" % (EXIT_REFUSED, str(e).splitlines()[0]))
+        return EXIT_REFUSED
     if not replace:
         err.write(render_plan(plan, cmd) + "\n")
         err.write("recusado (exit %d): rode de novo com --replace-harness --include-emitted para substituir o harness "
@@ -539,7 +615,7 @@ def gate(root, replace=False, allow_outside=False, cmd="init", out=None, err=Non
         apply(root, plan, out)
     except (hcore.StateError, OSError, ValueError) as e:
         err.write("substituição do harness anterior FALHOU: %s\n(o backup em %s/ é feito e conferido antes de "
-                  "qualquer remoção)\n" % (e, plan["backup_dir"]))
+                  "qualquer remoção)\n" % (e, _backup_rotulo(root, plan["backup_dir"])))
         return 2
     if classify(root)[1]:
         err.write("harness anterior substituído, mas o diretório legado desta skill (%s/) continua: migre-o com "
