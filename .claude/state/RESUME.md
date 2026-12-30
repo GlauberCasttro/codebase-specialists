@@ -1,7 +1,7 @@
 <!-- resume-stamp
 FEATURES: —
 BRANCH: release/desenv-mac
-HEAD: 97dae2c
+HEAD: ea1789b
 PRODUTO: d142b83f78527e779c72b60175561061c86f3767
 ESTADO: 793f3c63a261566c89a40028d7697854ebf5d434
 GATE: —
@@ -20,21 +20,18 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado e feito (2026-12-29): iter32 aceita ("sim", D-114), fechada, commitada (`2de1e4f`) e instalada (0.22.0).
-  A autorização de execução autônoma terminou com a feature.
-- NÃO autorizado: abrir a próxima feature sem o founder escolher; `push`; commitar `dist/` sem pedido explícito (D-111);
-  reordenar o BACKLOG.
-- Aguardando decisão: (1) commitar o pacote 0.22.0 em `dist/`; (2) confirmar a próxima frente (fila: B-136 fase A).
+- Autorizado (2026-12-29, "sim"): commit do pacote 0.22.0 em `dist/` (feito), registro do B-149 (feito) e a B-136 como
+  próxima frente: criação da iter36 pelo `/criar-feature`, etapa por etapa.
+- NÃO autorizado: pular o "ok" de cada etapa E1–E5; escrever na cobaia .NET ou rodar a medição da D-109 nela sem o founder
+  confirmar o repositório, as duas tarefas e o custo (D-09); `push`; reordenar o BACKLOG.
+- Aguardando decisão: a etapa pendente da criação da iter36 (`python3 .claude/tools/feature.py status`).
 
 ## Onde paramos
-- IDLE. iter32 entregue: 9/9, oráculo 589/589, 0 das 57 formas passa (50 antes), portão VERDE, campanha GO (frase conferida).
-- Pacote 0.22.0 gerado, validado e instalado nesta máquina; `dist/` alterado e fora do commit.
+- iter32 entregue (0.22.0, `2de1e4f`), instalada, pacote commitado. IDLE, com a criação da iter36 (consulta de impacto) em curso.
 
 ## Próximos passos
-1. Com o ok do founder: commit só de `dist/` (precedente: `da484e3`).
-2. Com a escolha do founder: `/criar-feature` da próxima frente. A B-136 fase A tem portão de valor na D-109 (20% menos
-   chamadas em duas tarefas da cobaia .NET).
-3. Push é do founder.
+1. Retomar a criação: `python3 .claude/tools/feature.py status --brief`; propostas em `local/criar-iter36/`.
+2. Push é do founder.
 
 ## Estado do ambiente
 - `local/work/iter32*`, `local/portao-iter32/`, `local/tech-lead/iter32/` e `local/fechar-iter32/` são descartáveis pelo
