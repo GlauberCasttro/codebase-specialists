@@ -48,4 +48,4 @@ preencha commit/decisão no `close-front`.
 | iter33 | Sondas de histórico só quando a cópia do exame tem histórico (B-111), 0.19.1 | c438bc0 | GO (frase conferida) |
 | iter34 | O pacote instalado fecha o próprio ciclo sem furar o guard (B-113, B-115, B-116, B-118..B-122), 0.20.0 | 3e1bb26 | GO (frase conferida) |
 | iter35 | Árvore canônica do harness no alvo (o rastro da fábrica sai do repositório; B-112, B-123, B-130), 0.21.0 | 916904b | GO (frase conferida) |
-| iter32 | O guard recusa o que não entende (B-106, B-104, B-107, B-108, B-109) | — | em andamento |
+| iter32 | O guard recusa o que não entende (B-106, B-104, B-107, B-108, B-109, B-138), 0.22.0 | 2de1e4f | GO (frase conferida) |
