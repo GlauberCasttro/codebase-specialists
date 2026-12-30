@@ -1,8 +1,8 @@
 # WORKFLOW — codebase-specialists
 
 <!-- features:inicio (gerado por .claude/tools/feature.py; não edite à mão) -->
-**Estado:** IDLE
-**Features ativas:** nenhuma
+**Estado:** IN_PROGRESS
+**Features ativas:** iter37 (criar-feature)
 **Última entrega:** iter32 (2026-12-29T21:35:59-0300) — .claude/state/archive/iter32/iter32.md
 <!-- features:fim -->
 
@@ -37,7 +37,7 @@ Atualizado em 2026-12-30.
 - [x] iter32 — 0.22.0: o guard recusa o que não entende (B-104, B-106..B-109, B-138; D-112..D-114) · `2de1e4f`
   (+ `29b572c` oráculo) · instalado nesta máquina
 - iter36 — B-136 fase A (`cs-grafo`): ENCERRADA NA CRIAÇÃO, não entregue: não passou na D-109 (archive/iter36)
-- [ ] 1. B-150 — mapa de dependências C# certo (meta do founder: 100% das ligações corretas) · pedido do founder em
+- [ ] 1. iter37 (B-150) — o scan acha sozinho as ligações certas, em 8 linguagens, 0.23.0 (D-116) · pedido do founder em
   2026-12-30; passa à frente da B-135
 - [ ] 2. B-135 — trava universal de escrita (P1) · a iter32 (motor) já saiu e a B-136 não será construída: sem
   colisão pendente

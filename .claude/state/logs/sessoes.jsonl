@@ -51,3 +51,5 @@
 {"evento": "sessao-salva", "data": "2026-12-29T21:36:46-0300", "resumo": "iter32 entregue (0.22.0, 2de1e4f) e instalada; IDLE", "branch": "release/desenv-mac", "head": "97dae2c", "features": []}
 {"evento": "sessao-salva", "data": "2026-12-29T21:38:25-0300", "resumo": "pacote 0.22.0 commitado; B-149 registrado; próxima frente B-136", "branch": "release/desenv-mac", "head": "ea1789b", "features": []}
 {"evento": "sessao-salva", "data": "2026-12-30T10:35:19-0300", "resumo": "iter36 encerrada na criação (não passou na D-109); próxima frente B-150, mapa C#", "branch": "release/desenv-mac", "head": "d4ce344", "features": []}
+{"evento": "sessao-salva", "data": "2026-12-30T15:40:36-0300", "resumo": "iter37 2/9: aprovação do founder registrada; motor comum de ligações (02) pronto, testado e aprovado na revisão; 03, 04 e 05 prontas para despachar, aguardando o modo", "branch": "release/desenv-mac", "head": "ebdf19c", "features": ["iter37"], "feature": "iter37"}
+{"evento": "sessao-salva", "data": "2026-12-30T15:49:18-0300", "resumo": "iter37 2/9: checkpoint commitado a pedido do founder", "branch": "release/desenv-mac", "head": "ebdf19c", "features": ["iter37"]}

@@ -1,10 +1,10 @@
 <!-- resume-stamp
-FEATURES: —
+FEATURES: iter37
 BRANCH: release/desenv-mac
-HEAD: d4ce344
+HEAD: ebdf19c
 PRODUTO: eab74d42c636e2adf9cfbeed7c18255a18836a29
-ESTADO: 1385232e678cb4e3b894fd58122fdd73a79ccc0a
-GATE: —
+ESTADO: 00731e1bb48bc4e934db002169135bf2b4eb1930
+GATE: PENDENTE
 -->
 
 <!-- carimbo:inicio (gerado por tools/carimbo.sh --write; não edite à mão) -->
@@ -20,20 +20,18 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado (2026-12-30): encerrar a iter36 com commit local do estado (feito) e corrigir o mapa C# (B-150), meta de 100% das
-  ligações corretas (D-115).
-- NÃO autorizado: pular o "ok" de cada etapa E1–E5; escrever na cobaia .NET original; nova rodada de agentes sem o founder
-  confirmar o custo (D-09); construir o `cs-grafo`; `push`.
-- Aguardando decisão: as etapas da criação do B-150.
+- Autorizado (2026-12-30): iter37 aberta ("ok" em E1–E5) e correção liberada (o founder disse "rodei"; `intake.3` ok).
+- NÃO autorizado: programa externo no produto; escrever nos projetos reais do founder; commit de produto antes do aceite; `push`.
+- Aguardando: o founder escolher o modo (seguir direto ou parar a cada tarefa). Ainda não respondeu.
 
 ## Onde paramos
-- iter32 entregue (0.22.0, `2de1e4f`) e instalada. iter36 encerrada na criação, não entregue: não passou na D-109 (archive/iter36).
-- Próxima frente: B-150. Hoje o mapa C# tem 70% das ligações erradas e acha 72% das reais; o protótipo teve 4% e 89%.
+- iter37 (B-150) 2/9: oráculo congelado (132 testes) e motor comum (02) DONE/PASS, na cópia `local/work/iter37/`.
+- C# hoje na cobaia: 716 de 991 certas e 1692 erradas; meta 0 erradas e pelo menos 970 (medir: `local/tech-lead/iter37/real.py`).
 
 ## Próximos passos
-1. Criar a feature do B-150 pelo `/criar-feature`. Protótipo, gabarito do compilador e comparador: `local/criar-iter36/`
-   (`prototipo2/cs-grafo.py`, `verdade/`, `prototipo2/compara.py`).
-2. Push é do founder.
+1. Com o modo escolhido: despachar 03, 04 e 05 em paralelo; prompts prontos em `local/tech-lead/iter37/<task>/prompt-executor.md`,
+   snapshot da cópia e do projeto antes. Suítes e oráculo em paralelo: `local/tech-lead/iter37/suites.py`.
+2. Depois: 06 → 07 → 08 (QA) → 09 (REVIEW) → aceite do founder.
 
 ## Estado do ambiente
 - `local/work/iter32*`, `local/portao-iter32/`, `local/tech-lead/iter32/` e `local/fechar-iter32/` são descartáveis pelo
