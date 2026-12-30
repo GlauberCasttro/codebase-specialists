@@ -26,7 +26,7 @@
 // Nunca refeito num upgrade (salvo migração explícita): entrevista, roster aprovado, cartões aprovados,
 // memória de lições, board/eventos.
 {
- version: "0.21.0",
+ version: "0.22.0",
  migrations: [
   {
    to: "0.5.0",
@@ -200,6 +200,13 @@
   {
    to: "0.21.0",
    why: "árvore canônica do alvo e pasta da fábrica (campanha-iter35): o rastro da fábrica (regeneracao/, trabalho/temporario, trabalho/copias, fonte/, docs/, LEIA-ME.md, sanitize.json5) sai da .swarm/ para a pasta da fábrica, fora do repositório ($CS_FABRICA_DIR ou ~/.codebase-specialists, + /<nome>-<sha256(realpath)[:12]>), com sha conferido e backup em fabrica:copias/upgrade-<de>-<para>; inventario.json5, grafo.json5 e roteiros/ vão para .swarm/projeto/conhecimento/; brief-schema.json5 passa a morar em .swarm/motor/harness/; o install deixa de gravar LEIA-ME.md e docs/ e o emit deixa de gravar fonte/. A ação mover-para-fabrica entra sozinha no plano quando há rastro. Reinstala o motor. Sem refazer entrevista, roster, cartões, memória nem board",
+   actions: [
+    {kind: "harness"}
+   ]
+  },
+  {
+   to: "0.22.0",
+   why: "hotfix do guard do harness gerado (campanha-iter32): o que o guard não consegue analisar passa a ser recusado, para o agente principal e para subagentes. Recusa agora: `env` com nome de variável inválido antes de qualquer programa; programa desconhecido que recebe `git` (ou caminho terminado em `/git`) seguido de argumento, inclusive testes como `go test ./internal/git -v` (com o caminho por último passam); `git config` que renomeia seção ou edita o arquivo (ato humano); git com `HOME`, `XDG_CONFIG_HOME`, `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_EXTERNAL_DIFF`, `GIT_PAGER`, `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `GIT_SSH`, `GIT_SSH_COMMAND`, `GIT_ASKPASS`, `GIT_PROXY_COMMAND` ou `GIT_EXEC_PATH` no ambiente do comando; `url.*.insteadOf`, `url.*.pushInsteadOf`, `remote.pushDefault`, `trailer.*.cmd`, `trailer.*.command`, `interactive.diffFilter`, `core.alternateRefsCommand`, `gpg.ssh.defaultKeyCommand` e `git --exec-path=<pasta>`; script cujo caminho depende de variável de shell (vale também para o módulo de `python3 -m` e para script do harness relativo depois de `cd` numa pasta vinda de variável); opção global do git que o guard não conhece; flag de valor único repetida com valores diferentes num comando do harness. `link` passa a ser tratado como `ln` e a proteção de caminho ignora a caixa. Fica fora: git chamado por dentro de outro programa (o guard é filtro de comando, não sandbox), `HOME=`/`XDG_CONFIG_HOME=` antes de programa que não é git e Windows; também não cobre exigir terminal humano para o kill-switch (fica para outra versão). Reinstala o motor (o guard corrigido); `eventos.jsonl` não é reescrito. Sem refazer entrevista, roster, cartões, memória nem board",
    actions: [
     {kind: "harness"}
    ]

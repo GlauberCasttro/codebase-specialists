@@ -173,6 +173,22 @@ No alvo, todo comando acima é chamado por caminho: `.swarm/motor/comandos/cs-es
 Kill-switch único `CS_GUARD_OFF=1`: libera e grava `killswitch` (quem/USER, quando, tool, tool_use_id, alvo); se o
 ledger não grava, bloqueia. Em modo autônomo é ignorado (`killswitch_ignored`). Bloqueio = exit 2 + stderr.
 
+**Regra geral do `pre-bash`: não analisável ⇒ recusa** (exit 2, com o motivo e o que fazer; vale para o principal e
+para subagentes). O guard é filtro de comando, não sandbox.
+
+| Recusado | Segue |
+|---|---|
+| `env` com nome de variável inválido antes de qualquer programa | `env LANG=C git log` |
+| programa desconhecido que recebe `git` (ou caminho terminado em `/git`) seguido de argumento, como `setsid git status` | wrappers conhecidos (`nice git status`); o caminho por último (`pytest -v tests/git`) |
+| git com `HOME`, `XDG_CONFIG_HOME`, `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_EXTERNAL_DIFF`, `GIT_PAGER`, `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `GIT_SSH`, `GIT_SSH_COMMAND`, `GIT_ASKPASS`, `GIT_PROXY_COMMAND` ou `GIT_EXEC_PATH` (prefixo, `env` ou `export`) | `GIT_AUTHOR_NAME=Ana git log` |
+| chaves de config que desligam hooks, reapontam o remoto ou executam comando, por `git -c`, `--config-env`, `GIT_CONFIG_KEY_n` e `git config` (inclui `url.*.insteadOf`, `url.*.pushInsteadOf`, `remote.pushDefault`, `trailer.*.cmd`/`command`, `interactive.diffFilter`, `core.alternateRefsCommand`, `gpg.ssh.defaultKeyCommand`); `git --exec-path=<pasta>`; opção global do git que o guard não conhece | `git -c user.name=Ana log` |
+| `git config` que renomeia seção ou edita o arquivo (ato humano) | `git config --get <chave>` |
+| script ou módulo (`python3 -m`) que depende de variável de shell (`python3 $PWD/tools/x.py`); script do harness relativo depois de `cd` por variável | caminho por extenso ou com `~/` |
+| flag de valor único repetida com valores diferentes num comando do harness (nomes em português e em inglês contam como a mesma) | flag de lista repetida; mesmo valor repetido |
+
+`link` é julgado como `ln`. A comparação de proteção ignora a caixa do caminho; a de permissão (território do
+subagente) é exata. Quem cria flag num parser do harness atualiza as tabelas de flags do `guard.py`.
+
 **Campos do payload confirmados** (https://code.claude.com/docs/en/hooks, "Common input fields", consultado
 2026-10-01): `session_id`, `transcript_path`, `cwd`, `permission_mode`, `hook_event_name`; dentro de subagente
 `agent_id` (presente **só** em subagente — é como distinguimos do principal) e `agent_type` (nome do agente; também

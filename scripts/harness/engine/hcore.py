@@ -733,7 +733,15 @@ def path_matches(rel, pattern):
 
 
 def matches_any(rel, patterns):
+    """PERMISSÃO (território, lead_write_allow): caixa exata."""
     return any(path_matches(rel, p) for p in patterns or [])
+
+
+def matches_protected(rel, patterns):
+    """PROTEÇÃO (protegidos, congelados): ignora a caixa, porque num disco que não diferencia maiúsculas outra caixa é o
+    mesmo arquivo. Soma-se à comparação exata (o casefold muda o tamanho de 'ß' e 'ﬁ', que um '?' casa), então só
+    acrescenta recusas. Nunca use para permitir: alargaria o território."""
+    return matches_any(rel, patterns) or matches_any(rel.casefold(), [p.casefold() for p in patterns or []])
 
 
 def literal_prefix(pattern):

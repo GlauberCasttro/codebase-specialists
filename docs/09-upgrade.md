@@ -651,3 +651,48 @@ backlog, arquivo, eventos, memória, sessão, índice) e `.engine/`; memória, a
 `emit validate` do `verify` é pulado com aviso quando falta o inventário. Sem o rastro da fábrica (outra máquina), o G4 do
 `verify` dá NOT_RUN com o motivo e o `veredito.md` existente não é sobrescrito. O `emit` não grava mais `.swarm/fonte/`.
 
+## Migração 0.22.0: o que o guard não analisa, ele recusa
+
+A entrada `to: "0.22.0"` do catálogo declara só `harness`: reinstala o motor com o guard corrigido. Nenhum arquivo de
+item muda e nada é reemitido. Vale para o agente principal e para subagentes; toda recusa é exit 2 e diz o motivo e o
+que fazer. O que passa a ser recusado:
+
+- `env` com nome de variável inválido antes de qualquer programa: o comando é não analisável. `env LANG=C git log` segue como antes;
+- programa desconhecido que recebe `git` (ou caminho terminado em `/git`) seguido de argumento, porque pode executá-lo
+  (`setsid`, `caffeinate`, `taskset`, `flock`, `doas`). Wrappers conhecidos seguem (`nice git status`);
+- `link` passa a ser tratado como `ln`;
+- `git config` que renomeia seção ou edita o arquivo (`--rename-section`, `rename-section`, `--edit`, `edit`): ato
+  humano, recusado ao principal e ao subagente;
+- git com `HOME`, `XDG_CONFIG_HOME`, `GIT_DIR`, `GIT_WORK_TREE`, `GIT_COMMON_DIR`, `GIT_EXTERNAL_DIFF`, `GIT_PAGER`,
+  `GIT_EDITOR`, `GIT_SEQUENCE_EDITOR`, `GIT_SSH`, `GIT_SSH_COMMAND`, `GIT_ASKPASS`, `GIT_PROXY_COMMAND` ou
+  `GIT_EXEC_PATH` por prefixo, `env` ou `export`. `GIT_AUTHOR_NAME=Ana git log` segue;
+- as chaves `url.*.insteadOf`, `url.*.pushInsteadOf`, `remote.pushDefault`, `trailer.*.cmd`, `trailer.*.command`,
+  `interactive.diffFilter`, `core.alternateRefsCommand` e `gpg.ssh.defaultKeyCommand`, por `git -c`, `--config-env`,
+  `GIT_CONFIG_KEY_n` e `git config`; também `git --exec-path=<pasta>`. `git -c user.name=Ana log` segue;
+- chamada de script (interpretador e caminho) cujo caminho depende de variável de shell, sem expandir
+  (`python3 $PWD/tools/x.py`). Escreva o caminho por extenso ou com `~/`.
+  Vale também para o módulo de `python3 -m` e para script do harness relativo depois de `cd` numa pasta vinda de
+  variável;
+- opção global do git que o guard não conhece, antes do subcomando;
+- a mesma flag de valor único repetida com valores diferentes num comando do harness, contando os nomes em português e
+  em inglês como a mesma (`--tarefa X --task Y`). Flag de lista repetida e mesmo valor repetido seguem. Quem cria flag
+  num parser atualiza as tabelas do `guard.py`;
+- a comparação de proteção passa a ignorar a caixa do caminho (`.swarm/TRABALHO/...` é recusado). A de permissão
+  (território do subagente) segue exata.
+
+**Efeito colateral.** Programas que o guard não conhece e que só citam uma pasta `git` também são recusados quando ela não é o último argumento:
+`go test ./internal/git -v` e `pytest tests/git -v`. Com o caminho por último eles passam (`go test -v ./internal/git`,
+`pytest -v tests/git`), e a mensagem da recusa ensina isso.
+
+O que NÃO cobre: git chamado por dentro de outro programa (`make`, script de build), porque o guard é filtro de comando,
+não sandbox; `HOME=`/`XDG_CONFIG_HOME=` antes de programa que não é git; Windows. Também não cobre exigir terminal
+humano para o kill-switch (fica para outra versão).
+
+O que o upgrade regrava:
+
+- reinstala o motor do harness (o guard corrigido);
+- `eventos.jsonl` não é reescrito: segue byte a byte igual. Reaplicar o upgrade não muda nada.
+
+```
+python3 scripts/cs.py --target <repo> upgrade --apply
+```

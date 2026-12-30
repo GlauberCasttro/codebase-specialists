@@ -166,7 +166,9 @@ class TestPortasHook(unittest.TestCase):
             self.assertEqual(bash(self.root, cmd), 2, cmd)
             self.assertEqual(bash(self.root, cmd, SUB), 2, cmd)
         self.assertEqual(bash(self.root, "python3 $PWD/.swarm/harness/naoexiste.py x"), 2)
-        self.assertEqual(bash(self.root, "python3 $PWD/tools/x.py"), 0)
+        # CA-07 da iter32: caminho de script por variável é recusado, mesmo fora do harness (antes: 0).
+        self.assertEqual(bash(self.root, "python3 $PWD/tools/x.py"), 2)
+        self.assertEqual(bash(self.root, "python3 $PWD/tools/x.py", SUB), 2)
         self.assertEqual(bash(self.root, "python3 tools/x.py"), 0)
 
     def test_c2_f2_refspec_mais_e_force(self):
@@ -192,9 +194,14 @@ class TestPortasHook(unittest.TestCase):
                     "python3 $PWD/.swarm/outro/coisa.py x"):
             self.assertEqual(bash(self.root, cmd), 2, cmd)
             self.assertEqual(bash(self.root, cmd, SUB), 2, cmd)
+        # CA-07 da iter32: por variável é recusado (antes: 0); o script comum passa com o caminho literal.
         for cmd in ("python3 $PWD/tools/x.py", "bash $PWD/scripts/build.sh", "python3 $HOME/scripts/y.py",
                     "python3 $PWD/tools/./x.py"):
+            self.assertEqual(bash(self.root, cmd), 2, cmd)
+            self.assertEqual(bash(self.root, cmd, SUB), 2, cmd)
+        for cmd in ("python3 tools/x.py", "bash scripts/build.sh", "python3 ~/scripts/y.py", "python3 tools/./x.py"):
             self.assertEqual(bash(self.root, cmd), 0, cmd)
+            self.assertEqual(bash(self.root, cmd, SUB), 0, cmd)
 
     def test_c3_f2_no_verify_depois_de_duplo_traco_e_pathspec(self):
         self.assertEqual(bash(self.root, "git commit -m a -- --no-veri"), 0)
