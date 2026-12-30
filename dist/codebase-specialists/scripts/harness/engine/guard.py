@@ -18,6 +18,8 @@ Fonte: https://code.claude.com/docs/en/hooks (Common input fields; PreToolUse/St
 Raiz = $CLAUDE_PROJECT_DIR (nunca o diretório do script). Todo bloqueio e todo kill-switch vão para o
 ledger. CS_GUARD_OFF=1 libera (e registra quem/quando) — exceto em modo autônomo, onde é ignorado.
 """
+import contextlib
+import io
 import json
 import os
 import re
@@ -200,6 +202,13 @@ def _hardlink_problem(root, rel):
     return None
 
 
+def _as_protected(rel, names):
+    """O nome de `names` (aceite/spec aprovados) igual a `rel` a menos da caixa, ou o próprio `rel`."""
+    if rel in names:
+        return rel
+    return next((n for n in names if n and n.casefold() == rel.casefold()), rel)
+
+
 def decide_write(root, board, cfg, actor, path, base=None, tool_name=None, tool_input=None):
     """None = permitido; senão o motivo. realpath sempre (X-01); lexical E real precisam passar."""
     if not isinstance(path, str) or not path:
@@ -224,34 +233,37 @@ def decide_write(root, board, cfg, actor, path, base=None, tool_name=None, tool_
     if hcore.tree_mode(root):
         protected += [x for x in hcore.TREE_PROTECTED if x not in protected]
     for rel in rels:
-        if rel in hcore.HUMAN_RECORDS:
+        if hcore.matches_protected(rel, hcore.HUMAN_RECORDS):
             return ("%s é registro do HUMANO (aprovação/aceite/corrida/time): só o motor e os comandos humanos gravam — "
                     "peça ao usuário que rode o comando dele no terminal" % rel)
         twin = hcore.hardlink_of_protected(root, rel, protected + list(hcore.HUMAN_RECORDS)) \
-            if not hcore.matches_any(rel, protected) else None
+            if not hcore.matches_protected(rel, protected) else None
         if twin:
             return "%s é hardlink de %s (área protegida): escrita bloqueada" % (rel, twin)
         nl = _hardlink_problem(root, rel)  # B-103: arquivo com mais de um nome grava o outro nome (produto ou protegido)
         if nl:
             return nl
-        if hcore.matches_any(rel, protected):
-            if hcore.matches_any(rel, list(hcore.SESSION_PROTECTED)):
+        if hcore.matches_protected(rel, protected):
+            if hcore.matches_protected(rel, hcore.SESSION_PROTECTED):
                 return ("%s é a sessão do motor (carimbo e resume, área protegida): só o motor grava — use "
                         "cs-sessao salvar" % rel)
-            if hcore.tree_mode(root) and hcore.matches_any(rel, list(hcore.TREE_PROTECTED)):
+            if hcore.tree_mode(root) and hcore.matches_protected(rel, hcore.TREE_PROTECTED):
                 return ("%s é a árvore de estado (backlog/state/archive, eventos): só o motor escreve — use cs-estado "
                         "criar|iniciar|mover|fechar|reabrir (cs-estado quadro mostra o estado)" % rel)
             return "%s é área protegida do harness (só cs-estado/cs-memoria escrevem)" % rel
         for p in protected:
-            if hcore.literal_prefix(p).startswith(rel.rstrip("/") + "/"):
+            if hcore.literal_prefix(p).casefold().startswith(rel.casefold().rstrip("/") + "/"):
                 return "%s contém área protegida (%s): escrita/remoção bloqueada" % (rel, p)
         import autonomy
-        fw = autonomy.forbidden_write(root, rel)
+        m = autonomy.active(root) or {}
+        fw = autonomy.forbidden_write(root, _as_protected(
+            rel, list(m.get("acceptance_files_sha") or {}) + [m.get("spec")]))
         if fw:
             return fw
         if board is not None and board.get("mandatos"):
             import auto  # M5: aceite/spec assinados pelo humano não mudam durante o mandato (tentativa → escalada global)
-            pw = auto.protected_write(root, board, rel)
+            signed = list((auto.open_mandate(board) or {}).get("protegidos") or {})
+            pw = auto.protected_write(root, board, _as_protected(rel, signed))
             if pw:
                 return pw
     nbs = [r for r in rels if hcore.notebook_owner(r)]
@@ -292,9 +304,9 @@ def decide_write(root, board, cfg, actor, path, base=None, tool_name=None, tool_
     for rel in rels:
         if not hcore.matches_any(rel, task["allowed_paths"]):
             return "%s fora de allowed_paths de %s (%s)" % (rel, task["id"], ", ".join(task["allowed_paths"]))
-        if hcore.matches_any(rel, task.get("protected_paths") or []):
+        if hcore.matches_protected(rel, task.get("protected_paths") or []):
             return "%s está em protected_paths de %s" % (rel, task["id"])
-        if frozen and hcore.matches_any(rel, frozen):
+        if frozen and hcore.matches_protected(rel, frozen):
             import engine
             ctx = engine.Ctx(root, board)
             s = ctx.session_of(task)
@@ -339,6 +351,104 @@ def _opt(argv, name):
     return None
 
 
+# flag repetida (CA-08): o que o parser REAL acumula (`append`/`extend`) e o que não leva valor, por `ferramenta sub [2º
+# nível]`, no nome canônico (en). Fechada: o que não está aqui é valor único. test_iter32_flag confere contra os parsers.
+LIST_FLAGS = {
+    "state add feature": ("--accept-cmd", "--accept-file"),
+    "state add story": ("--criterion", "--repro"),
+    "state add task": ("--depends-on", "--allowed-path", "--protected-path", "--ac", "--ref", "--in", "--out",
+                       "--subtask", "--assume", "--dod", "--scenario"),
+    "state new task": ("--allowed-path", "--criterion"),
+    "state new story": ("--allowed-path", "--criterion", "--agents"),
+    "state sprint": ("--stories", "--add"),
+    "state session": ("--assume",),
+    "state submit": ("--files-changed", "--check", "--risk"),
+    "state reroute": ("--allowed-path",),
+    "state ask": ("--paths",),
+    "state autonomy": ("--accept-cmd", "--accept-file"),
+    "mem add": ("--scope", "--paths", "--tag", "--evidence-file"),
+    "mem correct": ("--paths", "--evidence"),
+    "mem inject": ("--paths",),
+    "mem check": ("--files",),
+    "mem search": ("--paths", "--kind"),
+    "mem consolidate": ("--task",),
+}
+BOOL_FLAGS = ("--allow-empty", "--backlog", "--brief", "--dry-run", "--hot-path", "--include-stale", "--json",
+              "--manual", "--no-run", "--promote", "--quick", "--readonly", "--ready", "--return", "--security-gate",
+              "--standalone", "--strict", "--success")
+BOOL_ONLY_IN = {"session save": ("--check", "--commit"), "mem notebook": ("--check",)}  # noutros comandos levam valor
+
+
+def is_bool_flag(chave, flag):
+    return flag in BOOL_FLAGS or flag in BOOL_ONLY_IN.get(chave, ())
+
+
+# toda flag que algum comando da ferramenta conhece: decide se um texto com espaço é flag ou valor (ver `_is_flag`)
+KNOWN_FLAGS = {
+    "state": ("--ac", "--accept-cmd", "--accept-file", "--actor", "--add", "--after", "--agent", "--agents",
+              "--allow-empty", "--allowed-path", "--as-a", "--assume", "--backlog", "--budget", "--by", "--check",
+              "--class", "--context", "--criterion", "--decision", "--depends-on", "--dod", "--dry-run",
+              "--environment", "--epic", "--evidence", "--failing-test", "--feature", "--field", "--files-changed",
+              "--findings", "--fixes", "--found-by", "--from", "--goal", "--handoff-notes", "--handoff-to",
+              "--hot-path", "--i-want", "--id", "--in", "--json", "--kind", "--manual", "--metric", "--mode", "--model",
+              "--note", "--objective", "--out", "--paths", "--phase", "--protected-path", "--proving-test", "--quick",
+              "--readonly", "--ready", "--reason", "--ref", "--regression", "--reopens", "--repro", "--request",
+              "--return", "--risk", "--root", "--scenario", "--security-gate", "--session", "--severity", "--so-that",
+              "--spec", "--sprint", "--standalone", "--stories", "--story", "--strict", "--subtask", "--summary",
+              "--task", "--title", "--to", "--tool-use-id", "--type", "--usd", "--verdict", "--verify-cmd", "--wave",
+              "--why", "--work-type"),
+    "mem": ("--agent", "--check", "--commit", "--dry-run", "--evidence", "--evidence-file", "--fact", "--fault",
+            "--files", "--founder", "--include-stale", "--json", "--kind", "--no-run", "--paths", "--promote",
+            "--reason", "--right", "--root", "--rule", "--scope", "--source", "--supersedes", "--tag", "--task",
+            "--text", "--title", "--why", "--wrong"),
+    "session": ("--blocked", "--brief", "--check", "--commit", "--decision", "--did", "--next", "--root"),
+    "route": ("--act", "--at", "--model", "--provenance", "--reason", "--root", "--success"),
+    "validate": ("--allow-empty", "--root", "--strict"),
+}
+
+
+def _is_flag(tool, tok):
+    """Como o argparse (`_parse_optional`): token com espaço só é flag se o nome antes do `=` for de flag conhecida."""
+    return tok.startswith("--") and len(tok) > 2 and (
+        " " not in tok or tok.partition("=")[0] in KNOWN_FLAGS.get(tool, ()))
+
+
+def repeated_flag_problem(tool, argv):
+    """Mesma flag de valor único com textos diferentes: o `_opt` daqui lê a 1ª e o argparse fica com a última, então não
+    há o que julgar. `argv` já vem no nome canônico. Só o `--` DEPOIS do subcomando (e do 2º nível de add/new) torna o
+    resto posicional: o que vem antes o argparse do 3.13 descarta e segue lendo flags."""
+    sub, rest = _subcmd(argv)
+    chave = tool
+    if tool == "validate":  # sem subcomando
+        rest = argv
+    elif sub:
+        chave += " " + sub
+        if sub in ("add", "new"):
+            nivel2 = rest[1:] if rest[:1] == ["--"] else rest
+            if nivel2 and not nivel2[0].startswith("-"):
+                chave += " " + nivel2[0]
+                rest = nivel2[1:]
+    livre = len(argv) - len(rest)  # a partir daqui o `--` encerra as flags
+    seen, i = {}, 0
+    while i < len(argv) and not (argv[i] == "--" and i >= livre):
+        tok = argv[i]
+        i += 1
+        if not _is_flag(tool, tok):
+            continue
+        name, eq, val = tok.partition("=")
+        if is_bool_flag(chave, name):
+            continue
+        if not eq:
+            val = None
+            if i < len(argv) and argv[i] != "--" and not _is_flag(tool, argv[i]):
+                val = argv[i]
+                i += 1
+        if seen.setdefault(name, val) != val and name not in LIST_FLAGS.get(chave, ()):
+            return ("comando não analisável (flag %s repetida com valores diferentes, contando os nomes em português e "
+                    "em inglês) — passe a flag uma só vez, com o valor certo" % (nomes.flag_pt(name) or name))
+    return None
+
+
 def dispatch_via_bash_problem(board, rest):
     """D-1-02: `cs-estado despachar` pelo Bash muda o estado para DISPATCHED sem lançar subagente nenhum (tool_use_id
     null) e consome tentativa — despacho fantasma. Despachar é SÓ pela ferramenta Agent (o hook pre-agent faz a
@@ -362,15 +472,32 @@ def _pt(tool, sub):
     return nomes.subcomando_pt("cs-" + tool, sub) or sub
 
 
+def _argv_do_motor(tool, argv):
+    """A linha que o motor lê: com os dois nomes da mesma flag presentes, `rewrite_pt_flags` descarta o português E o
+    token seguinte, seja ele qual for (`--risco --task=T-1 --risk x T-2` vira `--risk x T-2`)."""
+    with contextlib.redirect_stderr(io.StringIO()):  # o aviso é do motor, não do guard
+        return nomes.argv_en("cs-" + tool, hcore.rewrite_pt_flags(argv))
+
+
 def harness_call_problem(root, board, team, actor, call):
     tool = call["tool"]
     # nome canônico (en) para subcomando e flags: cs-estado aceitar --tarefa T == cs-state accept --task T
     argv = nomes.argv_en("cs-" + tool, call["argv"]) if tool in ("state", "mem", "session", "route") else call["argv"]
     sub, rest = _subcmd(argv)
-    if tool == "validate":
-        return None
     if tool == "guard":
         return "guard.py não é chamado à mão"
+    if not (tool == "state" and sub in ("legacy-ack", "waive-verify")):  # ato humano mantém o motivo dele
+        repeated = repeated_flag_problem(tool, argv)
+        if repeated:
+            return repeated
+    if tool == "validate":
+        return None
+    if tool != "mem":
+        lida = _argv_do_motor(tool, call["argv"])
+        if lida != argv:
+            problem = harness_call_problem(root, board, team, actor, dict(call, argv=lida))
+            if problem:
+                return problem
     at = actor.get("agent_type")
     if tool == "state":
         if sub == "legacy-ack":
@@ -421,6 +548,8 @@ def harness_call_problem(root, board, team, actor, call):
 def decide_bash(root, board, cfg, team, actor, command, cwd):
     import auto
     act = auto.human_act_in_command(command)
+    if not act and isinstance(command, str):  # `cs-autonomo \⏎ <ato>`: o shell junta as linhas
+        act = auto.human_act_in_command(bashscan._junta_linhas(command.replace("\r\n", "\n"))[0])
     if act:
         return ("cs-autonomo %s é ato HUMANO (portão humano do mandato M5): peça ao humano que rode no terminal dele — o "
                 "modelo (principal ou subagente) nunca aprova, emenda, resolve, para nem aborta o mandato, nem define "
@@ -866,7 +995,7 @@ def check_diff(root, staged=False):
                   if not f.startswith(hcore.STATE_DIR + "/") and hcore.matches_any(f, paths)]
         if flying:
             verdicts.append((f, "task %s em %s: commite só depois do `cs-estado aceitar`" % flying[0], False))
-        elif hcore.matches_any(f, cfg.get("protected") or []):
+        elif hcore.matches_protected(f, cfg.get("protected") or []):
             verdicts.append((f, "área protegida", True))
         elif not hcore.matches_any(f, allowed):
             verdicts.append((f, "fora de qualquer allowed_paths em voo", True))

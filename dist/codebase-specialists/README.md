@@ -17,7 +17,7 @@ especialistas que conhece o código** — e prova que conhece.
 - **Modo autônomo (`cs-auto`)**: mandato com orçamento e corte, máquina de estados, ramo travado, pausa e portão
   humano com senha (ver [`docs/11-modo-autonomo.md`](docs/11-modo-autonomo.md)).
 
-Versão: **0.21.0** (ver [`VERSION`](VERSION)). Este é o **pacote** (só o que roda). O desenvolvimento — testes,
+Versão: **0.22.0** (ver [`VERSION`](VERSION)). Este é o **pacote** (só o que roda). O desenvolvimento — testes,
 fixtures de avaliação, campanhas e harness de desenvolvimento — fica no repositório do projeto.
 
 ## Requisitos
@@ -31,7 +31,7 @@ fixtures de avaliação, campanhas e harness de desenvolvimento — fica no repo
 Descompacte (ou copie) esta pasta para a pasta de skills do Claude Code:
 
 ```bash
-unzip codebase-specialists-0.21.0.zip -d ~/.claude/skills/
+unzip codebase-specialists-0.22.0.zip -d ~/.claude/skills/
 # resultado: ~/.claude/skills/codebase-specialists/SKILL.md
 ```
 

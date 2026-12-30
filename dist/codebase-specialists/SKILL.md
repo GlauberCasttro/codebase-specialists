@@ -33,7 +33,9 @@ laço** e **verificação que o agente não consegue burlar**. Evidência de cad
 | `upgrade` | alvo já gerado: `cs.py upgrade` (plano; não escreve) → mostre-o; com o OK, `cs.py upgrade --apply --include-emitted` (backup; falhou → restaura). Inclui a migração do legado (seção abaixo) |
 Modo padrão = **`--fast`** (sem mesa redonda e sem refino). Plataformas default: as 4.
 
-`$CS` = diretório desta skill. Toda operação mecânica passa pela CLI: `python3 $CS/scripts/cs.py --target <repo> <subcomando>` (`--help` mostra as flags).
+`$CS` = diretório desta skill, só abreviação neste texto: no comando, escreva o caminho por extenso ou com `~/`
+(com o harness instalado, o guard recusa caminho de script vindo de variável). Toda operação mecânica passa pela CLI:
+`python3 $CS/scripts/cs.py --target <repo> <subcomando>` (`--help` mostra as flags).
 Escreva o comando inteiro em cada chamada (em zsh, `C="python3 … --target X"; $C stage status` não divide
 palavras). **Glob sempre entre aspas** (sem aspas o zsh expande ou falha). No alvo, o harness é chamado pelo
 caminho: `.swarm/motor/comandos/cs-estado|cs-memoria|cs-sessao|cs-rota`.
