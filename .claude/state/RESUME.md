@@ -1,9 +1,9 @@
 <!-- resume-stamp
 FEATURES: —
 BRANCH: release/desenv-mac
-HEAD: ea1789b
-PRODUTO: d142b83f78527e779c72b60175561061c86f3767
-ESTADO: 793f3c63a261566c89a40028d7697854ebf5d434
+HEAD: d4ce344
+PRODUTO: eab74d42c636e2adf9cfbeed7c18255a18836a29
+ESTADO: 1385232e678cb4e3b894fd58122fdd73a79ccc0a
 GATE: —
 -->
 
@@ -20,17 +20,19 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado (2026-12-29, "sim"): commit do pacote 0.22.0 em `dist/` (feito), registro do B-149 (feito) e a B-136 como
-  próxima frente: criação da iter36 pelo `/criar-feature`, etapa por etapa.
-- NÃO autorizado: pular o "ok" de cada etapa E1–E5; escrever na cobaia .NET ou rodar a medição da D-109 nela sem o founder
-  confirmar o repositório, as duas tarefas e o custo (D-09); `push`; reordenar o BACKLOG.
-- Aguardando decisão: a etapa pendente da criação da iter36 (`python3 .claude/tools/feature.py status`).
+- Autorizado (2026-12-30): encerrar a iter36 com commit local do estado (feito) e corrigir o mapa C# (B-150), meta de 100% das
+  ligações corretas (D-115).
+- NÃO autorizado: pular o "ok" de cada etapa E1–E5; escrever na cobaia .NET original; nova rodada de agentes sem o founder
+  confirmar o custo (D-09); construir o `cs-grafo`; `push`.
+- Aguardando decisão: as etapas da criação do B-150.
 
 ## Onde paramos
-- iter32 entregue (0.22.0, `2de1e4f`), instalada, pacote commitado. IDLE, com a criação da iter36 (consulta de impacto) em curso.
+- iter32 entregue (0.22.0, `2de1e4f`) e instalada. iter36 encerrada na criação, não entregue: não passou na D-109 (archive/iter36).
+- Próxima frente: B-150. Hoje o mapa C# tem 70% das ligações erradas e acha 72% das reais; o protótipo teve 4% e 89%.
 
 ## Próximos passos
-1. Retomar a criação: `python3 .claude/tools/feature.py status --brief`; propostas em `local/criar-iter36/`.
+1. Criar a feature do B-150 pelo `/criar-feature`. Protótipo, gabarito do compilador e comparador: `local/criar-iter36/`
+   (`prototipo2/cs-grafo.py`, `verdade/`, `prototipo2/compara.py`).
 2. Push é do founder.
 
 ## Estado do ambiente
@@ -39,4 +41,5 @@ arquivos sujos da skill: 4
 - Carimbo pode acusar `produto-mudou` falso por `.DS_Store`/`obj/` ignorados (B-132).
 
 ## Ponteiros
-- archive/iter32 · DECISIONS D-112 a D-114 · BACKLOG B-136 (próxima da fila), B-137, B-139 a B-148 (vizinhos do guard)
+- archive/iter32 · DECISIONS D-112 a D-114 · D-115 · archive/iter36 · BACKLOG B-150 (próxima), B-135, B-137, B-139 a B-149 (vizinhos do guard)
+

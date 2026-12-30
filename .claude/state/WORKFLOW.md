@@ -8,7 +8,7 @@
 
 Feature = campanha no motor embutido, em `campanhas/<feature>/` (oráculo versionado; `.auto-correcao/` local).
 O estado mecânico é do `feature.py status` e do `ac.py status`; aqui fica o porquê e a ordem.
-Atualizado em 2026-12-27.
+Atualizado em 2026-12-30.
 
 ## Sequência de features
 
@@ -36,12 +36,11 @@ Atualizado em 2026-12-27.
   B-130; D-92, D-99..D-108, D-110) · `916904b` (+ `da484e3` dist 0.21.0) · instalado nesta máquina
 - [x] iter32 — 0.22.0: o guard recusa o que não entende (B-104, B-106..B-109, B-138; D-112..D-114) · `2de1e4f`
   (+ `29b572c` oráculo) · instalado nesta máquina
-- [ ] 1. B-136 fase A — consulta de impacto `cs-grafo` sobre o `grafo.json5` (portão de valor D-109) · depende da
-  iter35, que leva o grafo para `projeto/conhecimento/`; escopo provável (`engine/grafo.py`, `brief.py`, `install.py`,
-  `emit/render.py`, `templates/bin/`) fora do guard: candidata a abrir EM PARALELO à iter32 (2ª vaga) se o
-  `ac.py overlap` provar escopos disjuntos e o founder aprovar a abertura paralela
-- [ ] 2. B-135 — trava universal de escrita (P1) · colide com a iter32 no motor e com a B-136 no `install.py`: só
-  depois das duas
+- iter36 — B-136 fase A (`cs-grafo`): ENCERRADA NA CRIAÇÃO, não entregue: não passou na D-109 (archive/iter36)
+- [ ] 1. B-150 — mapa de dependências C# certo (meta do founder: 100% das ligações corretas) · pedido do founder em
+  2026-12-30; passa à frente da B-135
+- [ ] 2. B-135 — trava universal de escrita (P1) · a iter32 (motor) já saiu e a B-136 não será construída: sem
+  colisão pendente
 - [ ] 3. depois: harness do fechamento (B-93 + B-17 + B-92 + B-96, B-105, B-128); B-127 (kill-switch só em terminal
   humano); lixo/estado do alvo (B-80, B-76, B-81(b)); B-114, B-117; task melhor; métricas.
 

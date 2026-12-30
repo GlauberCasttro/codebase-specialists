@@ -50,3 +50,4 @@
 {"evento": "sessao-salva", "data": "2026-12-29T20:47:45-0300", "resumo": "iter32 em 7/9: tasks 01 a 07 prontas; QA parte 1 e review feitas; portão na 2ª rodada", "branch": "release/desenv-mac", "head": "29b572c", "features": ["iter32"], "feature": "iter32"}
 {"evento": "sessao-salva", "data": "2026-12-29T21:36:46-0300", "resumo": "iter32 entregue (0.22.0, 2de1e4f) e instalada; IDLE", "branch": "release/desenv-mac", "head": "97dae2c", "features": []}
 {"evento": "sessao-salva", "data": "2026-12-29T21:38:25-0300", "resumo": "pacote 0.22.0 commitado; B-149 registrado; próxima frente B-136", "branch": "release/desenv-mac", "head": "ea1789b", "features": []}
+{"evento": "sessao-salva", "data": "2026-12-30T10:35:19-0300", "resumo": "iter36 encerrada na criação (não passou na D-109); próxima frente B-150, mapa C#", "branch": "release/desenv-mac", "head": "d4ce344", "features": []}
