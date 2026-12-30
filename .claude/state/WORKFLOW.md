@@ -34,21 +34,22 @@ Atualizado em 2026-12-27.
   (+ `d13f971` dist 0.20.0)
 - [x] iter35 — 0.21.0: árvore canônica do harness no alvo, o rastro da fábrica sai do repositório (B-112, B-123,
   B-130; D-92, D-99..D-108, D-110) · `916904b` (+ `da484e3` dist 0.21.0) · instalado nesta máquina
-- [ ] 1. iter32 — 0.22.0: o guard recusa o que não entende (B-106 P0, B-104, B-107, B-108, B-109; D-72, D-77, D-112) ·
-  ABERTA 2026-12-28, 7/9 em 2026-12-29 (faltam QA e REVIEW fecharem com o portão); P0 bloqueia entrega, por isso vem antes de qualquer feature nova
-- [ ] 2. B-136 fase A — consulta de impacto `cs-grafo` sobre o `grafo.json5` (portão de valor D-109) · depende da
+- [x] iter32 — 0.22.0: o guard recusa o que não entende (B-104, B-106..B-109, B-138; D-112..D-114) · `2de1e4f`
+  (+ `29b572c` oráculo) · instalado nesta máquina
+- [ ] 1. B-136 fase A — consulta de impacto `cs-grafo` sobre o `grafo.json5` (portão de valor D-109) · depende da
   iter35, que leva o grafo para `projeto/conhecimento/`; escopo provável (`engine/grafo.py`, `brief.py`, `install.py`,
   `emit/render.py`, `templates/bin/`) fora do guard: candidata a abrir EM PARALELO à iter32 (2ª vaga) se o
   `ac.py overlap` provar escopos disjuntos e o founder aprovar a abertura paralela
-- [ ] 3. B-135 — trava universal de escrita (P1) · colide com a iter32 no motor e com a B-136 no `install.py`: só
+- [ ] 2. B-135 — trava universal de escrita (P1) · colide com a iter32 no motor e com a B-136 no `install.py`: só
   depois das duas
-- [ ] 4. depois: harness do fechamento (B-93 + B-17 + B-92 + B-96, B-105, B-128); B-127 (kill-switch só em terminal
+- [ ] 3. depois: harness do fechamento (B-93 + B-17 + B-92 + B-96, B-105, B-128); B-127 (kill-switch só em terminal
   humano); lixo/estado do alvo (B-80, B-76, B-81(b)); B-114, B-117; task melhor; métricas.
 
 ## Últimas entregas
 
 | commit | data | o quê |
 |---|---|---|
+| `2de1e4f` | 2026-12-29 | 0.22.0: o guard recusa o que não entende (iter32) |
 | `916904b` | 2026-12-28 21:42 | 0.21.0: árvore canônica do harness no alvo (iter35); `da484e3` dist 0.21.0 |
 | `3e1bb26` | 2026-12-10 21:39 | 0.20.0: o pacote fecha o próprio ciclo sem furar o guard (iter34); `d13f971` dist 0.20.0 |
 | `c438bc0` | 2026-12-09 23:02 | 0.19.1: histórico das sondas sem lixo de outra ferramenta (iter33) |

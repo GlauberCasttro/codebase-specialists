@@ -196,6 +196,18 @@ Windows não é `islink`: conferir `os.path.realpath` + comparação de prefixo 
 `USERPROFILE`, que os helpers que trocam `HOME` não cobrem; (5) mensagens com o caminho real da fábrica (erro de
 conserto) mostram `\` — os oráculos casam `/` em regex (iter16 U3): conferir.
 
+## 0.22.0 — iter32 · 2026-12-29 · `2de1e4f` · B-104, B-106..B-109, B-138 (D-112..D-114)
+
+O guard recusa o que não consegue analisar: `scripts/harness/engine/{bashscan,guard,hcore}.py`. Leitura do texto como o
+shell lê (continuação de linha, aspa de comentário, script em duas leituras), git por ambiente e por config, programa
+desconhecido antes do git, variável no caminho do script, flag repetida, proteção de caminho sem caixa. Catálogo só com
+`{kind: "harness"}`. Arquivos para cherry-pick: `.claude/state/archive/iter32/iter32.md` (seção Arquivos da feature).
+Riscos Windows: (1) a leitura segue bash e zsh; PowerShell e cmd têm outra sintaxe (crase é continuação de linha no
+PowerShell, `%VAR%` e `^` no cmd) e nada disso é analisado; (2) `git.exe`, `python.exe` e caminhos com `\` precisam casar nas
+listas de programas e em "caminho terminado em `/git`"; (3) a proteção já ignora a caixa, o que serve ao NTFS, mas a
+permissão é exata: `SRC\x` pode ser recusado ao dono do território; (4) CRLF em script é tratado (`\r` antes da quebra),
+conferir com `core.autocrlf`; (5) os testes de efeito real usam `bash`, `zsh` e `git` do sistema.
+
 ## Pendentes no BACKLOG que também afetarão o Windows
 
 B-19 (descarte de task não iniciada), B-21 (chaves do mandato em inglês), B-25, B-26, B-27, B-28 (`cs-state add` →

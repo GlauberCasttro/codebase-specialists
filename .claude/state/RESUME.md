@@ -1,10 +1,10 @@
 <!-- resume-stamp
-FEATURES: iter32
+FEATURES: —
 BRANCH: release/desenv-mac
-HEAD: 29b572c
-PRODUTO: f1614977e22e26e47c363d41cd1805d97b9ea860
-ESTADO: aac0e5e5f50fbb6e99edb1e0e3a2502a2bb8246d
-GATE: PENDENTE
+HEAD: 97dae2c
+PRODUTO: d142b83f78527e779c72b60175561061c86f3767
+ESTADO: 793f3c63a261566c89a40028d7697854ebf5d434
+GATE: —
 -->
 
 <!-- carimbo:inicio (gerado por tools/carimbo.sh --write; não edite à mão) -->
@@ -20,34 +20,26 @@ arquivos sujos da skill: 4
 # RESUME — codebase-specialists (desenvolvimento)
 
 ## Escopo autorizado e limites
-- Autorizado: `/tech-lead iter32` em modo AUTÔNOMO ("pode ser em modo autonomo") até a feature fechar; respostas do
-  founder de 2026-12-29 na D-113 (ciclos 5 e 6 da 03, regra de bloqueio, `SKILL.md`, limitações aceitas, B-144 a B-148,
-  apagar as 930 pastas de teste de `~/.codebase-specialists` depois do portão). Este checkpoint: "comite apenas para nao
-  correr risco".
-- NÃO autorizado: commit de PRODUTO fora do /fechar-feature (o código está em `local/work/iter32/`, não no git); aceitar a
-  feature pelo founder; pedir a senha ou rodar script de aprovação/conferência; abrir a próxima feature; 7º ciclo da 03;
-  `push`.
-- Aguardando decisão: aceite final da iter32, depois do portão VERDE e do QA ACCEPT.
+- Autorizado e feito (2026-12-29): iter32 aceita ("sim", D-114), fechada, commitada (`2de1e4f`) e instalada (0.22.0).
+  A autorização de execução autônoma terminou com a feature.
+- NÃO autorizado: abrir a próxima feature sem o founder escolher; `push`; commitar `dist/` sem pedido explícito (D-111);
+  reordenar o BACKLOG.
+- Aguardando decisão: (1) commitar o pacote 0.22.0 em `dist/`; (2) confirmar a próxima frente (fila: B-136 fase A).
 
 ## Onde paramos
-- iter32, 7/9: tasks 01 a 07 DONE/PASS. QA (08) com a parte 1 feita: oráculo 589/589 nos 2 Pythons, 0 das 57 formas da E2
-  passa (50 no HEAD), upgrade real 0.21.0 → 0.22.0 ok. REVIEW (09) já APPROVED, condicionada ao portão e ao QA.
-- 2ª rodada do portão em curso em `local/portao-iter32/portao.out`. A 1ª deu VERMELHO só por pastas criadas no HOME por
-  rodadas paralelas do tech-lead (B-147); todos os testes estavam OK.
+- IDLE. iter32 entregue: 9/9, oráculo 589/589, 0 das 57 formas passa (50 antes), portão VERDE, campanha GO (frase conferida).
+- Pacote 0.22.0 gerado, validado e instalado nesta máquina; `dist/` alterado e fora do commit.
 
 ## Próximos passos
-1. Ler o fim de `local/portao-iter32/portao.out`. Se parou no meio: `bash local/tech-lead/iter32/portao.sh`, em background
-   e sem suíte paralela sem `CS_FABRICA_DIR`.
-2. VERDE: veredito final do QA, fechar a 08 e a 09 (`feature.py task marcar`), pacote de aceite ao founder.
-3. Com o aceite: `/fechar-feature` (portar, conferir-commit, a conferência da campanha é do founder no terminal dele),
-   depois `/install`. Próxima da fila: B-136 fase A, a confirmar com o founder.
+1. Com o ok do founder: commit só de `dist/` (precedente: `da484e3`).
+2. Com a escolha do founder: `/criar-feature` da próxima frente. A B-136 fase A tem portão de valor na D-109 (20% menos
+   chamadas em duas tarefas da cobaia .NET).
+3. Push é do founder.
 
 ## Estado do ambiente
-- Produto da iter32: só em `local/work/iter32/codebase-specialists` (16 arquivos em `local/portao-iter32.lista`), com cópia
-  idêntica em `local/portao-iter32/codebase-specialists`. `local/` não é versionado: não apagar antes do /fechar-feature.
-- Evidências, sondas e o script do portão: `local/tech-lead/iter32/`. `iter32-g2` e `iter32-g3` já foram integradas.
+- `local/work/iter32*`, `local/portao-iter32/`, `local/tech-lead/iter32/` e `local/fechar-iter32/` são descartáveis pelo
+  founder. Ferramentas reaproveitáveis: `local/tech-lead/{regua_paralela,oraculo_paralelo}.py` (já isolam `CS_FABRICA_DIR`, B-147).
 - Carimbo pode acusar `produto-mudou` falso por `.DS_Store`/`obj/` ignorados (B-132).
 
 ## Ponteiros
-- features/iter32 (FEATURE, TASKS com Handoff, REVIEWS, HISTORICO) · DECISIONS D-112, D-113 · BACKLOG B-137 a B-148 ·
-  archive/iter35
+- archive/iter32 · DECISIONS D-112 a D-114 · BACKLOG B-136 (próxima da fila), B-137, B-139 a B-148 (vizinhos do guard)
